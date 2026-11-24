@@ -578,6 +578,8 @@ model ParcelPlace {
   volumetricWeight Decimal?  @map("volumetric_weight") @db.Decimal(8, 3)
   needsPackaging   Boolean   @default(false) @map("needs_packaging")
   packagingDone    Boolean   @default(false) @map("packaging_done")
+  /// ТЗ docx 19.11.26: «Опис місця» — як виглядає місце (синя сумка, білий пакет тощо).
+  description      String?   @db.VarChar(100)
   itnPlace         String?   @unique @map("itn_place")
   barcodeData      String?   @map("barcode_data")
   scannedAtWarehouse DateTime? @map("scanned_at_warehouse") @db.Timestamptz

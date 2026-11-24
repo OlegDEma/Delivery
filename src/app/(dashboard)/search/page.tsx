@@ -141,11 +141,11 @@ export default function SearchPage() {
           </div>
           <div>
             <Label className="text-xs">Телефон</Label>
-            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+380..." />
+            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+380..." inputMode="tel" />
           </div>
           <div>
             <Label className="text-xs">ІТН або ТТН НП</Label>
-            <Input value={itn} onChange={(e) => setItn(e.target.value)} placeholder="2600000..." />
+            <Input value={itn} onChange={(e) => setItn(e.target.value)} placeholder="2600000..." inputMode="numeric" />
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

@@ -16,14 +16,14 @@ import { ContactIcons } from '@/components/shared/contact-icons';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { CapitalizeInput } from '@/components/shared/capitalize-input';
 import { toast } from 'sonner';
-import { formatPostalCodeInput } from '@/lib/utils/postal-code';
+import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 import { formatJourneyNumber, formatLocalNumber } from '@/lib/utils/journey-number';
 import { leadOfRecord } from '@/lib/parcels/trip-grouping';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
 import { withCountryCode } from '@/lib/utils/phone';
 import type { PrintListRow } from '@/components/shared/print-list-sheets';
-import { parcelListNote, type NoteEntry } from '@/lib/parcels/list-note';
+import { parcelListNote, parcelListNotes, type NoteEntry } from '@/lib/parcels/list-note';
 import { ROUTES_PRINT_KEY_PREFIX, type RoutesPrintPayload } from './print/payload';
 
 interface PartyAddr {
@@ -863,6 +863,8 @@ export default function RoutesPage() {
         noteLead: d.roleLabel,
         // ТЗ docx 26.10.26: у «Примітках» — саме нотатки посилки (форма Клієнта + «Додати нотатку»).
         note: parcelListNote(p),
+        // ТЗ docx 19.11.26: текст нотатки до «!» — жирним.
+        notes: parcelListNotes(p),
         cityStreet: [a?.city, street].filter(Boolean).join(', '),
         building: a?.building || '',
         postal: (a?.postalCode || '').toUpperCase(),
@@ -1346,7 +1348,7 @@ export default function RoutesPage() {
               {/* ТЗ docx 30.08.26: Індекс | Місто */}
               <div className="grid grid-cols-2 gap-2">
                 {/* ТЗ docx 12.10.26: NL-індекс — «1234 AB». */}
-                <Input placeholder="Індекс" value={manualForm.postalCode} onChange={(e) => { const v = e.target.value; setManualForm(f => ({ ...f, postalCode: formatPostalCodeInput(v, f.postalCode, showUA ? 'UA' : selectedJourney?.country) })); }} className="h-8 text-sm" />
+                <Input placeholder="Індекс" inputMode={postalInputMode(showUA ? 'UA' : selectedJourney?.country)} value={manualForm.postalCode} onChange={(e) => { const v = e.target.value; setManualForm(f => ({ ...f, postalCode: formatPostalCodeInput(v, f.postalCode, showUA ? 'UA' : selectedJourney?.country) })); }} className="h-8 text-sm" />
                 <Input placeholder="Місто" value={manualForm.manualCity} onChange={(e) => setManualForm(f => ({ ...f, manualCity: e.target.value }))} className="h-8 text-sm" />
               </div>
               {/* ТЗ docx 30.08.26: Вулиця | Номер будинку (раніше був один рядок адреси). */}

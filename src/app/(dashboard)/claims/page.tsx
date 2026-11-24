@@ -102,7 +102,7 @@ export default function ClaimsPage() {
             <form onSubmit={handleCreate} className="space-y-3">
               <div>
                 <Label>Номер посилки (ІТН або внутрішній) *</Label>
-                <Input value={parcelItn} onChange={(e) => setParcelItn(e.target.value)} placeholder="26000..." required />
+                <Input value={parcelItn} onChange={(e) => setParcelItn(e.target.value)} placeholder="26000..." inputMode="numeric" required />
               </div>
               <div>
                 <Label>Тип</Label>

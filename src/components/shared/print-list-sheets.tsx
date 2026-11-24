@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { NoteText } from '@/components/shared/note-text';
 
 /**
  * Запис друкованого списку (два рядки таблиці):
@@ -18,6 +19,8 @@ export interface PrintListRecord {
   /** ТЗ docx 20.10.26 (Маршрути): статус адреси у МЛ — «Відправник»/«Отримувач»/«Пасажир». */
   noteLead?: string;
   note: string;
+  /** ТЗ docx 19.11.26: нотатки окремо — текст до «!» кожної друкується жирним. */
+  notes?: string[];
   cityStreet: string;
   building: string;
   postal: string;
@@ -238,7 +241,9 @@ export function PrintListSheets({
                         {hasNote && (
                           <div className="note-text" data-fit="11" data-fit-min="7" data-label={`${row.label} — примітка`}>
                             {row.noteLead && <b>{row.noteLead}{row.note ? '. ' : ''}</b>}
-                            {row.note}
+                            {row.notes
+                              ? row.notes.map((n, i) => <span key={i}>{i > 0 && '; '}<NoteText text={n} /></span>)
+                              : row.note}
                           </div>
                         )}
                       </td>

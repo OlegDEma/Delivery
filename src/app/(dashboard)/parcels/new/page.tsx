@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { DescriptionAutocomplete } from '@/components/parcels/description-autocomplete';
 import { CostCalculator } from '@/components/parcels/cost-calculator';
 import { PlacesEditor, usePlacesDraft } from '@/components/parcels/places-editor';
+import { ParcelExtrasEditor, useParcelExtrasDraft } from '@/components/parcels/parcel-extras-editor';
 import { handleFlowEnter, focusFlowElement, focusInvalidField } from '@/lib/ui/focus-flow';
 import { FieldHint } from '@/components/shared/field-hint';
 import { CapitalizeInput } from '@/components/shared/capitalize-input';
@@ -28,6 +29,7 @@ import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import { tripRouteLabel } from '@/lib/constants/countries';
 import { formatDate } from '@/lib/utils/format';
+import { declaredCurrencyFor, declaredCurrencyLabel as declaredCurrencyLabelOf } from '@/lib/constants/declared-currency';
 
 // ТЗ docx 09.10.26 (п.4): опис відправлення за замовчуванням.
 const DEFAULT_DESCRIPTION = 'Побутові речі';
@@ -216,18 +218,21 @@ export default function NewParcelPage() {
   // відправляти з Києва), а вже потім — з картки клієнта.
   const senderCountry = (sender?.addresses.find((a) => a.id === senderAddressId) ?? sender?.addresses[0])?.country
     || sender?.country || null;
-  const senderInUA = senderCountry === 'UA' || (!senderCountry && direction === 'ua_to_eu');
   // ТЗ docx 02.07.26 (D4): «Доставка до порога будинку» доступна ЛИШЕ для напрямку
   // Європа→Україна І лише при Адресній доставці Отримувача. Інакше — ховаємо чекбокс
   // і не застосовуємо опцію (навіть якщо була відмічена раніше).
   const canDoorstep = direction === 'eu_to_ua' && recvDeliveryMethod === 'address';
-  const declaredCurrency = senderInUA ? 'UAH' : 'EUR';
-  const declaredCurrencyLabel = senderInUA ? 'грн' : 'EUR';
+  // ТЗ docx 19.11.26: оголошена вартість — завжди у валюті країни, звідки йде посилка
+  // (Україна → Європа — грн, Європа → Україна — євро), незалежно від картки Відправника.
+  const declaredCurrency = declaredCurrencyFor(direction);
+  const declaredCurrencyLabel = declaredCurrencyLabelOf(declaredCurrency);
 
   // ТЗ docx 04.11.26 (п.8): «Параметри відправлення» — спільний блок зі сторінкою
   // редагування (ті самі механізми: загальні параметри, додавання/копіювання місць).
   const placesDraft = usePlacesDraft();
   const places = placesDraft.places;
+  // ТЗ docx 19.11.26: «Примітка і фото» — той самий блок, що у формі «Редагувати».
+  const extras = useParcelExtrasDraft();
 
   // ТЗ docx 04.11.26 (п.5): «Доплата за НП» (EUR) — у «Додаткових послугах».
   const [npSurchargeEnabled, setNpSurchargeEnabled] = useState(false);
@@ -450,6 +455,8 @@ export default function NewParcelPage() {
 
   // ТЗ docx 04.11.26 (п.6): ТТН Нової пошти → дані Відправника з НП (Україна → Європа).
   const [npLookupBusy, setNpLookupBusy] = useState(false);
+  // ТЗ docx 18.11.26: етап — запит до НП чи читання блоку «Відправник» з наклейки.
+  const [npLookupStage, setNpLookupStage] = useState<'np' | 'label'>('np');
   const [npLookupError, setNpLookupError] = useState('');
   const [npSenderPrefill, setNpSenderPrefill] = useState<null | {
     key: number;
@@ -457,34 +464,69 @@ export default function NewParcelPage() {
     lastName?: string; firstName?: string; middleName?: string;
     city?: string; npWarehouseNum?: string;
     existing: SelectedClient | null;
+    /** ТЗ docx 18.11.26: ПІБ і телефон прочитано з наклейки (а не з даних НП). */
+    fromLabel: boolean;
+    /** ТЗ docx 18.11.26: телефону Відправника немає ні в НП, ні на кадрі — вписати вручну. */
+    missing: boolean;
   }>(null);
 
-  async function lookupNpSender(rawTtn: string) {
+  /**
+   * ТЗ docx 18.11.26 («Щодо даних Відправника»): дані мають бути саме тієї ТТН. Нова пошта для
+   * накладних, оформлених з кабінету ФОП, віддає ПІБ і телефон самого ФОП — раніше вони й
+   * підставлялись (разом із його збереженою адресою) для будь-якої ТТН. Тепер: місто, відділення
+   * й оголошена цінність — з НП (саме цієї ТТН), а ПІБ і телефон — з НП лише коли там справжній
+   * Відправник, інакше — з блоку «ВІДПРАВНИК» на кадрі сканування (lib/utils/np-waybill-ocr).
+   */
+  async function lookupNpSender(rawTtn: string, frame?: Blob | null) {
     const ttn = rawTtn.replace(/\D/g, '');
     setNpLookupError('');
     if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return; }
     setNpLookupBusy(true);
+    setNpLookupStage('np');
+    // Читання наклейки (кілька секунд) — паралельно з запитом до НП.
+    const labelPromise = frame
+      ? import('@/lib/utils/np-waybill-ocr').then((m) => m.recognizeNpSender(frame)).catch(() => null)
+      : Promise.resolve(null);
     try {
       const res = await fetch(`/api/nova-poshta/ttn-sender?ttn=${ttn}`);
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) { setNpLookupError(data?.error || 'Не вдалося отримати дані з Нової пошти'); return; }
+      // ТЗ docx 18.11.26: «Оголошена цінність теж має бути перенесена з даних посилки у
+      // відповідне поле» — якщо Працівник ще не ввів свою (у грн, як і на накладній).
+      if (Number(data.announcedPrice) > 0) {
+        setDeclaredValue((v) => (Number(v) > 0 ? v : String(data.announcedPrice)));
+      }
+      let label: Awaited<typeof labelPromise> = null;
+      if (frame && (!data.phone || !data.lastName)) {
+        setNpLookupStage('label');
+        label = await Promise.race([
+          labelPromise,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 30000)),
+        ]);
+      }
+      const phone: string = data.phone || label?.phone || '';
       // Відправник уже є в базі (за телефоном) — оновлюємо його картку, а не створюємо дубль.
       let existing: SelectedClient | null = null;
-      if (data.phone) {
-        const found = await fetch(`/api/clients?${new URLSearchParams({ q: data.phone, limit: '5', role: 'sender' })}`)
+      if (phone) {
+        const found = await fetch(`/api/clients?${new URLSearchParams({ q: phone, limit: '5', role: 'sender' })}`)
           .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        const digits = String(data.phone).replace(/\D/g, '');
+        const digits = phone.replace(/\D/g, '');
         existing = (found?.clients as SelectedClient[] | undefined)?.find((c) => c.phone.replace(/\D/g, '') === digits) ?? null;
       }
+      // ПІБ: з НП (точні) → з картки клієнта, знайденого за телефоном → з наклейки (OCR).
+      const pick = (np: string | null | undefined, ocr: string | null | undefined, field: 'lastName' | 'firstName' | 'middleName') =>
+        np || (existing ? existing[field] : null) || ocr || undefined;
       setNpSenderPrefill({
         key: Date.now(),
-        phone: data.phone || '',
-        lastName: data.lastName || undefined,
-        firstName: data.firstName || undefined,
-        middleName: data.middleName || undefined,
-        city: data.city || undefined,
-        npWarehouseNum: data.warehouseNumber || undefined,
+        phone,
+        lastName: pick(data.lastName, label?.lastName, 'lastName'),
+        firstName: pick(data.firstName, label?.firstName, 'firstName'),
+        middleName: pick(data.middleName, label?.middleName, 'middleName'),
+        city: data.city || label?.city || undefined,
+        npWarehouseNum: data.warehouseNumber || label?.warehouseNumber || undefined,
         existing,
+        fromLabel: !data.phone && !!label?.phone,
+        missing: !phone,
       });
     } finally {
       setNpLookupBusy(false);
@@ -590,8 +632,10 @@ export default function NewParcelPage() {
         needsPackaging,
         // ТЗ docx 02.07.26 (D4): не застосовуємо doorstep, якщо опція недоступна.
         doorstepDelivery: canDoorstep && doorstepDelivery,
-        sendInvoice,
-        invoicePhone: sendInvoice && invoicePhone ? invoicePhone : undefined,
+        // ТЗ docx 19.11.26: «Відправити рахунок» — після створення відкривається вікно
+        // WhatsApp / Viber / SMS (раніше сервер «надсилав» SMS-заглушкою без провайдера).
+        // ТЗ docx 19.11.26: «Примітка» — нотаткою посилки.
+        note: extras.newNote.trim() || undefined,
         tripId: effectiveTripId || undefined,
         npTtn: direction === 'ua_to_eu' && npTtn.trim() ? npTtn.replace(/\s/g, '') : undefined,
         // ТЗ docx 04.10.26: свідомо «Без рейсу» — сервер не прив'язує автоматично.
@@ -626,8 +670,16 @@ export default function NewParcelPage() {
           body: JSON.stringify({ createdParcelId: parcel.id }),
         }).catch(() => {});
       }
+      // ТЗ docx 19.11.26: фото — одразу після створення посилки.
+      const extraErrors = await extras.commit(parcel.id, { includeNewNote: false });
+      if (extraErrors.length) toast.error(extraErrors.join('; '));
       toast.success('Посилку створено');
-      router.push(`/parcels/${parcel.id}`);
+      if (sendInvoice) {
+        try { window.sessionStorage.setItem(`invoicePhone:${parcel.id}`, invoicePhone); } catch { /* приватний режим */ }
+        router.push(`/parcels/${parcel.id}?invoice=1`);
+      } else {
+        router.push(`/parcels/${parcel.id}`);
+      }
     } else {
       const data = await res.json();
       const msg = data.error || 'Помилка створення';
@@ -731,12 +783,18 @@ export default function NewParcelPage() {
                     className="font-mono flex-1 min-w-[12rem]"
                     data-field="np-ttn"
                   />
-                  <BarcodeScanButton onResult={(ttn) => { setNpTtn(ttn); lookupNpSender(ttn); }} label="Сканувати" />
+                  {/* ТЗ docx 18.11.26: кадр сканування — для блоку «Відправник» з наклейки. */}
+                  <BarcodeScanButton onResult={(ttn, frame) => { setNpTtn(ttn); lookupNpSender(ttn, frame); }} label="Сканувати" />
                   <Button type="button" size="sm" variant="outline" disabled={npLookupBusy || npTtn.replace(/\D/g, '').length !== 14}
                     onClick={() => lookupNpSender(npTtn)}>
                     {npLookupBusy ? 'Запит…' : 'Дані з НП'}
                   </Button>
                 </div>
+                {npLookupBusy && (
+                  <div className="text-xs text-blue-700">
+                    {npLookupStage === 'label' ? 'Читаю дані Відправника з накладної… (уперше — до півхвилини)' : 'Отримую дані з Нової пошти…'}
+                  </div>
+                )}
                 {npLookupError && <div className="text-xs text-red-600">{npLookupError}</div>}
               </div>
             )}
@@ -795,22 +853,34 @@ export default function NewParcelPage() {
         <Dialog open={!!npSenderPrefill} onOpenChange={(o) => { if (!o) setNpSenderPrefill(null); }}>
           <DialogContent
             className="max-h-[90vh] overflow-y-auto"
-            initialFocus={() => document.querySelector<HTMLElement>('[data-np-sender-form] [data-flow-start]') ?? true}
+            // ТЗ docx 18.11.26: телефону немає — курсор у «Телефон», інакше — на «Зберегти».
+            initialFocus={() => document.querySelector<HTMLElement>(
+              npSenderPrefill?.missing ? '[data-np-sender-form] input[inputmode="tel"]' : '[data-np-sender-form] [data-flow-start]',
+            ) ?? true}
             finalFocus={false}
           >
             <DialogHeader>
               <DialogTitle>
                 Відправник
-                <span className="text-xs font-normal text-gray-500 ml-2">— дані з Нової пошти, перевірте і збережіть</span>
+                <span className="text-xs font-normal text-gray-500 ml-2">
+                  {npSenderPrefill?.fromLabel ? '— дані з накладної, перевірте і збережіть' : '— дані з Нової пошти, перевірте і збережіть'}
+                </span>
               </DialogTitle>
             </DialogHeader>
+            {npSenderPrefill?.missing && (
+              <div className="text-xs rounded border border-amber-200 bg-amber-50 text-amber-800 px-2 py-1.5">
+                Нова пошта не віддає ПІБ і телефон Відправника для цієї накладної (її оформлено з кабінету
+                ФОП), а на кадрі сканування блоку «ВІДПРАВНИК» не видно. Місто й відділення заповнено —
+                впишіть телефон і ПІБ з накладної.
+              </div>
+            )}
             {npSenderPrefill && (
               <div data-np-sender-form="">
                 <ClientCreateForm
                   key={npSenderPrefill.key}
                   direction="ua_to_eu"
                   role="sender"
-                  startAtSave
+                  startAtSave={!npSenderPrefill.missing}
                   initialPhone={npSenderPrefill.phone}
                   initialData={npSenderPrefill.existing ? {
                     ...npSenderPrefill.existing,
@@ -913,6 +983,16 @@ export default function NewParcelPage() {
           </CardContent>
         </Card>
 
+        {/* ТЗ docx 19.11.26: примітка і фото — у створенні і в «Редагувати» однаково. */}
+        <Card>
+          <CardHeader className="py-3 px-4">
+            <CardTitle className="text-base">Примітка і фото</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4 pt-0">
+            <ParcelExtrasEditor draft={extras} />
+          </CardContent>
+        </Card>
+
         {/* Payment */}
         <Card>
           <CardHeader className="py-3 px-4">
@@ -962,7 +1042,7 @@ export default function NewParcelPage() {
                 />
                 <Label htmlFor="send-invoice-cb" className="text-sm font-medium cursor-pointer">
                   Відправити рахунок{' '}
-                  <FieldHint text="Надіслати SMS з реквізитами банку та сумою оплати на телефон Платника." />
+                  <FieldHint text="Після створення відкриється вікно рахунку для Платника (реквізити і сума) — надіслати через WhatsApp, Viber або SMS." />
                 </Label>
               </div>
               {sendInvoice && (

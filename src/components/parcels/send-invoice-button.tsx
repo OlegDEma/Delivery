@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Receipt } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,6 +15,15 @@ interface SendInvoiceButtonProps {
   lastSentAt?: string | null;
   /** Called after a successful send so a parent can refresh the invoice-history panel. */
   onSent?: () => void;
+  /**
+   * ТЗ docx 19.11.26: «додати можливість відправити рахунок платнику, зайшовши в уже створену
+   * раніше посилку». Є підпис — кнопка з текстом (на сторінці посилки), інакше — значок.
+   */
+  label?: string;
+  /** ТЗ docx 19.11.26: інший телефон Платника з форми («Відправити рахунок» → телефон). */
+  overridePhone?: string;
+  /** ТЗ docx 19.11.26: відкрити вікно одразу (після «Зберегти» з позначкою «Відправити рахунок»). */
+  autoOpen?: boolean;
 }
 
 type ChannelKey = 'whatsapp' | 'viber' | 'sms';
@@ -42,12 +51,25 @@ function deepLink(channel: ChannelKey, phone: string, body: string): string {
   return `sms:+${d}?&body=${text}`;
 }
 
-export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onSent }: SendInvoiceButtonProps) {
+export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onSent, label, overridePhone, autoOpen }: SendInvoiceButtonProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ body: string; phone: string; configured: Record<ChannelKey, boolean> } | null>(null);
   const [error, setError] = useState('');
+  const autoOpenedRef = useRef(false);
+  // Порожнє або недописане поле телефону («+380») — лишаємо телефон платника з картки.
+  const phoneOverride = (overridePhone?.replace(/\D/g, '').length ?? 0) >= 10 ? overridePhone : undefined;
+
+  // ТЗ docx 19.11.26: вікно відкривається саме — один раз (поза тілом ефекту).
+  useEffect(() => {
+    if (!autoOpen || disabled || autoOpenedRef.current) return;
+    autoOpenedRef.current = true;
+    const t = setTimeout(() => { void openDialog(); }, 0);
+    // Ефект перезапущено до спрацювання (StrictMode у dev) — дозволяємо наступному запуску відкрити.
+    return () => { clearTimeout(t); autoOpenedRef.current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen, disabled]);
 
   if (disabled) return null;
 
@@ -59,7 +81,8 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
     try {
       const res = await fetch(`/api/parcels/${parcelId}/send-invoice?toParty=${toParty}`);
       const data = await res.json().catch(() => ({}));
-      if (res.ok) setPreview(data);
+      // ТЗ docx 19.11.26: телефон Платника, вказаний у формі, — замість збереженого.
+      if (res.ok) setPreview(phoneOverride ? { ...data, phone: phoneOverride } : data);
       else setError(data.error || 'Не вдалося сформувати рахунок');
     } catch {
       setError('Помилка мережі');
@@ -72,7 +95,7 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
     const res = await fetch(`/api/parcels/${parcelId}/send-invoice`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ toParty, channel, mode }),
+      body: JSON.stringify({ toParty, channel, mode, ...(phoneOverride ? { overridePhone: phoneOverride } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Помилка');
@@ -114,6 +137,11 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
 
   return (
     <>
+      {label ? (
+        <Button type="button" size="sm" variant="outline" onClick={openDialog} title={title}>
+          <Receipt className="w-4 h-4 mr-1" /> {label}
+        </Button>
+      ) : (
       <button
         type="button"
         onClick={openDialog}
@@ -123,6 +151,7 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
       >
         <Receipt className="w-3.5 h-3.5" />
       </button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!o) setOpen(false); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>

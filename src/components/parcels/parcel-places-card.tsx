@@ -22,6 +22,8 @@ interface Place {
   needsPackaging: boolean;
   packagingDone: boolean;
   itnPlace: string | null;
+  /** ТЗ docx 19.11.26: «Опис місця». */
+  description?: string | null;
 }
 
 /**
@@ -243,6 +245,7 @@ export function ParcelPlacesCard({
                     <Label className="text-[10px] text-gray-500">Вага (кг) *</Label>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="0.01"
                       min="0"
                       value={d.weight}
@@ -254,6 +257,7 @@ export function ParcelPlacesCard({
                     <Label className="text-[10px] text-gray-500">Д (см)</Label>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="1"
                       min="0"
                       value={d.length}
@@ -265,6 +269,7 @@ export function ParcelPlacesCard({
                     <Label className="text-[10px] text-gray-500">Ш (см)</Label>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="1"
                       min="0"
                       value={d.width}
@@ -276,6 +281,7 @@ export function ParcelPlacesCard({
                     <Label className="text-[10px] text-gray-500">В (см)</Label>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="1"
                       min="0"
                       value={d.height}
@@ -339,6 +345,10 @@ export function ParcelPlacesCard({
                       <Badge variant="secondary" className="ml-2 text-xs">
                         {place.packagingDone ? 'Запаковано' : 'Пакування'}
                       </Badge>
+                    )}
+                    {/* ТЗ docx 19.11.26: «Опис місця» (синя сумка, білий пакет…). */}
+                    {place.description && (
+                      <span className="ml-2 text-xs text-gray-700">{place.description}</span>
                     )}
                   </div>
                   <div className="text-right text-xs text-gray-600">

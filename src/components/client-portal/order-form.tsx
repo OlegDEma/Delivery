@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from "react";
+import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
 import { isPickupPointPricing } from '@/lib/utils/pricing-flags';
 import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { displayParcelNumber } from '@/lib/parcels/display-number';
-import { formatPostalCodeInput } from '@/lib/utils/postal-code';
+import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import { OrderExtras } from '@/components/client-portal/order-extras';
 import {
@@ -200,8 +201,9 @@ export function OrderForm({ editId }: { editId?: string }) {
   // ТЗ docx 21.09.26 (п.4): для напрямку Україна→Європа оголошена вартість —
   // у гривнях (як у формі Працівника), для Європа→Україна — в EUR. Раніше
   // клієнту завжди писало «(EUR)», і гривнева сума йшла на сервер як EUR.
-  const declaredCurrency: 'EUR' | 'UAH' =
-    senderCountry === 'UA' || (!senderCountry && direction === 'ua_to_eu') ? 'UAH' : 'EUR';
+  // ТЗ docx 19.11.26: «оголошена вартість завжди виражається у валюті країни, звідки йде
+  // посилка» — лише за напрямком (не за країною Відправника), як у формі Працівника.
+  const declaredCurrency: 'EUR' | 'UAH' = declaredCurrencyFor(direction);
   const declaredCurrencyLabel = declaredCurrency === 'UAH' ? 'грн' : 'EUR';
   // ТЗ §E10: «Поле "Пакет" при заповненні Клієнтом відсутнє» — опція
   // з'являється лише коли оформлює Працівник. У клієнтському порталі не
@@ -956,7 +958,7 @@ export function OrderForm({ editId }: { editId?: string }) {
             <div>
               <Label>Індекс</Label>
               {/* ТЗ docx 12.10.26: NL-індекс — «1234 AB» (пробіл після цифр, літери великі). */}
-              <Input value={receiverPostalCode} onChange={(e) => setReceiverPostalCode(formatPostalCodeInput(e.target.value, receiverPostalCode, receiverCountry))} placeholder={receiverCountry === 'NL' ? '1234 AB' : '00-000'} />
+              <Input value={receiverPostalCode} onChange={(e) => setReceiverPostalCode(formatPostalCodeInput(e.target.value, receiverPostalCode, receiverCountry))} placeholder={receiverCountry === 'NL' ? '1234 AB' : '00-000'} inputMode={postalInputMode(receiverCountry)} />
             </div>
             {/* ТЗ §b: «Спосіб доставки» = рівно 3 опції як у Працівника:
                 Адресна доставка / Пошта / Пункт видачі. «Пункт видачі» — лише
@@ -1100,7 +1102,7 @@ export function OrderForm({ editId }: { editId?: string }) {
                 живуть у картці «Як ви передасте» нижче. */}
             <div>
               <Label>Індекс</Label>
-              <Input value={senderPostalCode} onChange={(e) => setSenderPostalCode(formatPostalCodeInput(e.target.value, senderPostalCode, senderCountry))} placeholder={senderCountry === 'NL' ? '1234 AB' : '00-000'} />
+              <Input value={senderPostalCode} onChange={(e) => setSenderPostalCode(formatPostalCodeInput(e.target.value, senderPostalCode, senderCountry))} placeholder={senderCountry === 'NL' ? '1234 AB' : '00-000'} inputMode={postalInputMode(senderCountry)} />
             </div>
           </CardContent>
         </Card>
@@ -1196,7 +1198,7 @@ export function OrderForm({ editId }: { editId?: string }) {
             </div>
             <div>
               <Label>Оголошена вартість ({declaredCurrencyLabel}) * <FieldHint text="Оцініть вартість своєї посилки" /></Label>
-              <Input type="number" step="0.01" min="0" value={declaredValue} onChange={(e) => setDeclaredValue(e.target.value)} />
+              <Input type="number" inputMode="decimal" step="0.01" min="0" value={declaredValue} onChange={(e) => setDeclaredValue(e.target.value)} />
               {/* ТЗ docx 08.10.26: «При введенні оголошеної вартості Клієнт повинен
                   отримати (побачити) попередження». Оголошена вартість — обов'язкова. */}
               <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">
@@ -1229,10 +1231,10 @@ export function OrderForm({ editId }: { editId?: string }) {
                 </div>
                 <p className="text-xs text-gray-400">Нанесіть даний порядковий номер місця на відповідний пакунок</p>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  <div><Label className="text-xs">Вага (кг)</Label><Input type="number" step="0.01" value={p.weight} onChange={(e) => updatePlace(i, 'weight', e.target.value)} /></div>
-                  <div><Label className="text-xs">Довжина (см)</Label><Input type="number" value={p.length} onChange={(e) => updatePlace(i, 'length', e.target.value)} /></div>
-                  <div><Label className="text-xs">Ширина (см)</Label><Input type="number" value={p.width} onChange={(e) => updatePlace(i, 'width', e.target.value)} /></div>
-                  <div><Label className="text-xs">Висота (см)</Label><Input type="number" value={p.height} onChange={(e) => updatePlace(i, 'height', e.target.value)} /></div>
+                  <div><Label className="text-xs">Вага (кг)</Label><Input type="number" inputMode="decimal" step="0.01" value={p.weight} onChange={(e) => updatePlace(i, 'weight', e.target.value)} /></div>
+                  <div><Label className="text-xs">Довжина (см)</Label><Input type="number" inputMode="decimal" value={p.length} onChange={(e) => updatePlace(i, 'length', e.target.value)} /></div>
+                  <div><Label className="text-xs">Ширина (см)</Label><Input type="number" inputMode="decimal" value={p.width} onChange={(e) => updatePlace(i, 'width', e.target.value)} /></div>
+                  <div><Label className="text-xs">Висота (см)</Label><Input type="number" inputMode="decimal" value={p.height} onChange={(e) => updatePlace(i, 'height', e.target.value)} /></div>
                 </div>
                 {/* ТЗ docx 02.07.26 (D6): поле «об'єм» у Клієнта прибрано — лише Д/Ш/В. */}
                 {volWeight(p) > 0 && <div className="text-xs text-gray-500">Об&apos;ємна вага: {volWeight(p)} кг</div>}

@@ -58,6 +58,7 @@ export type ParcelPlaceMinAggregateOutputType = {
   volumetricWeight: runtime.Decimal | null
   needsPackaging: boolean | null
   packagingDone: boolean | null
+  description: string | null
   itnPlace: string | null
   barcodeData: string | null
   scannedAtWarehouse: Date | null
@@ -78,6 +79,7 @@ export type ParcelPlaceMaxAggregateOutputType = {
   volumetricWeight: runtime.Decimal | null
   needsPackaging: boolean | null
   packagingDone: boolean | null
+  description: string | null
   itnPlace: string | null
   barcodeData: string | null
   scannedAtWarehouse: Date | null
@@ -98,6 +100,7 @@ export type ParcelPlaceCountAggregateOutputType = {
   volumetricWeight: number
   needsPackaging: number
   packagingDone: number
+  description: number
   itnPlace: number
   barcodeData: number
   scannedAtWarehouse: number
@@ -140,6 +143,7 @@ export type ParcelPlaceMinAggregateInputType = {
   volumetricWeight?: true
   needsPackaging?: true
   packagingDone?: true
+  description?: true
   itnPlace?: true
   barcodeData?: true
   scannedAtWarehouse?: true
@@ -160,6 +164,7 @@ export type ParcelPlaceMaxAggregateInputType = {
   volumetricWeight?: true
   needsPackaging?: true
   packagingDone?: true
+  description?: true
   itnPlace?: true
   barcodeData?: true
   scannedAtWarehouse?: true
@@ -180,6 +185,7 @@ export type ParcelPlaceCountAggregateInputType = {
   volumetricWeight?: true
   needsPackaging?: true
   packagingDone?: true
+  description?: true
   itnPlace?: true
   barcodeData?: true
   scannedAtWarehouse?: true
@@ -287,6 +293,7 @@ export type ParcelPlaceGroupByOutputType = {
   volumetricWeight: runtime.Decimal | null
   needsPackaging: boolean
   packagingDone: boolean
+  description: string | null
   itnPlace: string | null
   barcodeData: string | null
   scannedAtWarehouse: Date | null
@@ -330,6 +337,7 @@ export type ParcelPlaceWhereInput = {
   volumetricWeight?: Prisma.DecimalNullableFilter<"ParcelPlace"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFilter<"ParcelPlace"> | boolean
   packagingDone?: Prisma.BoolFilter<"ParcelPlace"> | boolean
+  description?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   itnPlace?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   barcodeData?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   scannedAtWarehouse?: Prisma.DateTimeNullableFilter<"ParcelPlace"> | Date | string | null
@@ -352,6 +360,7 @@ export type ParcelPlaceOrderByWithRelationInput = {
   volumetricWeight?: Prisma.SortOrderInput | Prisma.SortOrder
   needsPackaging?: Prisma.SortOrder
   packagingDone?: Prisma.SortOrder
+  description?: Prisma.SortOrderInput | Prisma.SortOrder
   itnPlace?: Prisma.SortOrderInput | Prisma.SortOrder
   barcodeData?: Prisma.SortOrderInput | Prisma.SortOrder
   scannedAtWarehouse?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -379,6 +388,7 @@ export type ParcelPlaceWhereUniqueInput = Prisma.AtLeast<{
   volumetricWeight?: Prisma.DecimalNullableFilter<"ParcelPlace"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFilter<"ParcelPlace"> | boolean
   packagingDone?: Prisma.BoolFilter<"ParcelPlace"> | boolean
+  description?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   barcodeData?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   scannedAtWarehouse?: Prisma.DateTimeNullableFilter<"ParcelPlace"> | Date | string | null
   scannedById?: Prisma.UuidNullableFilter<"ParcelPlace"> | string | null
@@ -400,6 +410,7 @@ export type ParcelPlaceOrderByWithAggregationInput = {
   volumetricWeight?: Prisma.SortOrderInput | Prisma.SortOrder
   needsPackaging?: Prisma.SortOrder
   packagingDone?: Prisma.SortOrder
+  description?: Prisma.SortOrderInput | Prisma.SortOrder
   itnPlace?: Prisma.SortOrderInput | Prisma.SortOrder
   barcodeData?: Prisma.SortOrderInput | Prisma.SortOrder
   scannedAtWarehouse?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -428,6 +439,7 @@ export type ParcelPlaceScalarWhereWithAggregatesInput = {
   volumetricWeight?: Prisma.DecimalNullableWithAggregatesFilter<"ParcelPlace"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolWithAggregatesFilter<"ParcelPlace"> | boolean
   packagingDone?: Prisma.BoolWithAggregatesFilter<"ParcelPlace"> | boolean
+  description?: Prisma.StringNullableWithAggregatesFilter<"ParcelPlace"> | string | null
   itnPlace?: Prisma.StringNullableWithAggregatesFilter<"ParcelPlace"> | string | null
   barcodeData?: Prisma.StringNullableWithAggregatesFilter<"ParcelPlace"> | string | null
   scannedAtWarehouse?: Prisma.DateTimeNullableWithAggregatesFilter<"ParcelPlace"> | Date | string | null
@@ -447,6 +459,7 @@ export type ParcelPlaceCreateInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -468,6 +481,7 @@ export type ParcelPlaceUncheckedCreateInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -487,6 +501,7 @@ export type ParcelPlaceUpdateInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -508,6 +523,7 @@ export type ParcelPlaceUncheckedUpdateInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -528,6 +544,7 @@ export type ParcelPlaceCreateManyInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -547,6 +564,7 @@ export type ParcelPlaceUpdateManyMutationInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -566,6 +584,7 @@ export type ParcelPlaceUncheckedUpdateManyInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -601,6 +620,7 @@ export type ParcelPlaceCountOrderByAggregateInput = {
   volumetricWeight?: Prisma.SortOrder
   needsPackaging?: Prisma.SortOrder
   packagingDone?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   itnPlace?: Prisma.SortOrder
   barcodeData?: Prisma.SortOrder
   scannedAtWarehouse?: Prisma.SortOrder
@@ -631,6 +651,7 @@ export type ParcelPlaceMaxOrderByAggregateInput = {
   volumetricWeight?: Prisma.SortOrder
   needsPackaging?: Prisma.SortOrder
   packagingDone?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   itnPlace?: Prisma.SortOrder
   barcodeData?: Prisma.SortOrder
   scannedAtWarehouse?: Prisma.SortOrder
@@ -651,6 +672,7 @@ export type ParcelPlaceMinOrderByAggregateInput = {
   volumetricWeight?: Prisma.SortOrder
   needsPackaging?: Prisma.SortOrder
   packagingDone?: Prisma.SortOrder
+  description?: Prisma.SortOrder
   itnPlace?: Prisma.SortOrder
   barcodeData?: Prisma.SortOrder
   scannedAtWarehouse?: Prisma.SortOrder
@@ -764,6 +786,7 @@ export type ParcelPlaceCreateWithoutScannedByInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -784,6 +807,7 @@ export type ParcelPlaceUncheckedCreateWithoutScannedByInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -832,6 +856,7 @@ export type ParcelPlaceScalarWhereInput = {
   volumetricWeight?: Prisma.DecimalNullableFilter<"ParcelPlace"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFilter<"ParcelPlace"> | boolean
   packagingDone?: Prisma.BoolFilter<"ParcelPlace"> | boolean
+  description?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   itnPlace?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   barcodeData?: Prisma.StringNullableFilter<"ParcelPlace"> | string | null
   scannedAtWarehouse?: Prisma.DateTimeNullableFilter<"ParcelPlace"> | Date | string | null
@@ -851,6 +876,7 @@ export type ParcelPlaceCreateWithoutParcelInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -870,6 +896,7 @@ export type ParcelPlaceUncheckedCreateWithoutParcelInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -916,6 +943,7 @@ export type ParcelPlaceCreateManyScannedByInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -934,6 +962,7 @@ export type ParcelPlaceUpdateWithoutScannedByInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -954,6 +983,7 @@ export type ParcelPlaceUncheckedUpdateWithoutScannedByInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -973,6 +1003,7 @@ export type ParcelPlaceUncheckedUpdateManyWithoutScannedByInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -991,6 +1022,7 @@ export type ParcelPlaceCreateManyParcelInput = {
   volumetricWeight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: string | null
   itnPlace?: string | null
   barcodeData?: string | null
   scannedAtWarehouse?: Date | string | null
@@ -1010,6 +1042,7 @@ export type ParcelPlaceUpdateWithoutParcelInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1029,6 +1062,7 @@ export type ParcelPlaceUncheckedUpdateWithoutParcelInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1048,6 +1082,7 @@ export type ParcelPlaceUncheckedUpdateManyWithoutParcelInput = {
   volumetricWeight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   needsPackaging?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingDone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   itnPlace?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   barcodeData?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   scannedAtWarehouse?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1070,6 +1105,7 @@ export type ParcelPlaceSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   volumetricWeight?: boolean
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: boolean
   itnPlace?: boolean
   barcodeData?: boolean
   scannedAtWarehouse?: boolean
@@ -1092,6 +1128,7 @@ export type ParcelPlaceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   volumetricWeight?: boolean
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: boolean
   itnPlace?: boolean
   barcodeData?: boolean
   scannedAtWarehouse?: boolean
@@ -1114,6 +1151,7 @@ export type ParcelPlaceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   volumetricWeight?: boolean
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: boolean
   itnPlace?: boolean
   barcodeData?: boolean
   scannedAtWarehouse?: boolean
@@ -1136,6 +1174,7 @@ export type ParcelPlaceSelectScalar = {
   volumetricWeight?: boolean
   needsPackaging?: boolean
   packagingDone?: boolean
+  description?: boolean
   itnPlace?: boolean
   barcodeData?: boolean
   scannedAtWarehouse?: boolean
@@ -1144,7 +1183,7 @@ export type ParcelPlaceSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ParcelPlaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "parcelId" | "placeNumber" | "weight" | "length" | "width" | "height" | "volume" | "volumetricWeight" | "needsPackaging" | "packagingDone" | "itnPlace" | "barcodeData" | "scannedAtWarehouse" | "scannedById" | "createdAt" | "updatedAt", ExtArgs["result"]["parcelPlace"]>
+export type ParcelPlaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "parcelId" | "placeNumber" | "weight" | "length" | "width" | "height" | "volume" | "volumetricWeight" | "needsPackaging" | "packagingDone" | "description" | "itnPlace" | "barcodeData" | "scannedAtWarehouse" | "scannedById" | "createdAt" | "updatedAt", ExtArgs["result"]["parcelPlace"]>
 export type ParcelPlaceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   parcel?: boolean | Prisma.ParcelDefaultArgs<ExtArgs>
   scannedBy?: boolean | Prisma.ParcelPlace$scannedByArgs<ExtArgs>
@@ -1176,6 +1215,10 @@ export type $ParcelPlacePayload<ExtArgs extends runtime.Types.Extensions.Interna
     volumetricWeight: runtime.Decimal | null
     needsPackaging: boolean
     packagingDone: boolean
+    /**
+     * ТЗ docx 19.11.26: «Опис місця» — як виглядає місце (синя сумка, білий пакет тощо).
+     */
+    description: string | null
     itnPlace: string | null
     barcodeData: string | null
     scannedAtWarehouse: Date | null
@@ -1618,6 +1661,7 @@ export interface ParcelPlaceFieldRefs {
   readonly volumetricWeight: Prisma.FieldRef<"ParcelPlace", 'Decimal'>
   readonly needsPackaging: Prisma.FieldRef<"ParcelPlace", 'Boolean'>
   readonly packagingDone: Prisma.FieldRef<"ParcelPlace", 'Boolean'>
+  readonly description: Prisma.FieldRef<"ParcelPlace", 'String'>
   readonly itnPlace: Prisma.FieldRef<"ParcelPlace", 'String'>
   readonly barcodeData: Prisma.FieldRef<"ParcelPlace", 'String'>
   readonly scannedAtWarehouse: Prisma.FieldRef<"ParcelPlace", 'DateTime'>

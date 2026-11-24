@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { formatDateTime } from '@/lib/utils/format';
 import { statusLabel } from '@/lib/parcels/status-label';
+import { NoteText } from '@/components/shared/note-text';
 
 interface TrackingResult {
   internalNumber: string;
@@ -140,7 +141,7 @@ export default function TrackingPage() {
                         {statusLabel(h.status, { tripCountry: result.tripCountry, destCountry: result.destCountry, direction: result.direction, createdSource: result.createdSource, createdByRole: result.createdByRole })}
                       </div>
                       <div className="text-xs text-gray-400">{formatDateTime(h.changedAt)}</div>
-                      {h.notes && <div className="text-xs text-gray-500">{h.notes}</div>}
+                      {h.notes && <div className="text-xs text-gray-500"><NoteText text={h.notes} /></div>}
                     </div>
                   </div>
                 ))}

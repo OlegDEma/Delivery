@@ -439,6 +439,8 @@ export async function POST(request: NextRequest) {
       isMultiParcelPickup: parsed.isMultiParcelPickup ?? null,
       // ТЗ docx 08.10.26: ТТН з паперової декларації (Працівник сканує камерою).
       npTtn: parsed.npTtn ? parsed.npTtn.replace(/\s/g, '') : null,
+      // ТЗ docx 19.11.26: «Примітка» з форми створення.
+      staffNote: parsed.note ?? null,
     });
 
     // Send invoice SMS — best-effort, non-blocking. Per ТЗ: «на телефонний

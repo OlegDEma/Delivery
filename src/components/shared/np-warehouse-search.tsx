@@ -50,6 +50,7 @@ export function NPWarehouseSearch({ cityRef, label, warehouseRef, onSelect }: NP
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Пошук складу (номер)..."
+        inputMode="numeric"
         className="text-sm mb-1"
       />
       {loading ? (

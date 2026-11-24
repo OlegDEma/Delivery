@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CapitalizeInput } from '@/components/shared/capitalize-input';
 import { FieldHint } from '@/components/shared/field-hint';
 import { AddressInput } from '@/components/parcels/address-input';
-import { formatPostalCodeInput } from '@/lib/utils/postal-code';
+import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 
 export interface AddressEditorState {
   deliveryMethod: string; // 'address' | 'np_warehouse' | 'pickup_point'
@@ -106,6 +106,7 @@ export function AddressEditor({
               // ТЗ docx 12.10.26: NL-індекс — «1234 AB».
               onChange={(e) => onChange({ postalCode: formatPostalCodeInput(e.target.value, state.postalCode, country) })}
               placeholder={country === 'NL' ? '1234 AB' : '00-000'}
+              inputMode={postalInputMode(country)}
               className="h-8"
             />
           </div>
@@ -122,6 +123,7 @@ export function AddressEditor({
               value={state.postalCode}
               onChange={(e) => onChange({ postalCode: formatPostalCodeInput(e.target.value, state.postalCode, country) })}
               placeholder={country === 'NL' ? '1234 AB' : '00-000'}
+              inputMode={postalInputMode(country)}
             />
           </div>
         )}

@@ -21,6 +21,7 @@ export function PlaceVolumeInputs({
   onChange,
   fieldPrefix,
   flow = false,
+  extra,
 }: {
   place: PlaceVolumeDraft;
   onChange: (patch: Pick<PlaceVolumeDraft, 'volWeight' | 'volume'>) => void;
@@ -28,6 +29,8 @@ export function PlaceVolumeInputs({
   fieldPrefix?: string;
   /** ТЗ docx 04.11.26 (п.1): «Об'ємна вага» першого місця — останнє віконце автопереходу. */
   flow?: boolean;
+  /** ТЗ docx 19.11.26: віконце «Опис місця» — у тому ж рядку, правіше (дві колонки сітки). */
+  extra?: React.ReactNode;
 }) {
   const fields = draftVolumeFields(place);
   const readOnlyCls = fields.fromDims ? 'bg-gray-50 text-gray-600' : undefined;
@@ -65,8 +68,9 @@ export function PlaceVolumeInputs({
           className={readOnlyCls}
         />
       </div>
+      {extra && <div className="col-span-2">{extra}</div>}
       {fields.fromDims && (
-        <div className="col-span-2 self-end pb-1 text-xs text-gray-500">
+        <div className={cn('col-span-2 self-end pb-1 text-xs text-gray-500', extra && 'md:col-span-4 -mt-1')}>
           Розраховано з Д×Ш×В. Щоб ввести вручну — очистіть розміри.
         </div>
       )}

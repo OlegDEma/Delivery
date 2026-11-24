@@ -12,6 +12,7 @@
  */
 
 import type { Country, Direction, ShipmentType, Payer, PaymentMethod, CreatedSource, ParcelStatus, CollectionMethod, DeliveryMethod } from '@/generated/prisma/enums';
+import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { prisma } from '@/lib/prisma';
 import { placeVolumetricWeight, roundWeight } from '@/lib/utils/volumetric';
 import { calculateParcelCost, type CostBreakdown } from '@/lib/utils/pricing';
@@ -31,6 +32,8 @@ export interface ParcelPlaceInput {
   /** ТЗ docx 28.10.26: об'ємна вага, введена Працівником напряму (без розмірів). */
   volumetricWeight?: number | null;
   needsPackaging?: boolean;
+  /** ТЗ docx 19.11.26: «Опис місця». */
+  description?: string | null;
 }
 
 export interface CreateParcelInput {
@@ -81,6 +84,11 @@ export interface CreateParcelInput {
   createdSource: CreatedSource;
   status: ParcelStatus;
   statusNote?: string;
+  /**
+   * ТЗ docx 19.11.26: «Примітка» Працівника з форми створення — окремий запис-нотатка
+   * (isNote), як «Додати нотатку» на сторінці посилки; друкується у списку рейсу.
+   */
+  staffNote?: string | null;
   // Collection (EU→UA only, enforced by caller)
   collectionMethod?: CollectionMethod | null;
   collectionPointId?: string | null;
@@ -127,6 +135,8 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
       volume: p.volume != null ? Number(p.volume) : null,
       volumetricWeight: volW > 0 ? roundWeight(volW) : null,
       needsPackaging: !!p.needsPackaging,
+      // ТЗ docx 19.11.26: «Опис місця» (синя сумка, білий пакет…).
+      description: p.description?.trim() || null,
     };
   });
   totalWeight = roundWeight(totalWeight);
@@ -228,7 +238,7 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
     totalWeight,
     totalVolWeight,
     declaredValue: input.declaredValue ?? null,
-    declaredValueCurrency: input.declaredValueCurrency || 'EUR',
+    declaredValueCurrency: declaredCurrencyFor(input.direction),
     insurance: input.insurance === true,
     needsPackaging: input.needsPackaging ?? false,
     doorstepDelivery: input.doorstepDelivery ?? false,
@@ -297,7 +307,7 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
           shipmentType: input.shipmentType || 'parcels_cargo',
           description: input.description || null,
           declaredValue: input.declaredValue ? Number(input.declaredValue) : null,
-          declaredValueCurrency: input.declaredValueCurrency || 'EUR',
+          declaredValueCurrency: declaredCurrencyFor(input.direction),
           totalWeight,
           totalVolumetricWeight: totalVolWeight,
           totalPlacesCount: totalPlaces,
@@ -348,11 +358,17 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
             })),
           },
           statusHistory: {
-            create: {
-              status: input.status,
-              changedById: input.createdById,
-              notes: input.statusNote ?? 'Створено',
-            },
+            create: [
+              {
+                status: input.status,
+                changedById: input.createdById,
+                notes: input.statusNote ?? 'Створено',
+              },
+              // ТЗ docx 19.11.26: примітка з форми створення — запис-нотатка.
+              ...(input.staffNote?.trim()
+                ? [{ status: input.status, changedById: input.createdById, notes: input.staffNote.trim(), isNote: true }]
+                : []),
+            ],
           },
         },
         select: { id: true, itn: true },

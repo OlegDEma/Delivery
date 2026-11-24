@@ -30,11 +30,18 @@ export interface PlaceDraft {
   /** ТЗ docx 28.10.26: віконце «Об'ємна вага» (пов'язане з «Або об'єм»). */
   volWeight: string;
   needsPackaging: boolean;
+  /** ТЗ docx 19.11.26: «Опис місця» — як виглядає місце (синя сумка, білий пакет тощо). */
+  description: string;
 }
 
 export const emptyPlace = (): PlaceDraft => ({
-  weight: '', length: '', width: '', height: '', volume: '', volWeight: '', needsPackaging: false,
+  weight: '', length: '', width: '', height: '', volume: '', volWeight: '', needsPackaging: false, description: '',
 });
+
+/** ТЗ docx 19.11.26: максимальна довжина «Опису місця» (колонка parcel_places.description). */
+export const PLACE_DESCRIPTION_MAX = 100;
+const PLACE_DESCRIPTION_HINT =
+  'Як виглядає місце, щоб водій і склад швидко його впізнали: колір і вид упаковки — синя сумка, білий пакет, коробка з написом тощо. Друкується у списку посилок рейсу.';
 
 export const MAX_PLACES = 10;
 
@@ -50,6 +57,8 @@ export function usePlacesDraft(initial?: PlaceDraft[]) {
   const [generalWeight, setGeneralWeight] = useState('');
   const [generalVolume, setGeneralVolume] = useState('');
   const [generalPlaces, setGeneralPlaces] = useState('1');
+  // ТЗ docx 19.11.26: «Опис місця» і в «Загальних параметрах» — однаковий для всіх місць.
+  const [generalDescription, setGeneralDescription] = useState('');
 
   const totalWeight = useGeneralParams
     ? (Number(generalWeight) || 0)
@@ -89,6 +98,7 @@ export function usePlacesDraft(initial?: PlaceDraft[]) {
       return Array.from({ length: n }, () => ({
         weight: (Number(generalWeight) || 0) / n,
         volume: Number(generalVolume) > 0 ? Number(generalVolume) / n : undefined,
+        description: generalDescription.trim() || null,
       }));
     }
     return places.map((p) => ({
@@ -99,6 +109,8 @@ export function usePlacesDraft(initial?: PlaceDraft[]) {
       height: Number(p.height) || undefined,
       ...draftVolumePayload(p),
       needsPackaging: p.needsPackaging,
+      // ТЗ docx 19.11.26: «Опис місця».
+      description: p.description.trim() || null,
     }));
   }
 
@@ -108,6 +120,7 @@ export function usePlacesDraft(initial?: PlaceDraft[]) {
     generalWeight, setGeneralWeight,
     generalVolume, setGeneralVolume,
     generalPlaces, setGeneralPlaces,
+    generalDescription, setGeneralDescription,
     totalWeight, totalVolWeight,
     validate, payload,
   };
@@ -181,6 +194,16 @@ export function PlacesEditor({
               />
             </div>
           </div>
+          <div>
+            <Label className="text-xs">Опис місця <FieldHint text={PLACE_DESCRIPTION_HINT} /></Label>
+            <Input
+              value={draft.generalDescription}
+              onChange={(e) => draft.setGeneralDescription(e.target.value.slice(0, PLACE_DESCRIPTION_MAX))}
+              placeholder="Напр. синя сумка, білий пакет"
+              maxLength={PLACE_DESCRIPTION_MAX}
+              className="text-base"
+            />
+          </div>
           {Number(draft.generalVolume) > 0 && (
             <div className="text-xs text-gray-500">
               Об&apos;ємна вага: <span className="font-medium">{(Number(draft.generalVolume) * 250).toFixed(2)} кг</span> (об&apos;єм &times; 250)
@@ -231,7 +254,26 @@ export function PlacesEditor({
                 </div>
               </div>
               {/* ТЗ docx 28.10.26: «Об'ємна вага» під «Вага», «Або об'єм» — правіше. */}
-              <PlaceVolumeInputs place={place} onChange={(patch) => patchPlace(i, patch)} fieldPrefix={`place-${i}`} flow={i === 0} />
+              <PlaceVolumeInputs
+                place={place}
+                onChange={(patch) => patchPlace(i, patch)}
+                fieldPrefix={`place-${i}`}
+                flow={i === 0}
+                // ТЗ docx 19.11.26: «Опис місця» — правіше від «Або об'єм» (скріншот клієнта).
+                extra={
+                  <div>
+                    <Label className="text-xs">Опис місця <FieldHint text={PLACE_DESCRIPTION_HINT} /></Label>
+                    <Input
+                      value={place.description}
+                      onChange={(e) => patchPlace(i, { description: e.target.value.slice(0, PLACE_DESCRIPTION_MAX) })}
+                      placeholder="Напр. синя сумка, білий пакет"
+                      maxLength={PLACE_DESCRIPTION_MAX}
+                      className="text-base"
+                      data-field={`place-${i}-description`}
+                    />
+                  </div>
+                }
+              />
             </div>
           ))}
           {/* ТЗ docx 23.08.26: «+ Додати місце» завжди під останнім місцем. */}

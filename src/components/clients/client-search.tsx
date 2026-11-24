@@ -60,7 +60,12 @@ interface ClientSearchProps {
    * адреси з МЛ. Форма клієнта відкривається автоматично, вже заповнена цими
    * даними — працівникові лишається дозаповнити те, чого бракує.
    */
-  /** ТЗ docx 09.10.26 (п.6): тип екранної клавіатури поля пошуку (напр. 'tel' — цифри). */
+  /**
+   * ТЗ docx 09.10.26 (п.6): тип екранної клавіатури поля пошуку. ТЗ docx 18.11.26: «При будь
+   * якій потребі ввести цифри (номер телефону будь де, в тому числі у вікно пошуку) —
+   * обов'язково цифрова клавіатура» — за замовчуванням 'tel' (раніше її мав лише пошук
+   * Отримувача, а пошук Відправника відкривав звичайну клавіатуру).
+   */
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   /**
    * ТЗ docx 04.11.26 (п.1): автоперехід курсору. `flowId` — мітка поля пошуку (щоб на нього
@@ -82,7 +87,7 @@ interface ClientSearchProps {
   } | null;
 }
 
-export function ClientSearch({ label, onSelect, onClear, selected, direction, role, onPhoneEdit, summaryFooter, prefill, inputMode, flowId, autoFocus, nextFocus }: ClientSearchProps) {
+export function ClientSearch({ label, onSelect, onClear, selected, direction, role, onPhoneEdit, summaryFooter, prefill, inputMode = 'tel', flowId, autoFocus, nextFocus }: ClientSearchProps) {
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
   const [query, setQuery] = useState('');

@@ -28,6 +28,8 @@ export const placeInputSchema = z.object({
   volume: z.number().finite().nonnegative().optional().nullable(),
   volumetricWeight: z.number().finite().nonnegative().optional().nullable(),
   needsPackaging: z.boolean().optional(),
+  /** ТЗ docx 19.11.26: «Опис місця» — як виглядає місце (синя сумка, білий пакет тощо). */
+  description: z.string().trim().max(100).optional().nullable(),
 });
 
 /**
@@ -89,6 +91,8 @@ export const createParcelSchema = z.object({
   isMultiParcelPickup: z.boolean().optional().nullable(),
   /** ТЗ docx 08.10.26: ТТН з паперової декларації НП (UA→EU), введений/відсканований Працівником. */
   npTtn: z.string().trim().max(50).optional().nullable(),
+  /** ТЗ docx 19.11.26: «Примітка» з форми створення (стає нотаткою посилки). */
+  note: z.string().trim().max(500).optional().nullable(),
 });
 
 /** Client portal POST /api/client-portal/orders */

@@ -115,7 +115,7 @@ export default function CashRegisterPage() {
             <form onSubmit={handleCreate} className="space-y-3">
               <div>
                 <Label>Сума</Label>
-                <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required className="text-base" />
+                <Input type="number" inputMode="decimal" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required className="text-base" />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>

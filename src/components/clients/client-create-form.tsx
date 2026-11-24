@@ -15,8 +15,8 @@ import { COUNTRY_LABELS, type CountryCode } from '@/lib/constants/countries';
 import { isCourierAllowed, isPostalAllowed } from '@/lib/utils/logistics-availability';
 import { transliterateCity, normalizeCityForMatch } from '@/lib/utils/transliterate';
 import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
-import { withCountryCode } from '@/lib/utils/phone';
-import { formatPostalCodeInput } from '@/lib/utils/postal-code';
+import { withCountryCode, detectCountryByPhone } from '@/lib/utils/phone';
+import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 import { handleFlowEnter, focusNextFlowLater } from '@/lib/ui/focus-flow';
 
 /**
@@ -164,12 +164,20 @@ export function ClientCreateForm({
   // ТЗ docx 09.10.26: у режимі редагування без адреси «потрібного боку» (ClientSearch
   // відфільтрував адреси іншої країни) — стартуємо з країни за напрямком, щоб нова
   // адреса не отримала країну протилежного боку.
+  // ТЗ docx 18.11.26 («код країни відображається довільно»): новий клієнт з номером, набраним
+  // з кодом країни («436641234567» / «+43…»), — країна адреси за кодом номера, якщо це країна
+  // європейського боку напрямку (а не остання вибрана Працівником).
+  const euSide = (direction === 'eu_to_ua' && role === 'sender') || (direction === 'ua_to_eu' && role === 'receiver');
+  const phoneCountry = !initialData && euSide && !defaultCountry
+    ? detectCountryByPhone(withCountryCode(initialPhone || '', null))
+    : null;
   const initialCountry: CountryCode = (initialData?.addresses[0]?.country as CountryCode)
     || (initialData && initialData.addresses.length === 0 && direction && role
         ? getDefaultCountry(direction, role, defaultCountry)
         : null)
     || (initialData?.country as CountryCode)
     || (prefillAddress?.country as CountryCode)
+    || (phoneCountry && phoneCountry !== 'UA' ? phoneCountry as CountryCode : null)
     || getDefaultCountry(direction, role, defaultCountry);
   // For eu_to_ua + receiver — country is locked to UA per ТЗ.
   const countryLocked = direction === 'eu_to_ua' && role === 'receiver';
@@ -214,6 +222,11 @@ export function ClientCreateForm({
   // ТЗ (docx 14.05.26 §a): доступність «Виклик кур'єра»/«Пошта» для Відправника
   // визначається Логістикою (ServiceCity), а не хардкодом.
   const [serviceCities, setServiceCities] = useState<{ country: string; city: string; acceptsCourierPickup: boolean; acceptsPostal: boolean; target?: 'sender' | 'receiver' | 'both'; exceptions?: string[] }[]>([]);
+  // ТЗ docx 18.11.26 («мають бути відображені Усі дані знайденого Клієнта»): довідники
+  // завантажено — до цього автокорекція способу доставки не діє (інакше збережений «Пункт
+  // видачі» знайденого клієнта перемикався на «Адресну доставку», поки пункти ще вантажились).
+  const [pointsCountry, setPointsCountry] = useState<string | null>(null);
+  const [citiesLoaded, setCitiesLoaded] = useState(false);
 
   useEffect(() => {
     if (!country) { setPoints([]); return; }
@@ -221,9 +234,9 @@ export function ClientCreateForm({
     fetch(`/api/collection-points?country=${encodeURIComponent(country)}`)
       .then(r => (r.ok ? r.json() : []))
       .then((list: { id: string; name: string | null; country: string; city: string; address: string; postalCode: string | null; workingHours: string | null; workingDays: Weekday[] }[]) => {
-        if (!cancelled) setPoints(Array.isArray(list) ? list : []);
+        if (!cancelled) { setPoints(Array.isArray(list) ? list : []); setPointsCountry(country); }
       })
-      .catch(() => { if (!cancelled) setPoints([]); });
+      .catch(() => { if (!cancelled) { setPoints([]); setPointsCountry(country); } });
     return () => { cancelled = true; };
   }, [country]);
 
@@ -232,9 +245,9 @@ export function ClientCreateForm({
     fetch('/api/service-cities')
       .then(r => (r.ok ? r.json() : []))
       .then((list: { country: string; city: string; acceptsCourierPickup: boolean; acceptsPostal: boolean; target?: 'sender' | 'receiver' | 'both'; exceptions?: string[] }[]) => {
-        if (!cancelled) setServiceCities(Array.isArray(list) ? list : []);
+        if (!cancelled) { setServiceCities(Array.isArray(list) ? list : []); setCitiesLoaded(true); }
       })
-      .catch(() => { if (!cancelled) setServiceCities([]); });
+      .catch(() => { if (!cancelled) { setServiceCities([]); setCitiesLoaded(true); } });
     return () => { cancelled = true; };
   }, []);
 
@@ -282,7 +295,9 @@ export function ClientCreateForm({
   // (зміна міста/країни/сторони), перемикаємось на перший доступний — щоб
   // спосіб не «залипав» у недоступному місті. ТЗ docx 29.06.26 — стосується і
   // Відправника, і Отримувача (обмеження тепер по стороні).
+  const refsLoaded = citiesLoaded && pointsCountry === country;
   useEffect(() => {
+    if (!refsLoaded) return;
     const avail = ([
       courierAvailable ? 'address' : null,
       postalAvailable ? 'np_warehouse' : null,
@@ -291,7 +306,7 @@ export function ClientCreateForm({
     if (avail.length > 0 && !avail.includes(deliveryMethod)) {
       setDeliveryMethod(avail[0]);
     }
-  }, [role, courierAvailable, postalAvailable, hasAnyPoints, deliveryMethod]);
+  }, [role, courierAvailable, postalAvailable, hasAnyPoints, deliveryMethod, refsLoaded]);
 
   // Чи є для Відправника хоч один доступний спосіб (інакше місто не
   // обслуговується — треба додати його в Логістику).
@@ -683,6 +698,8 @@ export function ClientCreateForm({
             // ТЗ docx 12.10.26: NL-індекс — «1234 AB» (пробіл після цифр, літери великі).
             onChange={(e) => setPostalCode(formatPostalCodeInput(e.target.value, postalCode, country))}
             placeholder={country === 'NL' ? '1234 AB' : '00-000'}
+            // ТЗ docx 18.11.26: цифри — цифрова клавіатура (NL-індекс з літерами — звичайна).
+            inputMode={postalInputMode(country)}
             // ТЗ docx 04.11.26 (п.1): Індекс — у ланцюжку лише для Адресної доставки / Виклику
             // кур'єра (для Пошти — одразу номер складу, для пункту — перша адреса).
             data-flow={deliveryMethod === 'address' ? '' : undefined}

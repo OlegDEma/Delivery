@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,8 @@ import { CopyButton } from '@/components/shared/copy-button';
 import { ParcelPartyEdit } from '@/components/parcels/parcel-party-edit';
 import { SendInvoiceButton } from '@/components/parcels/send-invoice-button';
 import { InvoiceHistory } from '@/components/parcels/invoice-history';
+import { NoteText } from '@/components/shared/note-text';
+import { PayerInvoiceButton } from '@/components/parcels/payer-invoice-button';
 import { PhoneLink } from '@/components/shared/phone-link';
 import { AddressLink } from '@/components/shared/address-link';
 import { PartyShareButtons } from '@/components/shared/party-share-buttons';
@@ -520,7 +522,8 @@ export default function ParcelDetailPage() {
         {parcel.clientNote && (
           <div className="mt-1 text-sm bg-amber-50 border border-amber-200 rounded px-2 py-1">
             <span className="text-amber-800 font-medium">Нотатка клієнта:</span>{' '}
-            <span className="whitespace-pre-wrap break-words">{parcel.clientNote}</span>
+            {/* ТЗ docx 19.11.26: текст до «!» — жирним. */}
+            <NoteText text={parcel.clientNote} className="whitespace-pre-wrap break-words" />
           </div>
         )}
         {/* ТЗ docx 26.10.26: «Примітку для списку» прибрано — у «Примітки» друкованого
@@ -597,6 +600,7 @@ export default function ParcelDetailPage() {
               value={npTtn}
               onChange={(e) => setNpTtn(e.target.value)}
               placeholder="20000000000000"
+              inputMode="numeric"
               className="font-mono max-w-xs"
             />
             {/* ТЗ docx 08.10.26: ТТН з паперової декларації — камерою, без ручного набору. */}
@@ -660,7 +664,7 @@ export default function ParcelDetailPage() {
           <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded-r px-3 py-2 flex items-start gap-2">
             <StickyNote className="w-4 h-4 text-yellow-600 mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm text-yellow-900 whitespace-pre-wrap">{latestNote.notes}</div>
+              <div className="text-sm text-yellow-900 whitespace-pre-wrap"><NoteText text={latestNote.notes} /></div>
               <div className="text-xs text-yellow-700 mt-0.5">
                 {formatDateTime(latestNote.changedAt)}
                 {latestNote.changedBy && ` · ${latestNote.changedBy.fullName}`}
@@ -868,6 +872,21 @@ export default function ParcelDetailPage() {
       {/* ТЗ docx 04.10.26: рядок «Рейс: … | Кур'єр: …» внизу картки прибрано
           (і в Клієнта, і в Працівника). Редагування рейсу/кур'єра — олівцем у шапці. */}
 
+      {/* ТЗ docx 19.11.26: «додати можливість відправити рахунок платнику, зайшовши в уже
+          створену раніше посилку» — кнопка з підписом (вікно WhatsApp / Viber / SMS, як при
+          створенні). Значки біля Отримувача/Відправника лишились для рахунку іншій стороні. */}
+      <div className="flex gap-2 flex-wrap">
+        {/* useSearchParams (?invoice=1) — під Suspense (вимога Next для клієнтських сторінок). */}
+        <Suspense fallback={null}>
+          <PayerInvoiceButton
+            parcelId={parcel.id}
+            payer={parcel.payer}
+            disabled={parcel.status === 'delivered_ua' || parcel.status === 'delivered_eu'}
+            onSent={() => setInvoiceRefreshKey((k) => k + 1)}
+          />
+        </Suspense>
+      </div>
+
       {/* Фото і нотатки — компактні кнопки-дії (замість повноцінних карток).
           ТЗ docx 03.11.26 (п.3): у завершеному рейсі — без змін. */}
       {!tripCompleted && (
@@ -1001,7 +1020,7 @@ export default function ParcelDetailPage() {
                     {formatDateTime(h.changedAt)}
                     {h.changedBy && ` — ${h.changedBy.fullName}`}
                   </div>
-                  {h.notes && <div className="text-xs text-gray-500 mt-0.5">{h.notes}</div>}
+                  {h.notes && <div className="text-xs text-gray-500 mt-0.5"><NoteText text={h.notes} /></div>}
                 </div>
               </div>
             ))}

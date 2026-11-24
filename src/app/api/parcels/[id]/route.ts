@@ -20,6 +20,7 @@ import { isPickupPointPricing, isAddressDeliveryPricing } from '@/lib/utils/pric
 import { isNoTripForCountry } from '@/lib/parcels/nearest-trip';
 import { ensureJourneyNumbersForTrip } from '@/lib/services/journey-numbering';
 import { purgeParcelPhotos, PHOTO_PURGE_STATUSES } from '@/lib/services/parcel-photos';
+import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { isTripCompleted, tripLockedResponse, lockIfTripCompleted } from '@/lib/trips/completed-lock';
 
 // GET /api/parcels/[id]
@@ -409,7 +410,12 @@ export async function PATCH(
   // ТЗ docx 12.10.26 (коментар клієнта): примітка для списку рейсу — операційне поле
   // (не під заморозкою даних), редагується в будь-якому статусі.
   if (body.description !== undefined) updateData.description = body.description;
-  if (body.declaredValue !== undefined) updateData.declaredValue = body.declaredValue ? Number(body.declaredValue) : null;
+  if (body.declaredValue !== undefined) {
+    updateData.declaredValue = body.declaredValue ? Number(body.declaredValue) : null;
+    // ТЗ docx 19.11.26: оголошена вартість — завжди у валюті країни, звідки йде посилка
+    // (Україна → Європа — грн, Європа → Україна — євро). Нове значення вводиться саме в ній.
+    updateData.declaredValueCurrency = declaredCurrencyFor(parcel.direction);
+  }
   if (body.insuranceApplied !== undefined) updateData.insuranceApplied = body.insuranceApplied;
   if (body.needsPackaging !== undefined) updateData.needsPackaging = body.needsPackaging;
   if (body.doorstepDelivery !== undefined) updateData.doorstepDelivery = body.doorstepDelivery;
@@ -496,6 +502,8 @@ export async function PATCH(
             volume: vol,
             volumetricWeight: volW > 0 ? roundWeight(volW) : null,
             ...(p.needsPackaging !== undefined ? { needsPackaging: p.needsPackaging } : {}),
+            // ТЗ docx 19.11.26: «Опис місця»; не передано — лишаємо як було.
+            ...(p.description !== undefined ? { description: p.description?.trim() || null } : {}),
           },
         };
       });
@@ -600,7 +608,10 @@ export async function PATCH(
             : parcel.collectionMethod;
           // Конвертуємо declaredValue в EUR коли вказана UAH (per fix —
           // 2500 грн × 3% не повинні давати 75 EUR страхування).
-          const declaredCurrency = parcel.declaredValueCurrency || 'EUR';
+          // ТЗ docx 19.11.26: нова сума — у валюті напрямку (див. вище); інакше — збережена.
+          const declaredCurrency = body.declaredValue !== undefined
+            ? declaredCurrencyFor(parcel.direction)
+            : (parcel.declaredValueCurrency || 'EUR');
           const declaredValueEur = await toEur(Number(declaredValue) || 0, declaredCurrency);
           const breakdown = calculateParcelCost(
             buildPricingInput(pricing),

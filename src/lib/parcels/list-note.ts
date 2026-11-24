@@ -11,12 +11,16 @@
 /** Записи історії статусів, які API віддає для «Приміток» (лише нотатки — isNote). */
 export interface NoteEntry { notes: string | null }
 
-/** Нотатки одним рядком для стовпчика «Примітки» друкованого списку. */
-export function parcelListNote(p: { clientNote?: string | null; statusHistory?: NoteEntry[] | null }): string {
+/** Нотатки посилки окремо (для «!»-виділення кожної — ТЗ docx 19.11.26). */
+export function parcelListNotes(p: { clientNote?: string | null; statusHistory?: NoteEntry[] | null }): string[] {
   return [p.clientNote, ...(p.statusHistory ?? []).map((h) => h.notes)]
     .map((s) => (s ?? '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join('; ');
+    .filter(Boolean);
+}
+
+/** Нотатки одним рядком для стовпчика «Примітки» друкованого списку. */
+export function parcelListNote(p: { clientNote?: string | null; statusHistory?: NoteEntry[] | null }): string {
+  return parcelListNotes(p).join('; ');
 }
 
 /** Prisma-вибірка нотаток посилки для «Приміток» (найстаріші — першими). */

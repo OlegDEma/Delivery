@@ -224,7 +224,7 @@ export default function VehiclesAdminPage() {
               <div>
                 <Label className="text-xs">Загальна к-сть місць (включно з водієм)</Label>
                 <Input
-                  type="number" min={1} max={99}
+                  type="number" inputMode="numeric" min={1} max={99}
                   value={form.totalSeats}
                   onChange={(e) => setForm({ ...form, totalSeats: e.target.value })}
                   placeholder="напр. 8"

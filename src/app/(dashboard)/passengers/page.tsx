@@ -394,7 +394,7 @@ function PassengersContent() {
                       <div>
                         <Label className="text-xs">Місце № (вручну)</Label>
                         <Input
-                          type="number" min={1} max={capacity || 99}
+                          type="number" inputMode="numeric" min={1} max={capacity || 99}
                           value={form.seatNumber}
                           onChange={(e) => setForm({ ...form, seatNumber: e.target.value })}
                           placeholder="1-N"
@@ -404,7 +404,7 @@ function PassengersContent() {
                         <Label className="text-xs">Вартість *</Label>
                         <div className="flex gap-1">
                           <Input
-                            type="number" min={0} step={0.01}
+                            type="number" inputMode="decimal" min={0} step={0.01}
                             value={form.price}
                             onChange={(e) => setForm({ ...form, price: e.target.value })}
                             className="flex-1"

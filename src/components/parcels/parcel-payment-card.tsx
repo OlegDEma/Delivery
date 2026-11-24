@@ -250,6 +250,7 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
                 <Label>Сума *</Label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
                   value={amount}

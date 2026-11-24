@@ -224,3 +224,34 @@ export async function decodeVideoFrame(video: HTMLVideoElement, rotate: boolean)
   crop.getContext('2d')!.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, cw, ch);
   return decodeCanvasZx(drawScaled(crop, cw, ch, 1280, turn));
 }
+
+/**
+ * ТЗ docx 18.11.26: «Сканування номера ТТН повинно відбуватися автоматично при натисканні на
+ * кнопку „Сканувати“ і послідуючим наведенням камери на номер. Без фотографування і прийняття
+ * кадру». Поки камера наживо шукає штрихкод, раз на кілька секунд кадр іде й на розпізнавання
+ * надрукованих цифр — щоб номер читався, навіть коли камера наведена на сам номер, а не на
+ * штрихкод. Один рушій OCR на весь сеанс сканування (модель завантажується один раз).
+ */
+export interface LiveTtnOcr {
+  recognize: (src: CanvasImageSource, w: number, h: number) => Promise<string | null>;
+  terminate: () => Promise<void>;
+}
+
+export async function createLiveTtnOcr(): Promise<LiveTtnOcr> {
+  const T = await (tessPromise ??= import('tesseract.js'));
+  const worker = await T.createWorker('eng', T.OEM.LSTM_ONLY);
+  await worker.setParameters({ tessedit_char_whitelist: '0123456789 -' } as never);
+  return {
+    async recognize(src, w, h) {
+      // Центральна смуга кадру (там рамка прицілу), ~1600 px завширшки, відтінки сірого.
+      const cw = Math.round(w * 0.9), ch = Math.round(h * 0.6);
+      const crop = document.createElement('canvas');
+      crop.width = cw;
+      crop.height = ch;
+      crop.getContext('2d')!.drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cw, ch);
+      const { data } = await worker.recognize(toGray(drawScaled(crop, cw, ch, 1600, 0, 2)));
+      return extractTtnFromText(data.text);
+    },
+    terminate: () => worker.terminate().then(() => undefined).catch(() => undefined),
+  };
+}

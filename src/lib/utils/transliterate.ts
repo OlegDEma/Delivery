@@ -130,3 +130,24 @@ export function normalizeCityForMatch(
 ): string {
   return transliterateCity(value, country).trim().toLowerCase();
 }
+
+/**
+ * ТЗ docx 19.11.26 (друк списку посилок рейсу): «місто отримання — доцільове місто посилки —
+ * бажано писати в оригіналі». Кирилиця для EU-країни → екзонім / транслітерація (як у формі);
+ * старі записи, транслітеровані посимвольно («Viden 10», «Vena», «Lints»), — теж до оригіналу.
+ * Українські міста лишаються як є.
+ */
+const LATIN_FIXES: Record<string, string> = {
+  viden: 'Wien', vyden: 'Wien', vidni: 'Wien', vena: 'Wien', vienna: 'Wien',
+  lints: 'Linz', lynts: 'Linz', linc: 'Linz',
+};
+export function originalCityName(city: string | null | undefined, country: string | null | undefined): string {
+  const value = (city ?? '').trim();
+  if (!value || !country || country === 'UA') return value;
+  const latin = transliterateCity(value, country);
+  // Перше слово («Viden 10» → «Viden») — підміняємо лише його, номер району лишаємо.
+  const m = latin.match(/^([^\s\d,]+)(.*)$/);
+  if (!m) return latin;
+  const fix = LATIN_FIXES[m[1].toLowerCase()];
+  return fix ? `${fix}${m[2]}` : latin;
+}

@@ -19,3 +19,12 @@ export function formatPostalCodeInput(next: string, prev: string, country: strin
   const growing = next.length > prev.length;
   return digits.length === 4 && growing ? `${digits} ` : digits;
 }
+
+/**
+ * ТЗ docx 18.11.26: «При будь якій потребі ввести цифри … обов'язково повинна відкриватися
+ * цифрова клавіатура». Індекси UA / AT / DE — лише цифри; NL-індекс має літери («1234 AB»),
+ * тож для Нідерландів (і невідомої країни) лишаємо звичайну клавіатуру.
+ */
+export function postalInputMode(country: string | null | undefined): 'numeric' | 'text' {
+  return country && country !== 'NL' ? 'numeric' : 'text';
+}

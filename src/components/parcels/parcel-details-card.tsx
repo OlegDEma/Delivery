@@ -1,6 +1,7 @@
 'use client';
 
 import { useImperativeHandle, useEffect, useState, type Ref } from 'react';
+import { declaredCurrencyFor, declaredCurrencyLabel } from '@/lib/constants/declared-currency';
 import { toast } from 'sonner';
 import type { ParcelEditHandle } from './parcel-places-card';
 import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
@@ -216,10 +217,13 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
         {(() => {
           const cur = parcel.declaredValueCurrency || 'EUR';
           const curLabel = cur === 'UAH' ? 'грн' : 'EUR';
+          // ТЗ docx 19.11.26: нова сума вводиться у валюті країни, звідки йде посилка
+          // (сервер зберігає саме її).
+          const editLabel = declaredCurrencyLabel(declaredCurrencyFor(parcel.direction));
           return editing ? (
             <div>
-              <Label className="text-xs text-gray-500">Оголошена вартість ({curLabel})</Label>
-              <Input type="number" step="0.01" min="0" value={declaredValue} onChange={(e) => setDeclaredValue(e.target.value)} className="text-sm h-8" />
+              <Label className="text-xs text-gray-500">Оголошена вартість ({editLabel})</Label>
+              <Input type="number" inputMode="decimal" step="0.01" min="0" value={declaredValue} onChange={(e) => setDeclaredValue(e.target.value)} className="text-sm h-8" />
             </div>
           ) : parcel.declaredValue ? (
             <div className="flex justify-between">

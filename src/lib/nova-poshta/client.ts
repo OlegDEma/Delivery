@@ -270,6 +270,8 @@ interface NPStatusFull {
   CitySender?: string;
   WarehouseSender?: string;
   SenderAddress?: string;
+  /** ТЗ docx 18.11.26: оголошена цінність (грн). */
+  AnnouncedPrice?: number | string;
 }
 
 export interface NpTtnSender {
@@ -282,6 +284,14 @@ export interface NpTtnSender {
   warehouseNumber: string | null;
   /** Текст відділення як у НП («Відділення №5 (до 30 кг): вул. …») — для показу. */
   warehouseText: string | null;
+  /** ТЗ docx 18.11.26: «Оголошена цінність теж має бути перенесена» — сума в грн з накладної. */
+  announcedPrice: number | null;
+  /**
+   * ТЗ docx 18.11.26: накладну оформлено з кабінету ФОП — НП замість Відправника віддає
+   * ПІБ і телефон самого ФОП. Тоді phone/ПІБ порожні (не підставляємо дані ФОП), а їх
+   * читаємо з наклейки (кадр сканування) або вписує Працівник.
+   */
+  senderHidden: boolean;
 }
 
 /** «Відділення №5 (до 30 кг): …», «Пункт приймання-видачі №1234», «Поштомат №5678» → номер. */
@@ -320,13 +330,21 @@ export async function getNpTtnSender(ttn: string): Promise<NpTtnSender | null> {
   const name = splitNpFullName(d.SenderFullNameEW || d.SenderFullName || d.CounterpartySenderDescription);
   const phoneDigits = (d.PhoneSender ?? '').replace(/\D/g, '');
   const warehouseText = d.WarehouseSender || d.SenderAddress || null;
+  const phone = phoneDigits ? `+${phoneDigits.startsWith('380') ? phoneDigits : `38${phoneDigits}`}` : null;
+  // ТЗ docx 18.11.26: «при скануванні будь якого номера ТТН відображаються одні і ті ж
+  // стандартні дані» — це дані самого ФОП (накладна оформлена з його кабінету, справжній
+  // Відправник — лише на наклейці). Такі ПІБ/телефон не віддаємо як дані Відправника.
+  const senderHidden = !!phone && phone.replace(/\D/g, '') === NP_RECIPIENT_PHONE;
+  const announced = Number(d.AnnouncedPrice);
   return {
     ttn: number,
-    phone: phoneDigits ? `+${phoneDigits.startsWith('380') ? phoneDigits : `38${phoneDigits}`}` : null,
-    ...name,
+    phone: senderHidden ? null : phone,
+    ...(senderHidden ? { lastName: null, firstName: null, middleName: null } : name),
     city: d.CitySender?.trim() || null,
     // Окремого номера відділення відправника НП не віддає — беремо з «Відділення №5 …».
     warehouseNumber: npWarehouseNumberFromText(warehouseText),
     warehouseText,
+    announcedPrice: Number.isFinite(announced) && announced > 0 ? announced : null,
+    senderHidden,
   };
 }

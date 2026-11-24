@@ -21,7 +21,9 @@ export async function GET(request: NextRequest) {
     if (!sender) {
       return NextResponse.json({ error: 'Нова пошта не знайшла таку ТТН' }, { status: 404 });
     }
-    if (!sender.phone && !sender.lastName) {
+    // ТЗ docx 18.11.26: накладна з кабінету ФОП (senderHidden) — ПІБ/телефону Відправника НП
+    // не віддає, але місто, відділення й оголошена цінність є: повертаємо їх.
+    if (!sender.phone && !sender.lastName && !sender.senderHidden) {
       // НП віддала статус, але без персональних даних (ТТН не на наш номер отримувача).
       return NextResponse.json(
         { error: 'Нова пошта не віддала дані Відправника — ця ТТН не на наш номер отримувача' },

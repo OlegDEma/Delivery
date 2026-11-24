@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, X } from 'lucide-react';
-import { extractNpTtn, decodeImageFile, decodeVideoFrame } from '@/lib/utils/barcode-decode';
+import { extractNpTtn, decodeImageFile, decodeVideoFrame, createLiveTtnOcr, type LiveTtnOcr } from '@/lib/utils/barcode-decode';
 
 export { extractNpTtn };
 
@@ -11,36 +11,30 @@ export { extractNpTtn };
  * ТЗ docx 08.10.26 (Створення посилки Працівником, Україна→Європа): номер ТТН з
  * паперової декларації НП вводиться без ручного набору — камерою телефону.
  *
- * ТЗ docx 09.10.26 (п.3): «успіху немає, видає помилку» — розпізнавання переписано
- * (lib/utils/barcode-decode): камера у високій роздільності (лінійний код має тонкі
- * смуги), вбудований у браузер BarcodeDetector, ZXing з TRY_HARDER, повороти й
- * кілька масштабів для фото. Запасний варіант — «Фото накладної» (знімок або файл).
+ * ТЗ docx 09.10.26 (п.3): розпізнавання — lib/utils/barcode-decode (камера у високій
+ * роздільності, вбудований у браузер BarcodeDetector, ZXing з TRY_HARDER).
  *
- * ТЗ docx 26.10.26: «фотографувати номер ТТН з подальшим його розпізнаванням… повинен бути
- * розпізнаний і відображатися в цифровому форматі». На фото (знімок телефоном, файл або
- * кадр з камери) спершу шукаємо штрихкод, а якщо його немає чи він не читається —
- * розпізнаємо надруковані цифри номера (OCR). Результат — 14 цифр у віконці ТТН.
+ * ТЗ docx 26.10.26: якщо штрихкод не читається — розпізнаються надруковані цифри номера (OCR).
  *
- * ТЗ docx 03.11.26 (п.2): «не потрібно кожен раз запитувати дозволу доступу до камери».
- * Живе сканування вмикає камеру через getUserMedia, а Safari на iPhone/iPad питає дозвіл
- * сайту на КОЖНЕ таке ввімкнення (Android Chrome запамʼятовує дозвіл сам; сайт зберегти
- * дозвіл за браузер не може). Тому на iPhone/iPad «Сканувати» одразу відкриває системну
- * камеру телефону (знімок → штрихкод, а якщо не читається — цифри номера): вона дозволу
- * сайту не потребує взагалі. Живий режим лишився запасним («Камера наживо»).
+ * ТЗ docx 18.11.26: «Це повинно відбуватися автоматично при натисканні на кнопку „Сканувати“
+ * і послідуючим наведенням камери на номер. Без фотографування і прийняття кадру. Номер
+ * повинен бути розпізнаним і відображеним у відповідному місці». Тому «Сканувати» на будь-якому
+ * пристрої (і на iPhone/iPad — раніше там відкривалась системна камера для знімка, ТЗ 03.11.26)
+ * вмикає камеру наживо: штрихкод шукається кожні ¼ с, а надруковані цифри номера — раз на
+ * кілька секунд; щойно номер знайдено, вікно закривається саме. Кнопки «Зняти кадр» більше
+ * немає. Знімок накладної лишився лише запасним шляхом, коли браузер не дав камеру.
+ *
+ * Кадр, на якому знайдено номер, віддається батькові (`onResult(ttn, frame)`) — з нього форма
+ * читає блок «ВІДПРАВНИК» наклейки (ПІБ і телефон, яких Нова пошта для накладних з кабінету
+ * ФОП не віддає, див. lib/utils/np-waybill-ocr).
+ *
+ * Про дозвіл на камеру (ТЗ 03.11.26): Safari на iPhone питає його при першому скануванні на
+ * сторінці; щоб не питав узагалі — у Safari «аА» → «Параметри вебсайту» → «Камера» → «Дозволити».
  */
-
-/** iPhone / iPad (iPadOS видає себе за Mac, але має сенсорний екран). */
-function isAppleMobile(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /iPad|iPhone|iPod/.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН' }: { onResult: (ttn: string) => void; label?: string }) {
-  // 'live' — живе сканування камерою (getUserMedia); 'photo' — знімок системною камерою.
+export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН' }: { onResult: (ttn: string, frame?: Blob | null) => void; label?: string }) {
+  // 'live' — сканування камерою наживо; 'photo' — запасний шлях: знімок накладної.
   const [mode, setMode] = useState<null | 'live' | 'photo'>(null);
   const open = mode !== null;
-  const setOpen = (v: boolean) => setMode(v ? 'live' : null);
-  const nativeInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState('');
   const [hint, setHint] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,15 +42,29 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
   const [stage, setStage] = useState<'barcode' | 'ocr'>('barcode');
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  function accept(text: string): boolean {
+  function close() {
+    setMode(null);
+  }
+
+  function accept(text: string, frame?: Blob | null): boolean {
     const ttn = extractNpTtn(text);
     if (!ttn) {
       setError(`Розпізнано «${text.slice(0, 40)}», але це не номер ТТН (14 цифр). Спробуйте ще раз.`);
       return false;
     }
-    onResult(ttn);
-    setOpen(false);
+    onResult(ttn, frame ?? null);
+    close();
     return true;
+  }
+
+  // Повний кадр відео (для читання блоку «Відправник» з наклейки).
+  function grabFrame(video: HTMLVideoElement): Promise<Blob | null> {
+    if (!video.videoWidth) return Promise.resolve(null);
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth;
+    c.height = video.videoHeight;
+    c.getContext('2d')!.drawImage(video, 0, 0);
+    return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', 0.92));
   }
 
   // Живе сканування: власний потік камери + цикл розпізнавання кадрів.
@@ -65,18 +73,42 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     let stream: MediaStream | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let done = false;
     let frame = 0;
+    // ТЗ docx 18.11.26: цифри номера — окремим рушієм OCR, паралельно зі штрихкодом.
+    let ocr: LiveTtnOcr | null = null;
+    let ocrBusy = false;
+    let lastOcrAt = 0;
+
+    async function finish(text: string, video: HTMLVideoElement) {
+      if (done || stopped) return;
+      done = true;
+      const shot = await grabFrame(video).catch(() => null);
+      if (!stopped) accept(text, shot);
+    }
+
+    function runOcr(video: HTMLVideoElement) {
+      if (!ocr || ocrBusy || done) return;
+      ocrBusy = true;
+      lastOcrAt = Date.now();
+      ocr.recognize(video, video.videoWidth, video.videoHeight)
+        .then((ttn) => { if (ttn && !stopped) finish(ttn, video); })
+        .catch(() => {})
+        .finally(() => { ocrBusy = false; });
+    }
 
     async function loop() {
-      if (stopped) return;
+      if (stopped || done) return;
       const video = videoRef.current;
       if (video && video.readyState >= 2) {
         // Чергуємо звичайний і повернутий на 90° кадр — накладну могли тримати боком.
         const text = await decodeVideoFrame(video, frame % 3 === 2).catch(() => null);
         frame++;
-        if (stopped) return;
-        if (text && extractNpTtn(text)) { accept(text); return; }
-        if (text) setHint(`Бачу код «${text.slice(0, 30)}», але це не ТТН — наведіть на штрихкод з номером накладної.`);
+        if (stopped || done) return;
+        if (text && extractNpTtn(text)) { await finish(text, video); return; }
+        if (text) setHint(`Бачу код «${text.slice(0, 30)}», але це не ТТН — наведіть на штрихкод або номер накладної.`);
+        // Раз на ~2,5 с — розпізнавання надрукованих цифр (у фоні, штрихкод шукаємо далі).
+        if (Date.now() - lastOcrAt > 2500) runOcr(video);
       }
       timer = setTimeout(loop, 250);
     }
@@ -104,9 +136,17 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
           video.srcObject = stream;
           await video.play().catch(() => {});
         }
+        // Рушій OCR вантажиться паралельно — штрихкод шукаємо одразу, не чекаючи на нього.
+        createLiveTtnOcr()
+          .then((o) => { if (stopped) o.terminate(); else ocr = o; })
+          .catch(() => {});
+        lastOcrAt = Date.now();
         loop();
       } catch {
-        if (!stopped) setError('Не вдалось відкрити камеру. Дозвольте доступ до камери в браузері або скористайтесь «Сфотографувати номер ТТН».');
+        if (!stopped) {
+          setMode('photo');
+          setError('Не вдалось відкрити камеру. Дозвольте браузеру доступ до камери (на iPhone: Safari «аА» → «Параметри вебсайту» → «Камера» → «Дозволити») або сфотографуйте накладну.');
+        }
       }
     })();
 
@@ -114,6 +154,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
       stopped = true;
       if (timer) clearTimeout(timer);
       stream?.getTracks().forEach((t) => t.stop());
+      ocr?.terminate();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
@@ -125,7 +166,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     setBusy(true);
     try {
       const decoded = await decodeImageFile(file, setStage);
-      if (decoded) accept(decoded);
+      if (decoded) accept(decoded, file);
       else setError('На фото не вдалось розпізнати номер ТТН. Сфотографуйте номер накладної (14 цифр) або її штрихкод ближче — рівно, без відблисків — або введіть номер вручну.');
     } catch {
       setError('Не вдалось обробити фото. Перевірте інтернет і спробуйте ще раз або введіть номер вручну.');
@@ -134,64 +175,36 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     }
   }
 
-  // Кадр з живої камери → той самий розбір, що й для фото (штрихкод, потім цифри).
-  function captureFrame() {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const c = document.createElement('canvas');
-    c.width = video.videoWidth;
-    c.height = video.videoHeight;
-    c.getContext('2d')!.drawImage(video, 0, 0);
-    c.toBlob((b) => onPhoto(b), 'image/jpeg', 0.95);
-  }
-
   return (
     <>
       <Button
         type="button" size="sm" variant="outline"
         onClick={() => {
           setError(''); setHint('');
-          // ТЗ docx 03.11.26 (п.2): на iPhone/iPad — системна камера (без запиту дозволу сайту).
-          if (isAppleMobile()) nativeInputRef.current?.click();
-          else setMode('live');
+          // ТЗ docx 18.11.26: на будь-якому пристрої — камера наживо, номер читається сам.
+          setMode('live');
         }}
       >
         <Camera className="w-4 h-4 mr-1" /> {label}
       </Button>
-      {/* Системна камера телефону: файл-знімок, дозволу сайту на камеру не потрібно. */}
-      <input
-        ref={nativeInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (!file) return;
-          setMode('photo');
-          onPhoto(file);
-        }}
-        data-testid="ttn-native-input"
-      />
       {open && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" role="dialog" aria-label="Сканування ТТН">
           <div className="bg-white rounded-lg p-3 w-full max-w-md space-y-2">
             <div className="flex items-center justify-between">
-              <div className="font-medium text-sm">Наведіть камеру на штрихкод або номер накладної Нової пошти</div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Закрити" className="p-1 text-gray-500 hover:text-gray-800">
+              <div className="font-medium text-sm">Наведіть камеру на накладну Нової пошти</div>
+              <button type="button" onClick={close} aria-label="Закрити" className="p-1 text-gray-500 hover:text-gray-800">
                 <X className="w-4 h-4" />
               </button>
             </div>
             {mode === 'live' ? (<>
             <div className="relative w-full bg-black rounded overflow-hidden" style={{ aspectRatio: '4 / 3' }}>
               <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay />
-              {/* Приціл: штрихкод має бути всередині смуги. */}
+              {/* Приціл: штрихкод / номер — усередині рамки. */}
               <div className="absolute left-[5%] right-[5%] top-[20%] bottom-[20%] border-2 border-white/80 rounded pointer-events-none" />
             </div>
             <p className="text-xs text-gray-500">
-              Штрихкод зчитується сам — тримайте його горизонтально в рамці, 15–20 см від камери.
-              Номер (14 цифр) — натисніть «Зняти кадр» або «Сфотографувати номер ТТН».
+              Номер ТТН розпізнається сам — тримайте штрихкод або номер (14 цифр) у рамці, 15–20 см від
+              камери. Щоб одразу заповнились і дані Відправника, у кадрі має бути й блок «ВІДПРАВНИК».
             </p>
             </>) : (
               <p className="text-xs text-gray-500">
@@ -205,19 +218,10 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
             )}
             {hint && !error && !busy && <p className="text-xs text-amber-700">{hint}</p>}
             {error && <p className="text-xs text-red-600">{error}</p>}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {mode === 'live' ? (
-                <button type="button" onClick={captureFrame} disabled={busy} className="inline-flex items-center gap-1.5 text-sm text-blue-700 disabled:opacity-50">
-                  📸 Зняти кадр
-                </button>
-              ) : (
-                // Запасний варіант — живе сканування (на iPhone браузер спитає дозвіл камери).
-                <button type="button" onClick={() => { setError(''); setHint(''); setMode('live'); }} disabled={busy} className="inline-flex items-center gap-1.5 text-sm text-blue-700 disabled:opacity-50">
-                  🎥 Камера наживо
-                </button>
-              )}
+            {/* Запасний шлях — знімок накладної (коли камера наживо недоступна). */}
+            {mode === 'photo' && (
               <label className={`inline-flex items-center gap-1.5 text-sm text-blue-700 ${busy ? 'opacity-50' : 'cursor-pointer'}`}>
-                <Camera className="w-4 h-4" /> Сфотографувати номер ТТН
+                <Camera className="w-4 h-4" /> Сфотографувати накладну
                 <input
                   type="file"
                   accept="image/*"
@@ -228,7 +232,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
                   data-testid="ttn-photo-input"
                 />
               </label>
-            </div>
+            )}
           </div>
         </div>
       )}

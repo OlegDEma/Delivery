@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { prisma } from '@/lib/prisma';
 import { canonicalPhone, normalizePhone } from '@/lib/utils/phone';
 import { capitalize } from '@/lib/utils/format';
@@ -206,8 +207,8 @@ export async function POST(request: NextRequest) {
       declaredValue: body.declaredValue ?? null,
       // Аудит 01.10.26: валюта оголошеної вартості — як у формі Працівника
       // (UA→EU: відправник в Україні → гривня). Без цього toEur() не конвертує.
-      declaredValueCurrency:
-        body.declaredValueCurrency ?? (body.direction === 'ua_to_eu' ? 'UAH' : 'EUR'),
+      // ТЗ docx 19.11.26: валюта — завжди країни, звідки йде посилка (за напрямком).
+      declaredValueCurrency: declaredCurrencyFor(body.direction ?? 'eu_to_ua'),
       // Per ТЗ: opt-in послуги. Тариф для напрямку визначає % і суми.
       insurance: body.insurance ?? false,
       needsPackaging: body.needsPackaging ?? false,

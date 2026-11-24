@@ -542,7 +542,7 @@ export default function JourneysPage() {
               <div className="border-t pt-3">
                 <Label className="text-xs">Пасажирських місць (опціонально)</Label>
                 <Input
-                  type="number" min={0} max={99}
+                  type="number" inputMode="numeric" min={0} max={99}
                   value={passengerCapacity}
                   onChange={(e) => setPassengerCapacity(e.target.value)}
                   placeholder="0 — пасажирів не возимо"
@@ -801,7 +801,7 @@ export default function JourneysPage() {
               <div>
                 <Label className="text-xs">Пасажирських місць</Label>
                 <Input
-                  type="number" min={0} max={99}
+                  type="number" inputMode="numeric" min={0} max={99}
                   value={editPassengerCapacity}
                   onChange={(e) => setEditPassengerCapacity(e.target.value)}
                   placeholder="0 — пасажирів не возимо"

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { prisma } from '@/lib/prisma';
 import { isUuid } from '@/lib/validators/common';
 import { clientParcelPatchSchema } from '@/lib/validators/parcel';
@@ -332,7 +333,8 @@ export async function PUT(
   totalVolWeight = roundWeight(totalVolWeight);
 
   // ── Вартість — тим самим розрахунком, що й при створенні.
-  const declaredValueCurrency = body.declaredValueCurrency ?? parcel.declaredValueCurrency ?? 'EUR';
+  // ТЗ docx 19.11.26: валюта оголошеної вартості — завжди країни, звідки йде посилка.
+  const declaredValueCurrency = declaredCurrencyFor(direction);
   const isBothDirections = await detectBothDirections({
     senderId: client.id,
     receiverId: receiver.id,

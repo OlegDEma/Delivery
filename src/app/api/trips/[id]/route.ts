@@ -53,6 +53,8 @@ export async function GET(
           },
           // ТЗ docx 26.10.26: нотатки посилки — для стовпчика «Примітки» друку списку.
           statusHistory: NOTE_ENTRIES_SELECT,
+          // ТЗ docx 19.11.26: «Опис місця (місць)» у друку списку рейсу.
+          places: { orderBy: { placeNumber: 'asc' }, select: { placeNumber: true, description: true } },
         },
         orderBy: [{ journeyNumber: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
       },

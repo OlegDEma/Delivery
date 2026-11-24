@@ -69,9 +69,29 @@ export function canonicalPhone(phone: string): string {
  * створення взяла їх як є), доповнюємо кодом країни картки/адреси. Номер з «+» —
  * без змін; невідома країна — повертаємо як є (не вгадуємо).
  */
+/**
+ * ТЗ docx 18.11.26 («код країни відображається довільно»): номер, набраний з кодом країни,
+ * але без «+» («436641234567», «00436641234567»), — міжнародний: код беремо з самого номера.
+ * Раніше до нього дописувався код країни форми (за замовчуванням NL) — так у базі з'явився
+ * «+31 436641234567», і форма знайденого клієнта показувала 🇳🇱 +31 для австрійського номера.
+ * Національні номери (з нулем або ≤ 10 цифр) сюди не потрапляють.
+ */
+export function internationalFromDigits(raw: string): string | null {
+  const digits = (raw || '').replace(/\D/g, '');
+  const intl = digits.replace(/^00/, '');
+  if (!digits.startsWith('00') && (digits.startsWith('0') || intl.length < 11)) return null;
+  const code = (Object.values(COUNTRY_PHONE_CODES) as string[])
+    .map((c) => c.slice(1))
+    .sort((a, b) => b.length - a.length)
+    .find((c) => intl.startsWith(c));
+  return code ? `+${intl}` : null;
+}
+
 export function withCountryCode(phone: string, country: string | null | undefined): string {
   const trimmed = (phone || '').trim();
   if (!trimmed || trimmed.startsWith('+')) return trimmed;
+  const intl = internationalFromDigits(trimmed);
+  if (intl) return intl;
   const code = country ? COUNTRY_PHONE_CODES[country as CountryCode] : undefined;
   if (!code) return trimmed;
   const digits = trimmed.replace(/\D/g, '');

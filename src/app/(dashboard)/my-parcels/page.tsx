@@ -237,11 +237,11 @@ export default function MyParcelsPage() {
           </div>
           <div>
             <Label className="text-xs">Тел. відправника</Label>
-            <Input value={senderPhone} onChange={(e) => setSenderPhone(e.target.value)} placeholder="380..." />
+            <Input value={senderPhone} onChange={(e) => setSenderPhone(e.target.value)} placeholder="380..." inputMode="tel" />
           </div>
           <div>
             <Label className="text-xs">Тел. отримувача</Label>
-            <Input value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} placeholder="380..." />
+            <Input value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} placeholder="380..." inputMode="tel" />
           </div>
         </div>
       )}

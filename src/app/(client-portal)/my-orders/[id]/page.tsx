@@ -27,6 +27,7 @@ import { isTerminal } from '@/lib/parcels/status-transitions';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import { TTN_AFTER_SHIPPING_REMINDER } from '@/lib/parcels/ttn-reminder';
 import { OrderExtras } from '@/components/client-portal/order-extras';
+import { NoteText } from '@/components/shared/note-text';
 
 /**
  * Деталі посилки для Клієнта.
@@ -269,6 +270,7 @@ export default function MyOrderDetailPage() {
                 value={ttnDraft}
                 onChange={(e) => setTtnDraft(e.target.value)}
                 placeholder="Номер ТТН"
+                inputMode="numeric"
                 className="border rounded px-2 py-0.5 text-xs font-mono w-44"
                 autoFocus
               />
@@ -326,7 +328,8 @@ export default function MyOrderDetailPage() {
         {parcel.clientNote && (
           <div className="mt-1 text-sm bg-amber-50 border border-amber-200 rounded px-2 py-1">
             <span className="text-amber-800 font-medium">Ваша нотатка:</span>{' '}
-            <span className="whitespace-pre-wrap break-words">{parcel.clientNote}</span>
+            {/* ТЗ docx 19.11.26: текст до «!» — жирним. */}
+            <NoteText text={parcel.clientNote} className="whitespace-pre-wrap break-words" />
           </div>
         )}
       </div>
@@ -494,7 +497,7 @@ export default function MyOrderDetailPage() {
                   {h.isNote ? '📝 Нотатка' : statusLabel(h.status, { tripCountry: parcel.trip?.country, destCountry: parcel.receiverAddress?.country, direction: parcel.direction, createdSource: parcel.createdSource, createdByRole: parcel.createdBy?.role })}
                 </div>
                 <div className="text-xs text-gray-400">{formatDateTime(h.changedAt)}</div>
-                {h.notes && <div className="text-xs text-gray-500 mt-0.5">{h.notes}</div>}
+                {h.notes && <div className="text-xs text-gray-500 mt-0.5"><NoteText text={h.notes} /></div>}
               </div>
             ))}
           </div>

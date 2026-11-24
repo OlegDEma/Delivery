@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -24,6 +24,11 @@ import { handleFlowEnter, focusFlowElement, focusInvalidField } from '@/lib/ui/f
 import { COUNTRY_LABELS, type CountryCode } from '@/lib/constants/countries';
 import { isPickupPointPricing } from '@/lib/utils/pricing-flags';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
+import { declaredCurrencyFor, declaredCurrencyLabel as declaredCurrencyLabelOf } from '@/lib/constants/declared-currency';
+import { ParcelPartyEdit } from '@/components/parcels/parcel-party-edit';
+import { ParcelExtrasEditor, useParcelExtrasDraft, type ExistingNote } from '@/components/parcels/parcel-extras-editor';
+import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
+import { formatDateTime } from '@/lib/utils/format';
 
 /**
  * Редагування існуючої посилки. Зроблено по докс-багу від 03.06.2026:
@@ -42,10 +47,15 @@ import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
  * (PlacesEditor: «+ Додати місце», «Загальні параметри», копіювання), «Додаткові послуги» —
  * внизу перед кнопкою, як у створенні; нові місця сервер тепер зберігає (посилка 301).
  *
- * Сторони (Отримувач/Відправник) показуються READ-ONLY — їхні поля
- * редагуються окремо через кнопку-олівець на сторінці посилки
- * (`ParcelPartyEdit`), бо PATCH /api/parcels/[id] не змінює власне
- * посилання на клієнтів. Це чесне обмеження — повідомляємо у формі.
+ * ТЗ docx 19.11.26: «при редагуванні створеної раніше посилки мають бути доступні абсолютно
+ * усі функції та вікна що і при створенні. Зокрема має бути можливим додати примітку
+ * (відредагувати її) та додати фото». Тому тут, як і у створенні:
+ *  - Отримувач / Відправник — кнопка «Редагувати» відкриває ту саму форму клієнта
+ *    (`ParcelPartyEdit`, зберігається одразу, як і на сторінці посилки);
+ *  - ТТН Нової пошти (Україна → Європа) — введення або «Сканувати»;
+ *  - «Примітка і фото» — виправити наявні примітки, додати нову, додати фото;
+ *  - «Відправити рахунок» — після «Зберегти» відкривається вікно WhatsApp / Viber / SMS
+ *    (раніше позначка тут нічого не робила).
  */
 
 interface ParcelData {
@@ -85,18 +95,28 @@ interface ParcelData {
     id: string; country: string | null; city: string;
     street: string | null; building: string | null; postalCode: string | null; deliveryMethod: string;
   } | null;
-  receiver: { id: string; firstName: string; lastName: string; phone: string };
+  receiver: { id: string; firstName: string; lastName: string; phone: string; middleName?: string | null; country?: string | null };
   receiverAddress: {
     id: string; country: string; city: string;
     street: string | null; building: string | null; postalCode: string | null; npWarehouseNum: string | null;
     deliveryMethod: string;
   } | null;
+  senderAddressId?: string | null;
+  receiverAddressId?: string | null;
+  /** ТЗ docx 08.10.26: ТТН Нової пошти (Україна → Європа). */
+  npTtn?: string | null;
+  /** ТЗ docx 19.11.26: нотатки і фото — як у створенні. */
+  clientNote?: string | null;
+  photos?: string[];
+  statusHistory?: { id: string; isNote: boolean; notes: string | null; changedAt: string; changedBy: { fullName: string } | null }[];
   places: {
     id: string; placeNumber: number;
     weight: number | string | null; length: number | string | null;
     width: number | string | null; height: number | string | null;
     volume?: number | string | null;
     volumetricWeight: number | string | null; needsPackaging: boolean;
+    /** ТЗ docx 19.11.26: «Опис місця». */
+    description?: string | null;
   }[];
 }
 
@@ -138,6 +158,10 @@ export default function EditParcelPage() {
   const [paymentInUkraine, setPaymentInUkraine] = useState(false);
   const [sendInvoice, setSendInvoice] = useState(false);
   const [invoicePhone, setInvoicePhone] = useState('');
+  // ТЗ docx 19.11.26: ТТН (Україна → Європа), примітки і фото — як у формі створення.
+  const [npTtn, setNpTtn] = useState('');
+  const extras = useParcelExtrasDraft();
+  const loadExtras = extras.load;
 
   // ТЗ docx 04.11.26 (п.8): ті самі «Параметри відправлення», що й у створенні.
   const placesDraft = usePlacesDraft();
@@ -150,6 +174,29 @@ export default function EditParcelPage() {
   const [trips, setTrips] = useState<TripOption[]>([]);
   const [selectedTripId, setSelectedTripId] = useState('');
   const [pricingConfigs, setPricingConfigs] = useState<PricingRule[]>([]);
+
+  // ТЗ docx 19.11.26: наявні нотатки посилки — для блоку «Примітка і фото».
+  const hydrateExtras = useCallback((p: ParcelData) => {
+    const existing: ExistingNote[] = [
+      ...(p.clientNote ? [{ id: 'client', text: p.clientNote, meta: 'Нотатка Клієнта (з замовлення)' }] : []),
+      ...(p.statusHistory ?? [])
+        .filter((h) => h.isNote && h.notes?.trim())
+        .slice()
+        .reverse()
+        .map((h) => ({
+          id: h.id,
+          text: h.notes ?? '',
+          meta: `Примітка · ${formatDateTime(h.changedAt)}${h.changedBy ? ` · ${h.changedBy.fullName}` : ''}`,
+        })),
+    ];
+    loadExtras(existing, p.photos ?? []);
+  }, [loadExtras]);
+
+  // Після «Редагувати» Отримувача/Відправника — свіжі дані сторін.
+  async function refreshParties() {
+    const p: ParcelData | null = await fetch(`/api/parcels/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (p) setParcel(p);
+  }
 
   // Initial fetch — parcel, trips, pricing configs.
   useEffect(() => {
@@ -195,6 +242,7 @@ export default function EditParcelPage() {
             // вона введена напряму або з об'єму; з розмірами віконце її перерахує).
             volWeight: pl.volumetricWeight != null && Number(pl.volumetricWeight) > 0 ? String(Number(pl.volumetricWeight)) : '',
             needsPackaging: !!pl.needsPackaging,
+            description: pl.description ?? '',
           }))
         : [emptyPlace()]);
       setCollection({
@@ -205,12 +253,14 @@ export default function EditParcelPage() {
         isMultiParcelPickup: p.isMultiParcelPickup,
       });
       setSelectedTripId(p.trip?.id || '');
+      setNpTtn(p.npTtn || '');
+      hydrateExtras(p);
       setLoading(false);
     }).catch(() => {
       setError('Помилка завантаження');
       setLoading(false);
     });
-  }, [id, setPlaces]);
+  }, [id, setPlaces, hydrateExtras]);
 
   // ТЗ docx 26.07.26 (п.1): edit-сторінка доступна лише для статусу «Створена»
   // і лише автору (super_admin — виняток). Інакше повертаємо на детальну з
@@ -253,12 +303,13 @@ export default function EditParcelPage() {
         })()
       : null);
 
-  const senderInUA = senderCountry === 'UA' || (!senderCountry && direction === 'ua_to_eu');
   // ТЗ docx 02.07.26 (D4): «Доставка до порога будинку» — лише Європа→Україна +
   // Адресна доставка Отримувача (спосіб зберігається в receiverAddress).
   const canDoorstep = direction === 'eu_to_ua' && parcel?.receiverAddress?.deliveryMethod === 'address';
-  const declaredCurrencyLabel = parcel?.declaredValueCurrency === 'UAH' || senderInUA ? 'грн' : 'EUR';
-  const declaredCurrency = (parcel?.declaredValueCurrency || (senderInUA ? 'UAH' : 'EUR')) as 'UAH' | 'EUR';
+  // ТЗ docx 19.11.26: оголошена вартість — завжди у валюті країни, звідки йде посилка
+  // (сервер при збереженні ставить ту саму валюту).
+  const declaredCurrency = declaredCurrencyFor(direction);
+  const declaredCurrencyLabel = declaredCurrencyLabelOf(declaredCurrency);
 
   const totalWeight = placesDraft.totalWeight;
   const totalVolWeight = placesDraft.totalVolWeight;
@@ -326,14 +377,28 @@ export default function EditParcelPage() {
         isMultiParcelPickup:
           collection.method === 'courier_pickup' ? !!collection.isMultiParcelPickup : null,
         places: placesPayload,
+        // ТЗ docx 19.11.26: ТТН Нової пошти — як у формі створення (лише якщо змінено).
+        ...(direction === 'ua_to_eu' && npTtn.replace(/\s/g, '') !== (parcel.npTtn || '')
+          ? { npTtn: npTtn.replace(/\s/g, '') || null } : {}),
       }),
     });
 
-    setSaving(false);
     if (res.ok) {
-      toast.success('Збережено');
-      router.push(`/parcels/${id}`);
+      // ТЗ docx 19.11.26: примітки і фото — разом із «Зберегти».
+      const extraErrors = await extras.commit(id);
+      setSaving(false);
+      if (extraErrors.length) toast.error(extraErrors.join('; '));
+      else toast.success('Збережено');
+      if (sendInvoice) {
+        // ТЗ docx 19.11.26: «Відправити рахунок» — на сторінці посилки відкриється вікно
+        // WhatsApp / Viber / SMS для Платника (вже з новою вартістю).
+        try { window.sessionStorage.setItem(`invoicePhone:${id}`, invoicePhone); } catch { /* приватний режим */ }
+        router.push(`/parcels/${id}?invoice=1`);
+      } else {
+        router.push(`/parcels/${id}`);
+      }
     } else {
+      setSaving(false);
       const data = await res.json().catch(() => ({}));
       const msg = data.error || 'Помилка збереження';
       setError(msg);
@@ -380,14 +445,24 @@ export default function EditParcelPage() {
           </CardContent>
         </Card>
 
-        {/* Receiver — read-only. */}
+        {/* ТЗ docx 19.11.26: Отримувач — «Редагувати» відкриває ту саму форму, що у створенні. */}
         <Card>
           <CardHeader className="py-3 px-4">
             <CardTitle className="text-base"><span className="text-blue-600 font-bold">Отримувач</span></CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-0 text-sm">
             <div className="bg-blue-50 rounded-lg p-3">
-              <div className="font-medium">{parcel.receiver.lastName} {parcel.receiver.firstName}</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="font-medium">{parcel.receiver.lastName} {parcel.receiver.firstName}</div>
+                <ParcelPartyEdit
+                  parcelId={parcel.id}
+                  role="receiver"
+                  direction={direction as 'eu_to_ua' | 'ua_to_eu'}
+                  party={parcel.receiver}
+                  address={parcel.receiverAddress ? { ...parcel.receiverAddress, id: parcel.receiverAddressId ?? parcel.receiverAddress.id } : null}
+                  onSaved={refreshParties}
+                />
+              </div>
               <div className="text-gray-600">{parcel.receiver.phone}</div>
               {parcel.receiverAddress && (
                 <div className="text-xs text-gray-500 mt-1">
@@ -401,9 +476,6 @@ export default function EditParcelPage() {
                 </div>
               )}
             </div>
-            <div className="text-xs text-gray-400 mt-1.5">
-              ПІБ/телефон/адресу Отримувача редагуйте через олівець ✏️ на сторінці посилки.
-            </div>
           </CardContent>
         </Card>
 
@@ -413,8 +485,35 @@ export default function EditParcelPage() {
             <CardTitle className="text-base"><span className="text-green-600 font-bold">Відправник</span></CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-0 text-sm space-y-3">
+            {/* ТЗ docx 08.10.26 / 19.11.26: ТТН Нової пошти — як у формі створення. */}
+            {direction === 'ua_to_eu' && (
+              <div className="rounded-lg border border-red-100 bg-red-50/40 p-2 space-y-1.5">
+                <div className="text-xs font-medium text-gray-700">ТТН Нової пошти (якщо посилка прийшла Новою поштою)</div>
+                <div className="flex gap-2 items-center flex-wrap">
+                  <Input
+                    value={npTtn}
+                    onChange={(e) => setNpTtn(e.target.value)}
+                    placeholder="14 цифр, напр. 59000123456789"
+                    inputMode="numeric"
+                    className="font-mono flex-1 min-w-[12rem]"
+                    data-field="np-ttn"
+                  />
+                  <BarcodeScanButton onResult={(ttn) => setNpTtn(ttn)} label="Сканувати" />
+                </div>
+              </div>
+            )}
             <div className="bg-green-50 rounded-lg p-3">
-              <div className="font-medium">{parcel.sender.lastName} {parcel.sender.firstName}</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="font-medium">{parcel.sender.lastName} {parcel.sender.firstName}</div>
+                <ParcelPartyEdit
+                  parcelId={parcel.id}
+                  role="sender"
+                  direction={direction as 'eu_to_ua' | 'ua_to_eu'}
+                  party={parcel.sender}
+                  address={parcel.senderAddress ? { ...parcel.senderAddress, id: parcel.senderAddressId ?? parcel.senderAddress.id } : null}
+                  onSaved={refreshParties}
+                />
+              </div>
               <div className="text-gray-600">{parcel.sender.phone}</div>
               {parcel.senderAddress && (
                 <div className="text-xs text-gray-500 mt-1">
@@ -426,9 +525,6 @@ export default function EditParcelPage() {
                   {parcel.senderAddress.postalCode ? `, ${parcel.senderAddress.postalCode}` : ''}
                 </div>
               )}
-            </div>
-            <div className="text-xs text-gray-400">
-              ПІБ/телефон/адресу Відправника редагуйте через олівець ✏️ на сторінці посилки.
             </div>
 
             {/* Спосіб відправки (collection) — як у формі створення (§E13). */}
@@ -529,6 +625,14 @@ export default function EditParcelPage() {
           </CardContent>
         </Card>
 
+        {/* ТЗ docx 19.11.26: «додати примітку (відредагувати її) та додати фото» — як у створенні. */}
+        <Card>
+          <CardHeader className="py-3 px-4"><CardTitle className="text-base">Примітка і фото</CardTitle></CardHeader>
+          <CardContent className="px-4 pb-4 pt-0">
+            <ParcelExtrasEditor draft={extras} />
+          </CardContent>
+        </Card>
+
         {/* Payment. */}
         <Card>
           <CardHeader className="py-3 px-4"><CardTitle className="text-base">Оплата</CardTitle></CardHeader>
@@ -560,11 +664,14 @@ export default function EditParcelPage() {
             <div className="rounded-lg border p-3 bg-gray-50 space-y-2">
               <div className="flex items-center gap-2">
                 <Checkbox id="send-invoice-cb" checked={sendInvoice} onCheckedChange={(c) => setSendInvoice(c === true)} />
-                <Label htmlFor="send-invoice-cb" className="text-sm font-medium cursor-pointer">Відправити рахунок</Label>
+                <Label htmlFor="send-invoice-cb" className="text-sm font-medium cursor-pointer">
+                  Відправити рахунок{' '}
+                  <FieldHint text="Після «Зберегти» відкриється вікно рахунку для Платника — надіслати через WhatsApp, Viber або SMS." />
+                </Label>
               </div>
               {sendInvoice && (
                 <div>
-                  <Label className="text-xs">Телефон Платника</Label>
+                  <Label className="text-xs">Телефон Платника (порожньо — телефон вибраного платника)</Label>
                   <PhoneInput value={invoicePhone} onChange={setInvoicePhone} defaultCountry="UA" />
                 </div>
               )}

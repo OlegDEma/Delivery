@@ -2,13 +2,14 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { PrintListSheets, type PrintListRow } from '@/components/shared/print-list-sheets';
+import { TripParcelListSheets, type TripListRow } from '@/components/trips/trip-parcel-list-sheets';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { tripRouteLabel } from '@/lib/constants/countries';
 import { formatDate } from '@/lib/utils/format';
-import { formatJourneyNumber } from '@/lib/utils/journey-number';
+import { formatJourneyNumber, formatLocalNumber } from '@/lib/utils/journey-number';
 import { withCountryCode } from '@/lib/utils/phone';
-import { parcelListNote, type NoteEntry } from '@/lib/parcels/list-note';
+import { originalCityName } from '@/lib/utils/transliterate';
+import { parcelListNotes, type NoteEntry } from '@/lib/parcels/list-note';
 import { orderTripItems, parseTripGroupMode } from '@/lib/parcels/trip-grouping';
 
 interface PrintAddr { country: string | null; city: string | null; street: string | null; building: string | null; postalCode: string | null }
@@ -18,7 +19,7 @@ interface PrintParcel {
   journeyNumber: number | null;
   internalNumber: string;
   totalPlacesCount: number;
-  /** ТЗ docx 26.10.26: стовпчик «Примітки» — нотатки посилки (форма Клієнта + «Додати нотатку»). */
+  /** ТЗ docx 26.10.26: «Примітки» — нотатки посилки (форма Клієнта + «Додати нотатку»). */
   clientNote: string | null;
   statusHistory?: NoteEntry[];
   sender: { firstName: string; lastName: string; phone: string };
@@ -27,6 +28,13 @@ interface PrintParcel {
   receiverAddress: PrintAddr | null;
   senderSnapshot: unknown;
   receiverSnapshot: unknown;
+  /** ТЗ docx 19.11.26: вартість до оплати (EUR), платник, ваги, опис місць. */
+  totalCost: number | string | null;
+  isPaid: boolean;
+  payer: 'sender' | 'receiver';
+  totalWeight: number | string | null;
+  totalVolumetricWeight: number | string | null;
+  places?: { placeNumber: number; description: string | null }[];
 }
 interface PrintTrip {
   id: string;
@@ -42,37 +50,38 @@ interface PrintTrip {
   }[];
 }
 
+/** 12.5 → «12,5»; 10 → «10». */
+function kg(v: number | string | null | undefined): string {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
+/** ТЗ docx 19.11.26: «вартість до оплати посилки у Євро». */
+function costToPay(p: PrintParcel): string {
+  if (p.isPaid) return 'оплачено';
+  const n = Number(p.totalCost);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return `${n.toFixed(2).replace('.', ',')} €`;
+}
+
+/** ТЗ docx 19.11.26: опис кожного місця з «Опису місця»; одне місце — без номера. */
+function placesText(p: PrintParcel): string {
+  const places = (p.places ?? []).filter((pl) => pl.description?.trim());
+  if (!places.length) return '';
+  if ((p.places ?? []).length === 1) return places[0].description!.trim();
+  return places.map((pl) => `${pl.placeNumber}) ${pl.description!.trim()}`).join('; ');
+}
+
 /**
- * ТЗ docx 11.10.26 (Логістика/Рейси/Деталі рейсу, п.2): «Має бути можливість видруку
- * списку посилок, прив'язаних до конкретного рейсу. Листок А4, шрифт Arial, кегль 14,
- * зверху поле 2,5 см. Заголовок списку Рейс „дата“ „Напрямок“. Нумерація відповідно до
- * присвоєних номерів посилок, решту даних відображати з інформації в посилці, що
- * стосується Отримувача або Відправника».
+ * ТЗ docx 11.10.26 / 12.10.26: друк списку посилок рейсу — А4, поля 25/10/10/10 мм, заголовок
+ * «Рейс дата Напрямок», порядок — за групуванням рейсу (Місто / Індекс / Номер, ?group=),
+ * рядки «Перенесена до рейсу …» на місці свого номера.
  *
- * ТЗ docx 12.10.26 «Стосовно видруку списку посилок»:
- *  - телефони — завжди з кодом країни, зміщені максимально вправо в клітинці;
- *  - поштові індекси — максимально вліво;
- *  - усі рядки однакової висоти;
- *  - кількість місць (якщо більше однієї) — через дріб біля номера: «003/2»;
- *  - кнопка «Друкувати» — звичайний друк на підключеному принтері;
- *  - Прізвище та Ім'я — меншим кеглем (12);
- *  - номер будинку — навпроти вулиці, на її рівні, максимально зліва.
- *
- * ТЗ docx 12.10.26, уточнення клієнта в коментарі до дати:
- *  - поля: верх 25 мм, ліве / праве / нижнє — 10 мм;
- *  - висота запису 10–12 мм, записів на аркуші може бути більше 15 (тут — 20);
- *  - стовпчик «Примітки» праворуч від номера; номер звужено, адресу потіснено.
- *
- * ТЗ docx 26.10.26: у «Примітках» — саме нотатки посилки (нотатка Клієнта з форми і
- * «Додати нотатку»), коротку «Примітку для списку» прибрано. Порядок записів — за
- * групуванням, вибраним у рейсі (Місто / Індекс / Номер, параметр ?group=).
- *
- * ТЗ docx 20.10.26: ПІБ — по правому краю, рамка запису трохи товща, аркуш друкується
- * цілим (вільні записи порожні). Сам шаблон — components/shared/print-list-sheets
- * (ним же друкується Маршрутний лист).
- *
- * Дані — сторони в Європі: для UA→EU — Отримувач, для EU→UA — Відправник (саме за
- * ними водій їде на адреси).
+ * ТЗ docx 19.11.26: новий вигляд запису — за зразком клієнта (див.
+ * components/trips/trip-parcel-list-sheets): місто/вулиця/№ будинку/індекс і телефон/ПІБ
+ * Отримувача, вартість до оплати, примітка, опис місць, об'ємна/фактична вага, місто і
+ * телефон Відправника; телефон платника — жирним. Маршрутний лист друкується як раніше.
  */
 export default function TripPrintListPage() {
   // useSearchParams — під Suspense (вимога Next для клієнтських сторінок).
@@ -99,33 +108,40 @@ function TripPrintList() {
   if (error) return <div className="text-center py-12 text-red-500">{error}</div>;
   if (!trip) return <div className="text-center py-12 text-gray-500">Завантаження…</div>;
 
+  // Групування (Місто/Індекс) — за адресою сторони в Європі, як і в самому рейсі.
   const euSide = trip.direction === 'ua_to_eu' ? 'receiver' : 'sender';
-  // ТЗ docx 12.10.26: номер у поїздці є з моменту прив'язки до рейсу (і в «Створеної»),
-  // тож у список потрапляють усі посилки рейсу. Посилки без номера (рейс поза поїздкою) —
-  // у кінці, без номера.
-  type Sortable = { num: number | null; addr: { city?: string | null; postalCode?: string | null } | null; row: PrintListRow };
+  type Sortable = { num: number | null; addr: { city?: string | null; postalCode?: string | null } | null; row: TripListRow };
   const records = trip.parcels.map((p): Sortable => {
-    const party = parcelParties(p)[euSide];
-    const a = party.address;
-    // ТЗ docx 12.10.26: «003/2» — кількість місць через дріб, якщо їх більше одного.
-    const places = p.totalPlacesCount > 1 ? `/${p.totalPlacesCount}` : '';
-    const numLabel = p.journeyNumber != null ? formatJourneyNumber(p.journeyNumber) : '—';
+    const parties = parcelParties(p);
+    const recv = parties.receiver;
+    const snd = parties.sender;
+    const ra = recv.address;
+    const sa = snd.address;
+    const numLabel = p.journeyNumber != null ? formatLocalNumber(p.journeyNumber, p.totalPlacesCount) : '';
     return {
       num: p.journeyNumber,
-      addr: a ?? null,
+      addr: parties[euSide].address ?? null,
       row: {
         kind: 'record',
         key: p.id,
-        num: p.journeyNumber != null ? `${numLabel}${places}` : (places ? `—${places}` : '—'),
-        label: `№${numLabel}`,
-        // ТЗ docx 26.10.26: «Примітки» — нотатки посилки.
-        note: parcelListNote(p),
-        cityStreet: [a?.city, a?.street].filter(Boolean).join(', '),
-        building: a?.building || '',
-        // ТЗ 12.10.26: індекс NL — літери великі (старі записи на кшталт «1813 tt»).
-        postal: (a?.postalCode || '').toUpperCase(),
-        name: [party.lastName, party.firstName].filter(Boolean).join(' '),
-        phone: withCountryCode(party.phone, a?.country),
+        num: numLabel || (p.totalPlacesCount > 1 ? `—/${p.totalPlacesCount}` : '—'),
+        label: `№${numLabel || '—'}`,
+        // ТЗ 19.11.26: «місто отримання — доцільове місто посилки — бажано писати в оригіналі».
+        destCity: originalCityName(ra?.city, ra?.country),
+        street: ra?.street || '',
+        building: ra?.building || '',
+        // ТЗ 12.10.26: індекс NL — літери великі.
+        postal: (ra?.postalCode || '').toUpperCase(),
+        receiverPhone: withCountryCode(recv.phone, ra?.country),
+        receiverName: [recv.lastName, recv.firstName].filter(Boolean).join(' '),
+        cost: costToPay(p),
+        notes: parcelListNotes(p),
+        placesText: placesText(p),
+        volWeight: kg(p.totalVolumetricWeight),
+        factWeight: kg(p.totalWeight),
+        senderCity: sa?.city || '',
+        senderPhone: withCountryCode(snd.phone, sa?.country),
+        payer: p.payer === 'receiver' ? 'receiver' : 'sender',
       },
     };
   });
@@ -152,9 +168,8 @@ function TripPrintList() {
   ).map((s) => s.row);
 
   return (
-    <PrintListSheets
+    <TripParcelListSheets
       title={`Рейс ${formatDate(trip.departureDate)} ${tripRouteLabel(trip.country, trip.direction)}`}
-      addressHeader={`${euSide === 'receiver' ? 'Отримувач' : 'Відправник'}: адреса, прізвище та імʼя`}
       rows={rows}
     />
   );

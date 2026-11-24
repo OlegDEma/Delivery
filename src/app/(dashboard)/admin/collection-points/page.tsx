@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { COUNTRY_LABELS, type CountryCode } from '@/lib/constants/countries';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { WEEKDAYS, WEEKDAY_LABELS, formatWorkingDays, type Weekday } from '@/lib/constants/collection';
-import { formatPostalCodeInput } from '@/lib/utils/postal-code';
+import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 
 interface CollectionPoint {
   id: string;
@@ -235,6 +235,7 @@ export default function CollectionPointsPage() {
                 <Label>Поштовий код</Label>
                 <Input
                   value={form.postalCode}
+                  inputMode={postalInputMode(form.country)}
                   // ТЗ docx 12.10.26: NL-індекс — «1234 AB».
                   onChange={(e) => setForm({ ...form, postalCode: formatPostalCodeInput(e.target.value, form.postalCode, form.country) })}
                 />
@@ -286,6 +287,7 @@ export default function CollectionPointsPage() {
                   <Label>Широта</Label>
                   <Input
                     type="number"
+                    inputMode="decimal"
                     step="0.0000001"
                     value={form.latitude}
                     onChange={(e) => setForm({ ...form, latitude: e.target.value })}
@@ -296,6 +298,7 @@ export default function CollectionPointsPage() {
                   <Label>Довгота</Label>
                   <Input
                     type="number"
+                    inputMode="decimal"
                     step="0.0000001"
                     value={form.longitude}
                     onChange={(e) => setForm({ ...form, longitude: e.target.value })}
@@ -321,6 +324,7 @@ export default function CollectionPointsPage() {
                 <Label>Макс. посилок на рейс (опціонально)</Label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={form.maxCapacity}
                   onChange={(e) => setForm({ ...form, maxCapacity: e.target.value })}

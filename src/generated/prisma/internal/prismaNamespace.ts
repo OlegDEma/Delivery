@@ -2573,6 +2573,7 @@ export const ParcelPlaceScalarFieldEnum = {
   volumetricWeight: 'volumetricWeight',
   needsPackaging: 'needsPackaging',
   packagingDone: 'packagingDone',
+  description: 'description',
   itnPlace: 'itnPlace',
   barcodeData: 'barcodeData',
   scannedAtWarehouse: 'scannedAtWarehouse',
