@@ -203,8 +203,12 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
         // Якщо клієнта не знайдено, а запит схожий на номер ТТН/посилки, — шукаємо в посилках.
         // ТЗ docx 26.11.26: обидва пошуки йдуть ПАРАЛЕЛЬНО — на проді кожен триває ~1,5–2 с, і
         // форма нового клієнта, що відкривається сама, чекала їх поспіль (~4 с).
+        // Номер, набраний як телефон («0…», «+…», «380…»), не буває ні ТТН (14 цифр), ні ІТН
+        // (10 цифр з 1 або 2 на початку) — для нього в посилках не шукаємо, і форма нового
+        // клієнта чекає лише пошук клієнтів.
         const digits = value.replace(/\D/g, '');
-        const parcelsPromise = digits.length >= 10
+        const phoneShaped = value.trim().startsWith('+') || digits.startsWith('0') || digits.startsWith('380');
+        const parcelsPromise = digits.length >= 10 && !phoneShaped
           ? fetch(`/api/parcels?q=${encodeURIComponent(value)}&limit=5`).catch(() => null)
           : null;
         const res = await fetch(`/api/clients?${params}`);
