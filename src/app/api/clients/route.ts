@@ -48,6 +48,14 @@ export async function GET(request: NextRequest) {
 
   const normalized = normalizePhone(q || '');
   const isPhoneQuery = normalized.length >= 3;
+  // ТЗ docx 26.11.26 (форма створення відкривається сама, коли за номером нікого немає):
+  // номер у національному форматі з нулем («0612345678») чи з «00» перед кодом у базі
+  // зберігається з кодом країни («+31612345678») і за цифрами як є не знаходився — тож
+  // шукаємо і без початкових нулів (від 6 цифр, щоб не розширювати короткі запити).
+  const withoutTrunk = normalized.replace(/^0+/, '');
+  const trunkVariant = isPhoneQuery && withoutTrunk !== normalized && withoutTrunk.length >= 6
+    ? [{ phoneNormalized: { contains: withoutTrunk } }]
+    : [];
 
   const where = q
     ? {
@@ -56,6 +64,7 @@ export async function GET(request: NextRequest) {
           ...(isPhoneQuery ? [
             { phoneNormalized: { contains: normalized } },
             { phone: { contains: q } },
+            ...trunkVariant,
           ] : []),
           { lastName: { contains: q, mode: 'insensitive' as const } },
           { firstName: { contains: q, mode: 'insensitive' as const } },

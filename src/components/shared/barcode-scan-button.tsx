@@ -30,7 +30,75 @@ export { extractNpTtn };
  *
  * Про дозвіл на камеру (ТЗ 03.11.26): Safari на iPhone питає його при першому скануванні на
  * сторінці; щоб не питав узагалі — у Safari «аА» → «Параметри вебсайту» → «Камера» → «Дозволити».
+ *
+ * ТЗ docx 26.11.26 («Знову при скануванні ТТН просить доступ до камери»): дозвіл, наданий у
+ * вікні запиту, Safari (налаштування сайту «Запитувати») пам'ятає лише поки камера працює і ще
+ * ~1 хв після її вимкнення — наступна посилка вже за кілька хвилин, і запит з'являвся знову.
+ * Сайт зберегти цей дозвіл не може. Тому: 1) після сканування камера лишається ввімкненою ще
+ * CAMERA_KEEP_WARM_MS (потік без відео на екрані) — наступне сканування бере її без нового
+ * запиту; 2) якщо браузер повідомляє, що постійного дозволу немає, у вікні сканера —
+ * підказка, як дозволити камеру сайту назавжди (тоді Safari не питає взагалі).
  */
+const CAMERA_KEEP_WARM_MS = 5 * 60_000;
+let warmStream: MediaStream | null = null;
+let warmTimer: ReturnType<typeof setTimeout> | undefined;
+
+function stopWarmCamera() {
+  if (warmTimer) clearTimeout(warmTimer);
+  warmTimer = undefined;
+  warmStream?.getTracks().forEach((t) => t.stop());
+  warmStream = null;
+}
+
+function isStreamUsable(stream: MediaStream | null): boolean {
+  const track = stream?.getVideoTracks()[0];
+  return !!track && track.readyState === 'live' && !track.muted;
+}
+
+/** Камера: «теплий» потік від попереднього сканування або новий запит до браузера. */
+async function acquireCamera(): Promise<MediaStream> {
+  if (warmTimer) clearTimeout(warmTimer);
+  warmTimer = undefined;
+  if (warmStream && isStreamUsable(warmStream)) {
+    const s = warmStream;
+    warmStream = null;
+    return s;
+  }
+  stopWarmCamera();
+  return navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  });
+}
+
+/** Вікно сканера закрито — камеру не вимикаємо одразу, а тримаємо для наступної посилки. */
+function releaseCamera(stream: MediaStream) {
+  if (!isStreamUsable(stream)) {
+    stream.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  if (warmStream && warmStream !== stream) stopWarmCamera();
+  warmStream = stream;
+  if (warmTimer) clearTimeout(warmTimer);
+  warmTimer = setTimeout(stopWarmCamera, CAMERA_KEEP_WARM_MS);
+}
+
+/** Підказка «як дозволити камеру назавжди» — під браузер пристрою. */
+function permanentCameraHint(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (isIos) {
+    return 'Щоб телефон більше не питав дозволу на камеру: у Safari натисніть «аА» (або «⋯») в адресному рядку → «Параметри вебсайту» → «Камера» → «Дозволити». Це робиться один раз.';
+  }
+  if (/Android/.test(ua)) {
+    return 'Щоб телефон більше не питав дозволу на камеру: натисніть значок ліворуч від адреси сайту → «Дозволи» → «Камера» → «Дозволити». Це робиться один раз.';
+  }
+  return 'Щоб браузер більше не питав дозволу на камеру: натисніть значок ліворуч від адреси сайту і дозвольте камеру назавжди.';
+}
 export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН' }: { onResult: (ttn: string, frame?: Blob | null) => void; label?: string }) {
   // 'live' — сканування камерою наживо; 'photo' — запасний шлях: знімок накладної.
   const [mode, setMode] = useState<null | 'live' | 'photo'>(null);
@@ -40,6 +108,8 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
   const [busy, setBusy] = useState(false);
   // ТЗ docx 26.10.26: розпізнавання цифр (OCR) триває довше за штрихкод — показуємо етап.
   const [stage, setStage] = useState<'barcode' | 'ocr'>('barcode');
+  // ТЗ docx 26.11.26: підказка про постійний дозвіл на камеру (коли його немає).
+  const [permHint, setPermHint] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   function close() {
@@ -113,18 +183,19 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
       timer = setTimeout(loop, 250);
     }
 
+    // ТЗ docx 26.11.26: браузер каже, що камеру сайту не дозволено назавжди («prompt»), —
+    // показуємо, як це зробити. Запит паралельний: камеру відкриваємо, не чекаючи на нього.
+    try {
+      navigator.permissions?.query({ name: 'camera' as PermissionName })
+        .then((s) => { if (!stopped) setPermHint(s.state === 'granted' ? '' : permanentCameraHint()); })
+        .catch(() => {});
+    } catch { /* старий браузер без запиту дозволу на камеру — підказки не буде */ }
+
     (async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('no-media');
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          },
-        });
-        if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+        stream = await acquireCamera();
+        if (stopped) { releaseCamera(stream); return; }
         // Безперервний автофокус, якщо камера вміє (Android Chrome).
         const track = stream.getVideoTracks()[0];
         const caps = (track.getCapabilities?.() ?? {}) as { focusMode?: string[] };
@@ -153,7 +224,8 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
+      // ТЗ docx 26.11.26: не вимикаємо камеру — лишаємо «теплою» для наступного сканування.
+      if (stream) releaseCamera(stream);
       ocr?.terminate();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +252,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
       <Button
         type="button" size="sm" variant="outline"
         onClick={() => {
-          setError(''); setHint('');
+          setError(''); setHint(''); setPermHint('');
           // ТЗ docx 18.11.26: на будь-якому пристрої — камера наживо, номер читається сам.
           setMode('live');
         }}
@@ -206,6 +278,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
               Номер ТТН розпізнається сам — тримайте штрихкод або номер (14 цифр) у рамці, 15–20 см від
               камери. Щоб одразу заповнились і дані Відправника, у кадрі має бути й блок «ВІДПРАВНИК».
             </p>
+            {permHint && <p className="text-xs text-blue-800 bg-blue-50 rounded px-2 py-1.5" data-testid="camera-permanent-hint">{permHint}</p>}
             </>) : (
               <p className="text-xs text-gray-500">
                 Знімок накладної: шукаємо штрихкод, а якщо він не читається — цифри номера (14 цифр).

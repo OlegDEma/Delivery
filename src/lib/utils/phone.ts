@@ -87,6 +87,51 @@ export function internationalFromDigits(raw: string): string | null {
   return code ? `+${intl}` : null;
 }
 
+/**
+ * ТЗ docx 26.11.26: «ввів в пошук номер телефону — нікого не знайдено — автоматично
+ * завантажується форма створення відповідного Клієнта з уже введеними цифрами». Щоб форма не
+ * вискакувала посеред набору, визначаємо, чи в полі пошуку вже ПОВНИЙ номер:
+ * - 'complete' — український чи нідерландський номер: після коду країни (без національного
+ *   нуля) рівно 9 цифр, довшим він не буває — форму можна відкривати одразу;
+ * - 'maybe' — 9+ цифр, але номер може бути й довшим (австрійські й німецькі номери різної
+ *   довжини, а для європейського боку країну з самих цифр не визначити) — форму відкриваємо
+ *   після паузи в наборі;
+ * - 'incomplete' — цифр замало; 'not-phone' — у запиті є літери (пошук за прізвищем).
+ * `side` — країна, де живе ця сторона посилки: 'UA' або 'EU' (невідомо — null).
+ */
+export type PhoneQueryCompleteness = 'complete' | 'maybe' | 'incomplete' | 'not-phone';
+
+export function phoneQueryCompleteness(query: string, side?: 'UA' | 'EU' | null): PhoneQueryCompleteness {
+  const q = (query || '').trim();
+  if (!q || /[^\d\s+()\-./]/.test(q)) return 'not-phone';
+  const digits = q.replace(/\D/g, '');
+  if (!digits) return 'not-phone';
+
+  // Міжнародний формат: «+…», «00…», «380…» або код ЄС-країни без «+» (повний номер, ≥ 11 цифр).
+  let intl: string | null = null;
+  if (q.startsWith('+') || digits.startsWith('00')) intl = digits.replace(/^00/, '');
+  else if (digits.startsWith('380')) intl = digits;
+  else intl = internationalFromDigits(digits)?.slice(1) ?? null;
+
+  let national: string;
+  let country: string | null = null;
+  if (intl !== null) {
+    const entry = (Object.entries(COUNTRY_PHONE_CODES) as [CountryCode, string][])
+      .sort((a, b) => b[1].length - a[1].length)
+      .find(([, code]) => intl!.startsWith(code.slice(1)));
+    if (!entry) return intl.length >= 10 ? 'maybe' : 'incomplete';
+    country = entry[0];
+    national = intl.slice(entry[1].length - 1).replace(/^0+/, '');
+  } else {
+    // Національний формат («0671234567», «671234567») — країна за стороною посилки.
+    national = digits.replace(/^0+/, '');
+    country = side === 'UA' ? 'UA' : null;
+  }
+  if (national.length < 9) return 'incomplete';
+  if (country === 'UA' || country === 'NL') return 'complete';
+  return 'maybe';
+}
+
 export function withCountryCode(phone: string, country: string | null | undefined): string {
   const trimmed = (phone || '').trim();
   if (!trimmed || trimmed.startsWith('+')) return trimmed;

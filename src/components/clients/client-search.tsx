@@ -8,7 +8,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ClientCreateForm, type ClientCreateMeta } from './client-create-form';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { isAddressOnSide } from '@/lib/utils/pricing-flags';
+import { phoneQueryCompleteness } from '@/lib/utils/phone';
 import type { CountryCode } from '@/lib/constants/countries';
+
+/**
+ * ТЗ docx 26.11.26: форма створення відкривається сама, коли в пошуку набрано номер і нікого
+ * не знайдено. Номер, довжина якого однозначна (UA, NL), — одразу; номер, що може бути довшим
+ * (AT, DE, невідома країна), — коли Працівник перестав набирати на стільки мілісекунд.
+ */
+const AUTO_CREATE_IDLE_MS = 1500;
 
 interface ClientResult {
   id: string;
@@ -110,6 +118,15 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
   // ТЗ docx 04.11.26 (п.1): Enter, натиснутий поки пошук ще йде, — виконуємо по його завершенні.
   const searchingRef = useRef(false);
   const pendingEnterRef = useRef(false);
+  // ТЗ docx 26.11.26: останній набраний запит (відповідь на старіший запит — ігноруємо),
+  // час останнього натискання і таймер автовідкриття форми створення.
+  const latestQueryRef = useRef('');
+  const lastKeyAtRef = useRef(0);
+  const autoCreateTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Країна цієї сторони посилки: Отримувач EU→UA і Відправник UA→EU — в Україні.
+  const side: 'UA' | 'EU' | null = direction && role
+    ? ((direction === 'eu_to_ua') === (role === 'receiver') ? 'UA' : 'EU')
+    : null;
   const dialogInitialFocus = (form: React.RefObject<HTMLFormElement | null>) => () =>
     form.current?.querySelector<HTMLElement>('[data-flow-start]') ?? true;
   const dialogFinalFocus = () => {
@@ -125,8 +142,27 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      if (autoCreateTimerRef.current) clearTimeout(autoCreateTimerRef.current);
+    };
   }, []);
+
+  /**
+   * ТЗ docx 26.11.26: «ввів в пошук номер телефону — нікого не знайдено — автоматично
+   * завантажується форма створення відповідного Клієнта з уже введеними цифрами телефону».
+   * Лише для номера (не для прізвища) і лише повного: неповний номер («067123456») показує
+   * «Нікого не знайдено» і чекає решту цифр. Курсор у формі — на «Прізвище» (ТЗ 04.11.26 п.1).
+   */
+  function scheduleAutoCreate(value: string) {
+    const kind = phoneQueryCompleteness(value, side);
+    if (kind !== 'complete' && kind !== 'maybe') return;
+    const wait = kind === 'complete' ? 0 : Math.max(0, AUTO_CREATE_IDLE_MS - (Date.now() - lastKeyAtRef.current));
+    autoCreateTimerRef.current = setTimeout(() => {
+      if (latestQueryRef.current !== value) return;
+      handleOpenCreate();
+    }, wait);
+  }
 
   // ТЗ docx 21.08.26: прийшли з Маршрутного листа по кнопці «Створити посилку» —
   // одразу відкриваємо форму клієнта, заповнену даними адреси з МЛ.
@@ -140,12 +176,16 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
   function handleSearch(value: string) {
     setQuery(value);
     setSearchError('');
+    latestQueryRef.current = value;
+    lastKeyAtRef.current = Date.now();
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (autoCreateTimerRef.current) clearTimeout(autoCreateTimerRef.current);
 
     if (value.length < 2) {
       setResults([]);
       setShowDropdown(false);
+      setLoading(false);
       searchingRef.current = false;
       return;
     }
@@ -154,12 +194,17 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
       let found: ClientResult[] | null = null;
+      // ТЗ docx 26.11.26: відповідь на запит, який Працівник уже доповнив, не показуємо —
+      // інакше «Нікого не знайдено» від старого запиту могло б відкрити форму не з тим номером.
+      const stale = () => latestQueryRef.current !== value;
       try {
         const params = new URLSearchParams({ q: value, limit: '10' });
         if (role) params.set('role', role);
         const res = await fetch(`/api/clients?${params}`);
+        if (stale()) return;
         if (res.ok) {
           const data = await res.json();
+          if (stale()) return;
           if (data.clients.length > 0) {
             found = data.clients;
             setResults(data.clients);
@@ -169,6 +214,7 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
             const digits = value.replace(/\D/g, '');
             if (digits.length >= 10) {
               const parcelRes = await fetch(`/api/parcels?q=${encodeURIComponent(value)}&limit=5`);
+              if (stale()) return;
               if (parcelRes.ok) {
                 const parcelData = await parcelRes.json();
                 const fromParcels: ClientResult[] = parcelData.parcels.map((p: { sender: { id: string; phone: string; firstName: string; lastName: string } }) => ({
@@ -196,15 +242,22 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
           setShowDropdown(true);
         }
       } catch {
-        setSearchError('Помилка мережі');
-        setShowDropdown(true);
+        if (!stale()) {
+          setSearchError('Помилка мережі');
+          setShowDropdown(true);
+        }
       } finally {
-        setLoading(false);
-        searchingRef.current = false;
-        if (pendingEnterRef.current) {
-          pendingEnterRef.current = false;
-          if (found && found.length === 1) handleSelect(found[0]);
-          else if (found && found.length === 0) handleOpenCreate();
+        // Застаріла відповідь: новий запит уже йде і сам керує станом.
+        if (!stale()) {
+          setLoading(false);
+          searchingRef.current = false;
+          if (pendingEnterRef.current) {
+            pendingEnterRef.current = false;
+            if (found && found.length === 1) handleSelect(found[0]);
+            else if (found && found.length === 0) handleOpenCreate();
+          } else if (found && found.length === 0) {
+            scheduleAutoCreate(value);
+          }
         }
       }
     }, 300);
@@ -233,6 +286,7 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
   }
 
   function handleOpenCreate() {
+    if (autoCreateTimerRef.current) clearTimeout(autoCreateTimerRef.current);
     setShowDropdown(false);
     setShowCreateDialog(true);
   }
@@ -383,7 +437,8 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
           size="sm"
           className="shrink-0 px-2 h-9 text-lg font-bold text-blue-600 hover:text-blue-700 hover:bg-blue-50"
           onClick={handleOpenCreate}
-          title="Створити нового клієнта"
+          title="Новий клієнт"
+          aria-label="Новий клієнт"
         >
           +
         </Button>
@@ -392,7 +447,9 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
         <div className="absolute right-14 top-8 text-xs text-gray-400">Завантаження...</div>
       )}
 
-      {showDropdown && (
+      {/* Порожню рамку (поки йде наступний пошук) не показуємо — раніше її заповнював рядок
+          «Створити нового клієнта». */}
+      {showDropdown && (searchError || results.length > 0 || (query.length >= 2 && !loading)) && (
         <div className="absolute z-[9999] w-full mt-1 bg-white border-2 border-blue-200 rounded-lg shadow-xl max-h-60 overflow-y-auto">
           {searchError ? (
             <div className="px-3 py-3 text-sm text-red-600">{searchError}</div>
@@ -430,19 +487,14 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
                   </button>
                 );
               })}
+              {/* ТЗ docx 26.11.26: рядок «+ Створити нового клієнта» прибрано — коли за набраним
+                  номером нікого немає, форма створення відкривається сама (scheduleAutoCreate);
+                  для пошуку за прізвищем лишаються кнопка «+» поруч і Enter. */}
               {results.length === 0 && query.length >= 2 && !loading && (
                 <div className="px-3 py-3 text-sm text-gray-500">
                   Нікого не знайдено
                 </div>
               )}
-              <button
-                type="button"
-                className="w-full text-left px-3 py-2.5 hover:bg-green-50 border-t border-gray-200 transition-colors flex items-center gap-2 text-green-700 font-medium text-sm"
-                onClick={handleOpenCreate}
-              >
-                <span className="text-lg leading-none">+</span>
-                Створити нового клієнта
-              </button>
             </>
           )}
         </div>
