@@ -200,6 +200,13 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
       try {
         const params = new URLSearchParams({ q: value, limit: '10' });
         if (role) params.set('role', role);
+        // Якщо клієнта не знайдено, а запит схожий на номер ТТН/посилки, — шукаємо в посилках.
+        // ТЗ docx 26.11.26: обидва пошуки йдуть ПАРАЛЕЛЬНО — на проді кожен триває ~1,5–2 с, і
+        // форма нового клієнта, що відкривається сама, чекала їх поспіль (~4 с).
+        const digits = value.replace(/\D/g, '');
+        const parcelsPromise = digits.length >= 10
+          ? fetch(`/api/parcels?q=${encodeURIComponent(value)}&limit=5`).catch(() => null)
+          : null;
         const res = await fetch(`/api/clients?${params}`);
         if (stale()) return;
         if (res.ok) {
@@ -210,28 +217,26 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
             setResults(data.clients);
             setShowDropdown(true);
           } else {
-            // Якщо не знайдено і схоже на ТТН — шукаємо в посилках
-            const digits = value.replace(/\D/g, '');
-            if (digits.length >= 10) {
-              const parcelRes = await fetch(`/api/parcels?q=${encodeURIComponent(value)}&limit=5`);
+            const parcelRes = parcelsPromise ? await parcelsPromise : null;
+            if (stale()) return;
+            if (parcelRes?.ok) {
+              const parcelData = await parcelRes.json();
               if (stale()) return;
-              if (parcelRes.ok) {
-                const parcelData = await parcelRes.json();
-                const fromParcels: ClientResult[] = parcelData.parcels.map((p: { sender: { id: string; phone: string; firstName: string; lastName: string } }) => ({
-                  id: p.sender.id,
-                  phone: p.sender.phone,
-                  firstName: p.sender.firstName,
-                  lastName: p.sender.lastName,
-                  middleName: null,
-                  country: null,
-                  addresses: [],
-                }));
-                const unique = fromParcels.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i);
-                found = unique;
-                setResults(unique);
-                setShowDropdown(true);
-              }
+              const fromParcels: ClientResult[] = parcelData.parcels.map((p: { sender: { id: string; phone: string; firstName: string; lastName: string } }) => ({
+                id: p.sender.id,
+                phone: p.sender.phone,
+                firstName: p.sender.firstName,
+                lastName: p.sender.lastName,
+                middleName: null,
+                country: null,
+                addresses: [],
+              }));
+              const unique = fromParcels.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i);
+              found = unique;
+              setResults(unique);
+              setShowDropdown(true);
             } else {
+              // Пошуку в посилках не було (коротке число / прізвище) або він не вдався — нікого.
               found = [];
               setResults([]);
               setShowDropdown(true);
