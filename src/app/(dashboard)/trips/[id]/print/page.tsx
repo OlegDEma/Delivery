@@ -51,10 +51,15 @@ interface PrintTrip {
 }
 
 /** 12.5 → «12,5»; 10 → «10». */
+/**
+ * ТЗ docx 27.11.26: «самі ваги відображати в цілих числах, заокруглюючи їх по математичних
+ * правилах (від 1 до 4 округлити до меншого, від 5 — округлити до більшого)»: 5,47 → 5; 4,5 → 5.
+ */
 function kg(v: number | string | null | undefined): string {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return '';
-  return String(Math.round(n * 100) / 100).replace('.', ',');
+  // +1e-9 — щоб 4,4999999… з двійкового подання не стало 4 замість 5 при 4,5.
+  return String(Math.floor(n + 0.5 + 1e-9));
 }
 
 /** ТЗ docx 19.11.26: «вартість до оплати посилки у Євро». */
@@ -140,6 +145,8 @@ function TripPrintList() {
         volWeight: kg(p.totalVolumetricWeight),
         factWeight: kg(p.totalWeight),
         senderCity: sa?.city || '',
+        // ТЗ docx 27.11.26: поштовий код — справа від назви міста (і Отримувача, і Відправника).
+        senderPostal: (sa?.postalCode || '').toUpperCase(),
         senderPhone: withCountryCode(snd.phone, sa?.country),
         payer: p.payer === 'receiver' ? 'receiver' : 'sender',
       },

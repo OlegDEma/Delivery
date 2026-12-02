@@ -21,7 +21,8 @@ import { isNoTripForCountry } from '@/lib/parcels/nearest-trip';
 import { ensureJourneyNumbersForTrip } from '@/lib/services/journey-numbering';
 import { purgeParcelPhotos, PHOTO_PURGE_STATUSES } from '@/lib/services/parcel-photos';
 import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
-import { isTripCompleted, tripLockedResponse, lockIfTripCompleted } from '@/lib/trips/completed-lock';
+import { lockIfTripCompleted, isTripJourneyCompleted } from '@/lib/trips/completed-lock';
+import { autoAdvanceTrips } from '@/lib/services/trip-status';
 
 // GET /api/parcels/[id]
 export async function GET(
@@ -33,6 +34,8 @@ export async function GET(
 
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
+  // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
+  await autoAdvanceTrips();
 
   // ТЗ docx 11.10.26: номер посилки в поїздці (001…N) — добираємо перед показом.
   // ТЗ docx 12.10.26: і для «Створеної» — номер з моменту прив'язки до рейсу.
@@ -58,7 +61,18 @@ export async function GET(
         include: { changedBy: { select: { fullName: true } } },
       },
       // ТЗ docx 03.11.26 (п.3): статус рейсу — завершений рейс блокує всі зміни посилки.
-      trip: { select: { id: true, departureDate: true, country: true, direction: true, status: true } },
+      trip: {
+        select: {
+          id: true, departureDate: true, arrivalDate: true, country: true, direction: true, status: true,
+          // ТЗ docx 27.11.26: блокування — за завершенням ПОЇЗДКИ (див. journeyLocked нижче).
+          journey: {
+            select: {
+              status: true, country: true, departureDate: true, endDate: true, euReturnDate: true,
+              trips: { select: { direction: true, country: true, departureDate: true, arrivalDate: true } },
+            },
+          },
+        },
+      },
       assignedCourier: { select: { id: true, fullName: true } },
       createdBy: { select: { fullName: true, role: true } },
       collectionPoint: {
@@ -127,8 +141,13 @@ export async function GET(
     : null;
   const insuranceThresholdEur = pricingForThreshold ? Number(pricingForThreshold.insuranceThreshold) : null;
 
+  // ТЗ docx 27.11.26: поїздку завершено — зміни заблоковано (для всіх, крім Суперадміна;
+  // сторінка ховає кнопки, сервер теж відмовить).
+  const journeyCompleted = isTripJourneyCompleted(parcel.trip);
   return NextResponse.json({
     ...parcel,
+    journeyCompleted,
+    journeyLocked: journeyCompleted && guard.user.role !== 'super_admin',
     noTripForCountry,
     insuranceThresholdEur,
     auditLog: auditEntries.map((a) => ({
@@ -159,14 +178,15 @@ export async function PATCH(
 
   const parcel = await prisma.parcel.findFirst({
     where: { id, deletedAt: null },
-    include: { places: { select: { id: true } }, trip: { select: { status: true } } },
+    include: { places: { select: { id: true } } },
   });
   if (!parcel) {
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   }
-  // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  // Будь-яке поле — дані, статус, нотатка, ТТН, оплата, перенесення на інший рейс.
-  if (isTripCompleted(parcel.trip?.status)) return tripLockedResponse();
+  // ТЗ docx 27.11.26: після завершення ПОЇЗДКИ (не рейсу) її дані заблоковано для всіх, крім
+  // Суперадміна. Будь-яке поле — дані, статус, нотатка, ТТН, оплата, перенесення на інший рейс.
+  const lockedTrip = await lockIfTripCompleted(parcel.tripId, guard.user.role);
+  if (lockedTrip) return lockedTrip;
 
   // ТЗ docx 26.07.26 (п.1): ДАНІ посилки (сторони/адреси/спосіб/послуги/місця/
   // «Пакет»/оплата тощо) редаговні ЛИШЕ поки статус «Створена» і лише автором
@@ -741,8 +761,8 @@ export async function DELETE(
   if (!parcel) {
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   }
-  // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const locked = await lockIfTripCompleted(parcel.tripId);
+  // ТЗ docx 27.11.26: завершена поїздка заблокована для всіх, крім Суперадміна.
+  const locked = await lockIfTripCompleted(parcel.tripId, guard.user.role);
   if (locked) return locked;
 
   await prisma.parcel.update({

@@ -13,6 +13,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { COUNTRY_LABELS, tripRouteLabel, type CountryCode } from '@/lib/constants/countries';
 import { formatDateWithWeekday } from '@/lib/utils/format';
+// ТЗ docx 27.11.26: початок/завершення і статус рейсу — автоматично за розкладом.
+import { effectiveTripStatus, formatSchedulePoint, tripWindow, TRIP_STATUS_LABELS, TRIP_STATUS_COLORS } from '@/lib/trips/schedule';
+import { TripStatusRules } from '@/components/trips/trip-status-rules';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
 import { ListSkeleton } from '@/components/shared/skeleton';
@@ -62,12 +65,6 @@ function splitByWeek(items: Trip[]): Trip[][] {
   return weeks;
 }
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  planned: { label: 'Заплановано', color: 'bg-blue-100 text-blue-800' },
-  in_progress: { label: 'В дорозі', color: 'bg-yellow-100 text-yellow-800' },
-  completed: { label: 'Завершено', color: 'bg-green-100 text-green-800' },
-  cancelled: { label: 'Скасовано', color: 'bg-red-100 text-red-800' },
-};
 
 const DIRECTION_LABELS: Record<string, string> = { eu_to_ua: 'Європа → Україна', ua_to_eu: 'Україна → Європа' };
 const TRIP_COUNTRY_LABELS: Record<string, string> = { NL: 'Нідерланди', AT: 'Австрія', DE: 'Німеччина' };
@@ -367,7 +364,17 @@ export default function TripsPage() {
           і панель фільтрів закріплені вгорі (як шапка рейсу; top-14 — під мобільною шапкою). */}
       <div ref={headerRef} className="sticky top-14 md:top-0 z-20 bg-gray-50 -mx-4 px-4 md:-mx-6 md:px-6 pt-2 pb-1 mb-3 border-b">
       <div className="flex items-center justify-between mb-3">
+        <div>
         <h1 className="text-2xl font-bold">Рейси</h1>
+        {/* ТЗ docx 27.11.26: розділ «Статуси поїздок» / «Статуси рейсів». */}
+        <Dialog>
+          <DialogTrigger render={<button type="button" className="text-xs text-blue-600 hover:underline">ℹ️ Статуси поїздок і рейсів</button>} />
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader><DialogTitle>Статуси поїздок і рейсів</DialogTitle></DialogHeader>
+            <TripStatusRules />
+          </DialogContent>
+        </Dialog>
+        </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           {/* ТЗ docx 08.08.26: Водію заборонено створювати рейси. */}
           {isSuperAdmin && <DialogTrigger render={<Button>+ Новий рейс</Button>} />}
@@ -533,14 +540,20 @@ export default function TripsPage() {
                         <span className="font-medium">
                           {tripRouteLabel(trip.country, trip.direction)}
                         </span>
-                        <Badge className={STATUS_MAP[trip.status]?.color || ''}>
-                          {STATUS_MAP[trip.status]?.label || trip.status}
+                        {/* ТЗ docx 27.11.26: статус — автоматично за розкладом. */}
+                        <Badge className={TRIP_STATUS_COLORS[effectiveTripStatus(trip)]}>
+                          {TRIP_STATUS_LABELS[effectiveTripStatus(trip)]}
                         </Badge>
                       </div>
                       <div className="text-sm text-gray-600">
-                        {/* ТЗ L1/01.07.26: день тижня + дата. */}
-                        {formatDateWithWeekday(trip.departureDate)}
-                        {trip.arrivalDate && ` → ${formatDateWithWeekday(trip.arrivalDate)}`}
+                        {/* ТЗ L1/01.07.26: день тижня + дата. ТЗ docx 27.11.26: + години початку і
+                            завершення рейсу. */}
+                        {(() => {
+                          const w = tripWindow(trip);
+                          return w
+                            ? `${formatSchedulePoint(w.start)} → ${formatSchedulePoint(w.end)}`
+                            : `${formatDateWithWeekday(trip.departureDate)}${trip.arrivalDate ? ` → ${formatDateWithWeekday(trip.arrivalDate)}` : ''}`;
+                        })()}
                         {trip.assignedCourier && ` | ${trip.assignedCourier.fullName}`}
                       </div>
                       {trip.notes && <div className="text-xs text-gray-400 mt-0.5">{trip.notes}</div>}
@@ -552,9 +565,10 @@ export default function TripsPage() {
                       <div className="text-xs text-gray-400">
                         {trip._count.passengers}/{trip.passengerCapacity} пасаж.
                       </div>
-                      {/* ТЗ docx 01.07.26: inline «Редагувати(дата)»/«Видалити».
-                          ТЗ docx 08.08.26: ЗАВЕРШЕНИЙ рейс — заборонено; Водію — теж заборонено. */}
-                      {trip.status !== 'completed' && isSuperAdmin && (
+                      {/* ТЗ docx 01.07.26: inline «Редагувати(дата)»/«Видалити». Водію — заборонено.
+                          ТЗ docx 27.11.26: Суперадмін змінює дані і після завершення; видаляти
+                          завершений рейс — заборонено (ТЗ 08.08.26). */}
+                      {isSuperAdmin && (
                       <div className="flex flex-col items-end gap-0.5 mt-1">
                         <button
                           type="button"
@@ -563,6 +577,7 @@ export default function TripsPage() {
                         >
                           Редагувати
                         </button>
+                        {effectiveTripStatus(trip) !== 'completed' && (
                         <button
                           type="button"
                           onClick={() => handleDeleteTrip(trip)}
@@ -570,6 +585,7 @@ export default function TripsPage() {
                         >
                           Видалити
                         </button>
+                        )}
                       </div>
                       )}
                     </div>

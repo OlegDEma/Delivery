@@ -29,7 +29,7 @@ export async function POST(
 
   const parcel = await prisma.parcel.findFirst({ where: { id, deletedAt: null } });
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано.
-  const tripLocked = await lockIfTripCompleted(parcel?.tripId);
+  const tripLocked = await lockIfTripCompleted(parcel?.tripId, guard.user.role);
   if (tripLocked) return tripLocked;
   if (!parcel) {
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
@@ -114,7 +114,7 @@ export async function DELETE(
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
   const parcel = await prisma.parcel.findFirst({ where: { id, deletedAt: null } });
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано.
-  const tripLocked = await lockIfTripCompleted(parcel?.tripId);
+  const tripLocked = await lockIfTripCompleted(parcel?.tripId, guard.user.role);
   if (tripLocked) return tripLocked;
   if (!parcel) {
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });

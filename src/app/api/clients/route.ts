@@ -57,6 +57,13 @@ export async function GET(request: NextRequest) {
     ? [{ phoneNormalized: { contains: withoutTrunk } }]
     : [];
 
+  // ТЗ docx 27.11.26: «Пошук Клієнта (Отримувача чи Відправника) при створенні посилки — лише
+  // по номеру телефону» — форма створення посилки передає phoneOnly=1 (прізвище/ім'я не шукаємо).
+  // Інші списки (розділ «Клієнти») шукають, як і раніше, і за прізвищем.
+  const phoneOnly = searchParams.get('phoneOnly') === '1';
+  if (phoneOnly && !isPhoneQuery) {
+    return NextResponse.json({ clients: [], total: 0, page, limit });
+  }
   const where = q
     ? {
         deletedAt: null,
@@ -66,8 +73,10 @@ export async function GET(request: NextRequest) {
             { phone: { contains: q } },
             ...trunkVariant,
           ] : []),
-          { lastName: { contains: q, mode: 'insensitive' as const } },
-          { firstName: { contains: q, mode: 'insensitive' as const } },
+          ...(phoneOnly ? [] : [
+            { lastName: { contains: q, mode: 'insensitive' as const } },
+            { firstName: { contains: q, mode: 'insensitive' as const } },
+          ]),
         ],
       }
     : { deletedAt: null };
@@ -190,7 +199,8 @@ export async function POST(request: NextRequest) {
       clientType: clientType || 'individual',
       organizationName: organizationName || null,
       country: country || null,
-      notes: notes || null,
+      // ТЗ docx 27.11.26: службову примітку задає лише Суперадмін.
+      notes: guard.user.role === 'super_admin' ? (notes || null) : null,
       createdById: user.id,
       addresses: address
         ? {

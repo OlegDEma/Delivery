@@ -4,8 +4,7 @@ import { requireRole } from '@/lib/auth/guards';
 import { LOGISTICS_ROLES, JOURNEY_TRIP_MUTATION_ROLES } from '@/lib/constants/roles';
 import { isUuid } from '@/lib/validators/common';
 import { logger } from '@/lib/logger';
-import type { TripStatus } from '@/generated/prisma/enums';
-import { isTripCompleted, tripLockedResponse } from '@/lib/trips/completed-lock';
+import { lockIfJourneyCompleted } from '@/lib/trips/completed-lock';
 
 // GET /api/journeys/[id] — full journey details with child trips & parcels
 export async function GET(
@@ -51,12 +50,14 @@ export async function PATCH(
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: 'Очікується JSON body' }, { status: 400 }); }
 
-  const exists = await prisma.journey.findUnique({ where: { id }, select: { id: true, trips: { select: { status: true } } } });
+  const exists = await prisma.journey.findUnique({ where: { id }, select: { id: true } });
   if (!exists) return NextResponse.json({ error: 'Поїздку не знайдено' }, { status: 404 });
-  // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  // Водії й транспорт поїздки — це водії й транспорт її рейсів.
-  if (Object.keys(body ?? {}).some((f) => f !== 'status') && exists.trips.some((t) => isTripCompleted(t.status))) {
-    return tripLockedResponse();
+  // ТЗ docx 27.11.26: завершену поїздку змінює лише Суперадмін (поїздки й так редагує лише він).
+  const locked = await lockIfJourneyCompleted(id, guard.user.role);
+  if (locked) return locked;
+  // ТЗ docx 27.11.26: статус поїздки — лише автоматично за розкладом.
+  if (body?.status !== undefined) {
+    return NextResponse.json({ error: 'Статус поїздки змінюється автоматично за розкладом.' }, { status: 400 });
   }
 
   // Date validation
@@ -64,9 +65,6 @@ export async function PATCH(
     if (body[field] != null && Number.isNaN(new Date(body[field]).getTime())) {
       return NextResponse.json({ error: `Невалідна дата: ${field}` }, { status: 400 });
     }
-  }
-  if (body.status && !['planned', 'in_progress', 'completed', 'cancelled'].includes(body.status)) {
-    return NextResponse.json({ error: 'Невалідний статус' }, { status: 400 });
   }
 
   // Validate courier IDs if changing
@@ -82,7 +80,6 @@ export async function PATCH(
   if (body.euArrivalDate !== undefined) data.euArrivalDate = body.euArrivalDate ? new Date(body.euArrivalDate) : null;
   if (body.euReturnDate !== undefined) data.euReturnDate = body.euReturnDate ? new Date(body.euReturnDate) : null;
   if (body.endDate !== undefined) data.endDate = body.endDate ? new Date(body.endDate) : null;
-  if (body.status !== undefined) data.status = body.status as TripStatus;
   if (body.assignedCourierId !== undefined) data.assignedCourierId = body.assignedCourierId || null;
   if (body.secondCourierId !== undefined) data.secondCourierId = body.secondCourierId || null;
   if (body.vehicleInfo !== undefined) data.vehicleInfo = body.vehicleInfo || null;

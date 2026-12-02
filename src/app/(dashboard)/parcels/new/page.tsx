@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,8 @@ import { FieldHint } from '@/components/shared/field-hint';
 import { CapitalizeInput } from '@/components/shared/capitalize-input';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { cn } from '@/lib/utils';
-import { TripSelector, type TripOption } from '@/components/parcels/trip-selector';
+import { type TripOption } from '@/components/parcels/trip-selector';
+import { effectiveTripStatus } from '@/lib/trips/schedule';
 import { type CollectionState } from '@/components/parcels/collection-block';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { isPickupPointPricing, isAddressDeliveryPricing } from '@/lib/utils/pricing-flags';
@@ -80,10 +81,8 @@ export default function NewParcelPage() {
       setPayerChoice(data.payer);
       setPaymentMethod(data.paymentMethod);
       setPaymentInUkraine(data.paymentInUkraine);
-      // ТЗ docx 28.09.26 (скарга «скопіював N5 → N6, у Водія її нема»): копія
-      // не переносила рейс, а «Мої посилки» Водія показують лише посилки рейсів
-      // його поїздки — тож копія ставала невидимою навіть для автора.
-      if (data.tripId) setSelectedTripId(data.tripId);
+      // ТЗ docx 27.11.26: рейс не копіюємо — посилка сама прив'язується до найближчого
+      // актуального рейсу (ТЗ 28.09.26 «копія невидима Водію» закриває саме автоприв'язка).
       // Set sender/receiver from data
       if (data.sender) {
         setSender({
@@ -254,10 +253,13 @@ export default function NewParcelPage() {
   const [sendInvoice, setSendInvoice] = useState(false);
   const [invoicePhone, setInvoicePhone] = useState('');
 
-  // Trip date
-  const [tripDateMode, setTripDateMode] = useState<string>('trip'); // 'trip' | 'custom'
+  // ТЗ docx 27.11.26 (Прив'язка посилки до Поїздки/Рейсу): «При створенні посилки будь ким
+  // посилка автоматично повинна бути прив'язана до найближчої актуальної поїздки… Все
+  // перекреслене забрати. Залишити лише повідомлення» — вибору рейсу («ковбаси» рейсів,
+  // «Вибрати зі списку рейсів» / «Без рейсу») більше немає; рейс підбирає сервер
+  // (findNearestTrip). Список рейсів лишається лише для попереднього розрахунку вартості
+  // (країна рейсу) і для рейсу, з якого посилку створюють (?tripId).
   const [trips, setTrips] = useState<TripOption[]>([]);
-  const [selectedTripId, setSelectedTripId] = useState('');
   // ТЗ docx 09.10.26 (п.1): посилка створюється «з середовища» рейсу (?tripId=…) —
   // автоматично прив'язується до нього, список рейсів («ковбасу») не показуємо.
   // Читаємо ?tripId після монтування — на сервері URL-параметрів немає, інакше
@@ -298,20 +300,6 @@ export default function NewParcelPage() {
     fetch('/api/trips').then(r => r.ok ? r.json() : []).then(setTrips);
   }, []);
 
-  // Clear selected trip if it no longer matches direction OR the sender's
-  // country of departure. ТЗ docx 21.07.26 (п.2): рейс має виїжджати з країни
-  // Відправника — інакше знімаємо вибір, щоб прихований рейс не лишився обраним
-  // (напр. оператор перемкнув відправника з Австрії на Нідерланди).
-  useEffect(() => {
-    if (!selectedTripId || lockedTripId) return;
-    const selected = trips.find(t => t.id === selectedTripId);
-    if (!selected) return;
-    const departure = selected.direction === 'eu_to_ua' ? selected.country : 'UA';
-    if (selected.direction !== direction || (senderCountry && departure !== senderCountry)) {
-      setSelectedTripId('');
-    }
-  }, [direction, selectedTripId, trips, senderCountry, lockedTripId]);
-
   // ТЗ docx 04.10.26: «посилка автоматично прив'язується до найближчого наявного
   // рейсу». Поки Працівник сам не вибрав рейс — підставляємо найближчий: той самий
   // напрямок, EU-країна (EU→UA — країна Відправника, UA→EU — Отримувача),
@@ -331,12 +319,14 @@ export default function NewParcelPage() {
       .filter((t) =>
         t.direction === direction &&
         t.country === euCountry &&
-        (t.status === 'planned' || t.status === 'in_progress') &&
-        new Date(t.departureDate).getTime() >= today.getTime())
+        // ТЗ docx 27.11.26: статус — за розкладом (Працівнику доступний і рейс «В дорозі»).
+        ['planned', 'in_progress'].includes(effectiveTripStatus(t)) &&
+        new Date(t.departureDate).getTime() >= today.getTime() - 10 * 86_400_000)
       .sort((a, b) => new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime());
     return candidates[0]?.id ?? '';
   })();
-  const effectiveTripId = lockedTripId || (tripDateMode === 'trip' ? (selectedTripId || nearestTripId) : '');
+  // Лише для попереднього розрахунку вартості — сервер прив'язує посилку сам.
+  const effectiveTripId = lockedTripId || nearestTripId;
   const tripEuCountry = (() => {
     const t = trips.find((tr) => tr.id === effectiveTripId);
     return t?.country && t.country !== 'UA' ? t.country : null;
@@ -533,13 +523,50 @@ export default function NewParcelPage() {
     }
   }
 
+  /**
+   * ТЗ docx 27.11.26 (Україна → Європа): «Алгоритм наступний — скануємо номер ТТН:
+   *  - посилка з таким номером вже створена — відкриваємо її для підтвердження даних
+   *    (повідомлення “Посилка з таким номером ТТН створена”);
+   *  - якщо посилки з таким номером не виявлено, то відкривається форма створення посилки —
+   *    курсор у вікні пошуку Отримувача, і паралельно витягуються всі дані, прив'язані до
+   *    даного номера ТТН (оціночна вартість і дані Відправника) і відбувається автозаповнення».
+   * Форма Відправника з даними ТТН відкривається, щойно обрано Отримувача (щоб не забирати
+   * курсор з пошуку Отримувача).
+   */
+  const [ttnChecking, setTtnChecking] = useState(false);
+  const lastTtnRef = useRef('');
+  async function handleTtn(rawTtn: string, frame?: Blob | null) {
+    const ttn = rawTtn.replace(/\D/g, '');
+    setNpLookupError('');
+    if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return; }
+    setNpTtn(ttn);
+    // Той самий номер (сканування + ручне поле) — вдруге не перевіряємо.
+    if (lastTtnRef.current === ttn && !frame) return;
+    lastTtnRef.current = ttn;
+    setTtnChecking(true);
+    let existing: { id: string } | null = null;
+    try {
+      const res = await fetch(`/api/parcels/by-ttn?ttn=${ttn}`);
+      const data = res.ok ? await res.json() : null;
+      existing = data?.parcel ?? null;
+    } catch { /* мережа — продовжуємо як нову посилку */ }
+    setTtnChecking(false);
+    if (existing) {
+      toast.info('Посилка з таким номером ТТН створена');
+      router.push(`/parcels/${existing.id}?ttnFound=1`);
+      return;
+    }
+    if (!receiver) focusFlowElement(document.querySelector<HTMLElement>('[data-flow-id="receiver-search"]'));
+    if (!sender) void lookupNpSender(ttn, frame);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
 
     // ТЗ docx 04.11.26 (п.3): кожне нагадування — ще й курсор у незаповнене віконце з підсвіткою.
-    if (!receiver) { failAt('Спочатку виберіть отримувача — введіть телефон або прізвище', '[data-flow-id="receiver-search"]'); return; }
-    if (!sender) { failAt('Виберіть відправника — введіть телефон або прізвище', '[data-flow-id="sender-search"]'); return; }
+    if (!receiver) { failAt('Спочатку виберіть отримувача — введіть номер телефону', '[data-flow-id="receiver-search"]'); return; }
+    if (!sender) { failAt('Виберіть відправника — введіть номер телефону', '[data-flow-id="sender-search"]'); return; }
 
     if (!declaredValue || Number(declaredValue) <= 0) {
       failAt('Вкажіть оголошену вартість відправлення', '[data-field="declared-value"]');
@@ -551,16 +578,6 @@ export default function NewParcelPage() {
 
     if (npSurchargeEnabled && !(Number(npSurchargeAmount) > 0)) {
       failAt('Вкажіть суму «Доплати за НП» (EUR) або зніміть позначку', '[data-field="np-surcharge"]');
-      return;
-    }
-
-    // ТЗ docx 04.10.26: якщо рейсів у списку немає зовсім (Водій бачить лише рейси
-    // своїх поїздок) — не блокуємо: сервер сам прив'яже найближчий рейс.
-    const hasSelectableTrips = trips.some(
-      (t) => t.direction === direction && (t.status === 'planned' || t.status === 'in_progress'),
-    );
-    if (!lockedTripId && tripDateMode === 'trip' && !effectiveTripId && hasSelectableTrips) {
-      failAt('Виберіть рейс зі списку або натисніть «Без рейсу»', '[data-field="trip"]');
       return;
     }
 
@@ -636,10 +653,10 @@ export default function NewParcelPage() {
         // WhatsApp / Viber / SMS (раніше сервер «надсилав» SMS-заглушкою без провайдера).
         // ТЗ docx 19.11.26: «Примітка» — нотаткою посилки.
         note: extras.newNote.trim() || undefined,
-        tripId: effectiveTripId || undefined,
+        // ТЗ docx 27.11.26: рейс — лише той, з якого створюють посилку; інакше сервер сам
+        // прив'язує до найближчого актуального рейсу напрямку.
+        tripId: lockedTripId || undefined,
         npTtn: direction === 'ua_to_eu' && npTtn.trim() ? npTtn.replace(/\s/g, '') : undefined,
-        // ТЗ docx 04.10.26: свідомо «Без рейсу» — сервер не прив'язує автоматично.
-        withoutTrip: !lockedTripId && tripDateMode === 'custom' ? true : undefined,
         // Collection (EU→UA only — server ignores otherwise)
         collectionMethod: direction === 'eu_to_ua' && collection.method ? collection.method : undefined,
         collectionPointId: collection.method === 'pickup_point' ? collection.pointId || undefined : undefined,
@@ -706,14 +723,54 @@ export default function NewParcelPage() {
           <CardHeader className="py-3 px-4">
             <CardTitle className="text-base">Напрямок</CardTitle>
           </CardHeader>
-          <CardContent className="px-4 pb-4 pt-0">
-            <Select value={direction} onValueChange={(v) => setDirection(v ?? '')} disabled={!!lockedTripId}>
-              <SelectTrigger><SelectValue>{DIRECTION_LABELS[direction]}</SelectValue></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="eu_to_ua">Європа → Україна</SelectItem>
-                <SelectItem value="ua_to_eu">Україна → Європа</SelectItem>
-              </SelectContent>
-            </Select>
+          <CardContent className="px-4 pb-4 pt-0 space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="min-w-[12rem]">
+                <Select value={direction} onValueChange={(v) => setDirection(v ?? '')} disabled={!!lockedTripId}>
+                  <SelectTrigger><SelectValue>{DIRECTION_LABELS[direction]}</SelectValue></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="eu_to_ua">Європа → Україна</SelectItem>
+                    <SelectItem value="ua_to_eu">Україна → Європа</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {/* ТЗ docx 27.11.26: «При створенні посилки напрямку Україна - Європа кнопку
+                  “Сканувати” вивести справа від напрямку». Скануємо ТТН Нової пошти: посилка з
+                  таким номером уже є → відкриваємо її; немає → форма, курсор у пошуку Отримувача,
+                  а дані з ТТН (оціночна вартість і Відправник) підтягуються паралельно. */}
+              {direction === 'ua_to_eu' && (
+                <BarcodeScanButton onResult={(ttn, frame) => handleTtn(ttn, frame)} label="Сканувати" />
+              )}
+            </div>
+            {direction === 'ua_to_eu' && (
+              <div className="space-y-1">
+                {/* Ручне введення — якщо камера недоступна або номер не розпізнався. */}
+                <Input
+                  value={npTtn}
+                  onChange={(e) => {
+                    setNpTtn(e.target.value);
+                    setNpLookupError('');
+                    // Введено 14 цифр — та сама перевірка, що й після сканування.
+                    if (e.target.value.replace(/\D/g, '').length === 14) handleTtn(e.target.value);
+                  }}
+                  placeholder="або введіть номер ТТН (14 цифр)"
+                  inputMode="numeric"
+                  className="font-mono text-sm h-8 max-w-[18rem]"
+                  data-field="np-ttn"
+                  aria-label="Номер ТТН Нової пошти"
+                />
+                {ttnChecking && <div className="text-xs text-blue-700">Перевіряю, чи є посилка з таким номером ТТН…</div>}
+                {npLookupBusy && (
+                  <div className="text-xs text-blue-700">
+                    {npLookupStage === 'label' ? 'Читаю дані Відправника з накладної… (уперше — до півхвилини)' : 'Отримую дані з Нової пошти…'}
+                  </div>
+                )}
+                {npSenderPrefill && !receiver && (
+                  <div className="text-xs text-green-700">Дані Відправника з ТТН отримано — форма Відправника відкриється після Отримувача.</div>
+                )}
+                {npLookupError && <div className="text-xs text-red-600">{npLookupError}</div>}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -726,7 +783,7 @@ export default function NewParcelPage() {
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-0 space-y-2 overflow-visible">
             <ClientSearch
-              label="Пошук отримувача (телефон або прізвище)"
+              label="Пошук отримувача (телефон)"
               // ТЗ docx 09.10.26 (п.6): у полі пошуку Отримувача — цифрова клавіатура.
               inputMode="tel"
               // ТЗ docx 04.11.26 (п.1): курсор одразу тут; після підтвердження — до Відправника.
@@ -761,45 +818,10 @@ export default function NewParcelPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-0 space-y-2 overflow-visible" data-field="sender-card">
-            {/* ТЗ docx 04.11.26 (п.6): посилка прийшла Новою поштою (до Європи) — скануємо ТТН і
-                отримуємо з НП дані Відправника (телефон, прізвище, ім'я, місто, номер відділення);
-                форма Відправника відкривається вже заповненою — лишається «Зберегти». Той самий
-                номер зберігається як ТТН посилки (раніше — окремий блок «Номер ТТН Нової пошти»,
-                ТЗ docx 08.10.26). */}
-            {direction === 'ua_to_eu' && (
-              <div className="rounded-lg border border-red-100 bg-red-50/40 p-2 space-y-1.5">
-                <div className="text-xs font-medium text-gray-700">ТТН Нової пошти (якщо посилка прийшла Новою поштою)</div>
-                <div className="flex gap-2 items-center flex-wrap">
-                  <Input
-                    value={npTtn}
-                    onChange={(e) => {
-                      setNpTtn(e.target.value);
-                      setNpLookupError('');
-                      // Введено 14 цифр — одразу питаємо НП.
-                      if (e.target.value.replace(/\D/g, '').length === 14 && !sender) lookupNpSender(e.target.value);
-                    }}
-                    placeholder="14 цифр, напр. 59000123456789"
-                    inputMode="numeric"
-                    className="font-mono flex-1 min-w-[12rem]"
-                    data-field="np-ttn"
-                  />
-                  {/* ТЗ docx 18.11.26: кадр сканування — для блоку «Відправник» з наклейки. */}
-                  <BarcodeScanButton onResult={(ttn, frame) => { setNpTtn(ttn); lookupNpSender(ttn, frame); }} label="Сканувати" />
-                  <Button type="button" size="sm" variant="outline" disabled={npLookupBusy || npTtn.replace(/\D/g, '').length !== 14}
-                    onClick={() => lookupNpSender(npTtn)}>
-                    {npLookupBusy ? 'Запит…' : 'Дані з НП'}
-                  </Button>
-                </div>
-                {npLookupBusy && (
-                  <div className="text-xs text-blue-700">
-                    {npLookupStage === 'label' ? 'Читаю дані Відправника з накладної… (уперше — до півхвилини)' : 'Отримую дані з Нової пошти…'}
-                  </div>
-                )}
-                {npLookupError && <div className="text-xs text-red-600">{npLookupError}</div>}
-              </div>
-            )}
+            {/* ТЗ docx 27.11.26: «З форми створення Відправника забрати поле сканування» — ТТН
+                сканується кнопкою «Сканувати» поруч із напрямком (див. вище). */}
             <ClientSearch
-              label="Пошук відправника (телефон або прізвище)"
+              label="Пошук відправника (телефон)"
               // ТЗ docx 21.08.26: дані ручної адреси з МЛ (якщо прийшли звідти).
               prefill={routePrefill?.role === 'sender' ? routePrefill : null}
               // ТЗ docx 04.11.26 (п.1): після підтвердження Відправника — «Оголошена вартість».
@@ -850,7 +872,8 @@ export default function NewParcelPage() {
         </Card>
 
         {/* ТЗ docx 04.11.26 (п.6): форма Відправника, заповнена даними з Нової пошти. */}
-        <Dialog open={!!npSenderPrefill} onOpenChange={(o) => { if (!o) setNpSenderPrefill(null); }}>
+        {/* ТЗ docx 27.11.26: відкривається, коли вже обрано Отримувача (курсор спершу — у його пошуку). */}
+        <Dialog open={!!npSenderPrefill && !!receiver && !sender} onOpenChange={(o) => { if (!o) setNpSenderPrefill(null); }}>
           <DialogContent
             className="max-h-[90vh] overflow-y-auto"
             // ТЗ docx 18.11.26: телефону немає — курсор у «Телефон», інакше — на «Зберегти».
@@ -1081,68 +1104,10 @@ export default function NewParcelPage() {
             </CardContent>
           </Card>
         ) : (
-        <Card>
-          <CardHeader className="py-3 px-4">
-            <CardTitle className="text-base">
-              Рейс {direction === 'eu_to_ua' ? 'Європа → Україна' : 'Україна → Європа'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4 pt-0 space-y-3">
-            {tripDateMode === 'trip' && (
-              <div data-field="trip" tabIndex={-1} className="rounded-lg aria-invalid:ring-2 aria-invalid:ring-red-400 outline-none">
-              <TripSelector
-                trips={trips}
-                direction={direction}
-                selectedTripId={effectiveTripId}
-                onChange={setSelectedTripId}
-                allowNone={false}
-                // ТЗ docx 21.07.26 (п.2): лише рейси з країни Відправника.
-                senderCountry={senderCountry}
-              />
-              </div>
-            )}
-            {/* ТЗ docx 04.10.26: Водій бачить лише рейси своїх поїздок — пояснюємо,
-                що посилку все одно буде прив'язано до найближчого рейсу. */}
-            {tripDateMode === 'trip' && !effectiveTripId && (
-              <div className="text-xs text-blue-700 bg-blue-50 rounded p-2 border border-blue-200">
-                Посилку буде автоматично прив&apos;язано до найближчого рейсу в цьому напрямку.
-              </div>
-            )}
-
-            {tripDateMode === 'custom' && (
-              <div className="text-sm text-gray-600 bg-amber-50 rounded-lg p-3 border border-amber-200">
-                ⚠️ Посилка буде створена без рейсу. Ви зможете прив&apos;язати її до рейсу пізніше в деталях посилки.
-              </div>
-            )}
-
-            <div className="flex gap-2 pt-1 border-t">
-              <button
-                type="button"
-                onClick={() => { setTripDateMode('trip'); }}
-                className={cn(
-                  'text-xs px-2 py-1 rounded border transition-colors',
-                  tripDateMode === 'trip'
-                    ? 'bg-blue-50 border-blue-300 text-blue-700 font-medium'
-                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
-                )}
-              >
-                Вибрати зі списку рейсів
-              </button>
-              <button
-                type="button"
-                onClick={() => { setTripDateMode('custom'); setSelectedTripId(''); }}
-                className={cn(
-                  'text-xs px-2 py-1 rounded border transition-colors',
-                  tripDateMode === 'custom'
-                    ? 'bg-blue-50 border-blue-300 text-blue-700 font-medium'
-                    : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
-                )}
-              >
-                Без рейсу
-              </button>
-            </div>
-          </CardContent>
-        </Card>
+          // ТЗ docx 27.11.26: «Все перекреслене забрати. Залишити лише повідомлення в рамці».
+          <div className="text-xs text-blue-700 bg-blue-50 rounded p-2 border border-blue-200">
+            Посилку буде автоматично прив&apos;язано до найближчого рейсу в цьому напрямку.
+          </div>
         )}
 
         {/* Cost calculation */}

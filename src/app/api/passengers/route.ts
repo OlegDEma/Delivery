@@ -239,7 +239,7 @@ export async function PATCH(request: NextRequest) {
   });
   if (!existing) return NextResponse.json({ error: 'Пасажира не знайдено' }, { status: 404 });
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const lockedEdit = await lockIfTripCompleted(existing.tripId);
+  const lockedEdit = await lockIfTripCompleted(existing.tripId, guard.user.role);
   if (lockedEdit) return lockedEdit;
 
   // Якщо змінюють місце — перевіряємо, що воно не зайняте ІНШИМ пасажиром рейсу.
@@ -292,7 +292,7 @@ export async function DELETE(request: NextRequest) {
   const exists = await prisma.passenger.findFirst({ where: { id, deletedAt: null }, select: { id: true, tripId: true } });
   if (!exists) return NextResponse.json({ error: 'Пасажира не знайдено' }, { status: 404 });
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const lockedDel = await lockIfTripCompleted(exists.tripId);
+  const lockedDel = await lockIfTripCompleted(exists.tripId, guard.user.role);
   if (lockedDel) return lockedDel;
 
   await prisma.passenger.update({

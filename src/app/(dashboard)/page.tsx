@@ -11,7 +11,7 @@ import { formatDateTime, formatCurrency, formatDate } from '@/lib/utils/format';
 import { kyivYmd } from '@/lib/utils/tz';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
-import { displayParcelNumber } from '@/lib/parcels/display-number';
+import { displayParcelNumber, withNpTtn } from '@/lib/parcels/display-number';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
 
 interface Activity {
@@ -43,6 +43,8 @@ interface Stats {
     internalNumber: string;
     /** ТЗ docx 12.10.26: номер у поїздці — замість старого порядкового. */
     journeyNumber?: number | null;
+    direction?: string;
+    npTtn?: string | null;
     status: ParcelStatusType;
     createdAt: string;
     /** ТЗ docx 04.10.26: «Створена клієнтом/водієм/…». */
@@ -215,7 +217,8 @@ export default function DashboardPage() {
               return (
               <Link key={p.id} href={`/parcels/${p.id}`} className="flex items-center justify-between px-4 py-2.5 hover:bg-gray-50">
                 <div>
-                  <span className="font-mono text-sm font-medium">{displayParcelNumber(p.internalNumber, p.journeyNumber)}</span>
+                  {/* ТЗ docx 27.11.26: Україна → Європа — після номера через пробіл ТТН. */}
+                  <span className="font-mono text-sm font-medium">{withNpTtn(displayParcelNumber(p.internalNumber, p.journeyNumber), p.direction, p.npTtn)}</span>
                   <span className="text-sm text-gray-500 ml-2">{pt.receiver.lastName} {pt.receiver.firstName}</span>
                 </div>
                 <div className="flex items-center gap-2">

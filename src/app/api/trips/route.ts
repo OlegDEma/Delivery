@@ -23,9 +23,19 @@ export async function GET(request: NextRequest) {
   if (country) where.country = country;
 
   // ТЗ docx 08.08.26: Водій бачить лише СВОЇ майбутні/текучі рейси.
+  // ТЗ docx 27.11.26: рейси тепер завершуються самі (за розкладом), а з посилками поїздки
+  // працюють до завершення ПОЇЗДКИ — тож водій бачить рейси незавершених поїздок (рейс до
+  // країни, що вже «Завершений», лишається видимим до кінця поїздки).
   if (guard.user.role === 'driver_courier') {
-    where.status = { in: ['planned', 'in_progress'] };
-    where.OR = [{ assignedCourierId: guard.user.userId }, { secondCourierId: guard.user.userId }];
+    where.AND = [
+      {
+        OR: [
+          { journey: { status: { in: ['planned', 'in_progress'] } } },
+          { journeyId: null, status: { in: ['planned', 'in_progress'] } },
+        ],
+      },
+      { OR: [{ assignedCourierId: guard.user.userId }, { secondCourierId: guard.user.userId }] },
+    ];
   }
 
   const trips = await prisma.trip.findMany({

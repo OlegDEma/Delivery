@@ -45,6 +45,8 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { STAFF_TRANSFER_STATUSES } from '@/lib/parcels/transfer-rules';
 import { formatLocalNumber } from '@/lib/utils/journey-number';
 import { tripRouteLabel, parcelRouteLabel } from '@/lib/constants/countries';
+import { TtnFoundBanner } from '@/components/parcels/ttn-found-banner';
+import { ClientServiceNote } from '@/components/clients/client-service-note';
 
 interface ParcelDetail {
   id: string;
@@ -101,6 +103,8 @@ interface ParcelDetail {
     id: string;
     firstName: string; lastName: string; phone: string;
     country?: string | null;
+    /** ТЗ docx 27.11.26: службова примітка до Клієнта (лише для Працівників). */
+    notes?: string | null;
     addresses: { city: string; street: string | null; country: string }[];
   };
   senderAddressId: string | null;
@@ -116,6 +120,8 @@ interface ParcelDetail {
     id: string;
     firstName: string; lastName: string; phone: string;
     country?: string | null;
+    /** ТЗ docx 27.11.26: службова примітка до Клієнта (лише для Працівників). */
+    notes?: string | null;
     addresses: { city: string; street: string | null; country: string }[];
   };
   receiverAddressId: string | null;
@@ -146,6 +152,9 @@ interface ParcelDetail {
   }[];
   photos?: string[];
   trip: { id: string; departureDate: string; country: string; direction: string; status?: string } | null;
+  /** ТЗ docx 27.11.26: поїздку завершено (journeyLocked — і зміни заборонено цьому користувачу). */
+  journeyCompleted?: boolean;
+  journeyLocked?: boolean;
   assignedCourier: { id: string; fullName: string } | null;
   createdBy: { fullName: string; role: string } | null;
   // Collection
@@ -324,8 +333,9 @@ export default function ParcelDetailPage() {
     { status: parcel.status, createdById: parcel.createdById },
     { userId: user?.id ?? '', role: role ?? '' },
   );
-  // ТЗ docx 03.11.26 (п.3): рейс завершено — посилку не змінює ніхто (сервер теж відмовить).
-  const tripCompleted = parcel.trip?.status === 'completed';
+  // ТЗ docx 27.11.26: поїздку завершено — посилку змінює лише Суперадмін (сервер теж відмовить).
+  // Завершений РЕЙС більше не блокує: до кінця поїздки з посилками працюють усі.
+  const tripCompleted = !!parcel.journeyLocked;
   const isEditLocked = !canEdit || tripCompleted;
   // ТЗ docx 25.08.26: сторони (Отримувач/Відправник) редаговні у всіх посилках,
   // незалежно від статусу — заморозка 26.07 на них більше не поширюється.
@@ -400,6 +410,11 @@ export default function ParcelDetailPage() {
         ]} />
         <CreateParcelButton />
       </div>
+
+      {/* ТЗ docx 27.11.26: прийшли зі сканування ТТН у «Новій посилці» — така посилка вже є. */}
+      <Suspense fallback={null}>
+        <TtnFoundBanner isDraft={isDraft} />
+      </Suspense>
 
       {/* Client order — awaiting confirmation */}
       {/* ТЗ docx 26.07.26: будь-яка посилка «Створена» (staff чи клієнтська) —
@@ -645,10 +660,17 @@ export default function ParcelDetailPage() {
       {tripCompleted && (
         <div className="rounded-lg border px-3 py-2 flex items-start gap-2 text-sm bg-gray-50 border-gray-300 text-gray-800">
           <Lock className="w-4 h-4 mt-0.5 shrink-0" />
-          <div>Рейс завершено — зміни заблоковано.</div>
+          <div>Поїздку завершено — змінювати дані посилки може лише Суперадмін.</div>
         </div>
       )}
-      {isSuperAdmin && isAccepted && !tripCompleted && (
+      {/* ТЗ docx 27.11.26: Суперадмін змінює дані і після завершення поїздки. */}
+      {isSuperAdmin && parcel.journeyCompleted && (
+        <div className="rounded-lg border px-3 py-2 flex items-start gap-2 text-sm bg-amber-50 border-amber-200 text-amber-800">
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" />
+          <div>Поїздку завершено — для інших дані посилки заблоковано, змінювати можете лише ви як Суперадмін.</div>
+        </div>
+      )}
+      {isSuperAdmin && isAccepted && !tripCompleted && !parcel.journeyCompleted && (
         <div className="rounded-lg border px-3 py-2 flex items-start gap-2 text-sm bg-amber-50 border-amber-200 text-amber-800">
           <Lock className="w-4 h-4 mt-0.5 shrink-0" />
           <div>Посилка вже у роботі. Редагування даних доступне тільки вам як Суперадміну.</div>
@@ -751,6 +773,8 @@ export default function ParcelDetailPage() {
               disabled={parcel.status === 'delivered_ua' || parcel.status === 'delivered_eu'}
               onSent={() => setInvoiceRefreshKey((k) => k + 1)}
             />
+            {/* ТЗ docx 27.11.26: службова примітка до Клієнта — видно щоразу, коли він у посилці. */}
+            <ClientServiceNote note={parcel.receiver.notes} compact />
           </div>
         </div>
         <div className="flex items-baseline gap-2">
@@ -788,6 +812,7 @@ export default function ParcelDetailPage() {
               disabled={parcel.status === 'delivered_ua' || parcel.status === 'delivered_eu'}
               onSent={() => setInvoiceRefreshKey((k) => k + 1)}
             />
+            <ClientServiceNote note={parcel.sender.notes} compact />
           </div>
         </div>
       </div>

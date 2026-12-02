@@ -385,6 +385,7 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   Profile: 'Profile',
+  ClientOrderDraft: 'ClientOrderDraft',
   Client: 'Client',
   ClientAddress: 'ClientAddress',
   Journey: 'Journey',
@@ -424,7 +425,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "profile" | "client" | "clientAddress" | "journey" | "trip" | "passenger" | "vehicle" | "parcel" | "parcelTransfer" | "parcelPlace" | "parcelStatusHistory" | "pricingConfig" | "collectionPoint" | "cashRegister" | "routeSheet" | "routeTask" | "warehouseInventory" | "npSyncLog" | "yearlySequence" | "invoiceSettings" | "smsLog" | "serviceCity" | "descriptionSuggestion" | "auditLog" | "claim"
+    modelProps: "profile" | "clientOrderDraft" | "client" | "clientAddress" | "journey" | "trip" | "passenger" | "vehicle" | "parcel" | "parcelTransfer" | "parcelPlace" | "parcelStatusHistory" | "pricingConfig" | "collectionPoint" | "cashRegister" | "routeSheet" | "routeTask" | "warehouseInventory" | "npSyncLog" | "yearlySequence" | "invoiceSettings" | "smsLog" | "serviceCity" | "descriptionSuggestion" | "auditLog" | "claim"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -499,6 +500,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ProfileCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ProfileCountAggregateOutputType> | number
+        }
+      }
+    }
+    ClientOrderDraft: {
+      payload: Prisma.$ClientOrderDraftPayload<ExtArgs>
+      fields: Prisma.ClientOrderDraftFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ClientOrderDraftFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ClientOrderDraftFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>
+        }
+        findFirst: {
+          args: Prisma.ClientOrderDraftFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ClientOrderDraftFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>
+        }
+        findMany: {
+          args: Prisma.ClientOrderDraftFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>[]
+        }
+        create: {
+          args: Prisma.ClientOrderDraftCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>
+        }
+        createMany: {
+          args: Prisma.ClientOrderDraftCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ClientOrderDraftCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>[]
+        }
+        delete: {
+          args: Prisma.ClientOrderDraftDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>
+        }
+        update: {
+          args: Prisma.ClientOrderDraftUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>
+        }
+        deleteMany: {
+          args: Prisma.ClientOrderDraftDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ClientOrderDraftUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ClientOrderDraftUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>[]
+        }
+        upsert: {
+          args: Prisma.ClientOrderDraftUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientOrderDraftPayload>
+        }
+        aggregate: {
+          args: Prisma.ClientOrderDraftAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateClientOrderDraft>
+        }
+        groupBy: {
+          args: Prisma.ClientOrderDraftGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ClientOrderDraftGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ClientOrderDraftCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ClientOrderDraftCountAggregateOutputType> | number
         }
       }
     }
@@ -2332,6 +2407,17 @@ export const ProfileScalarFieldEnum = {
 export type ProfileScalarFieldEnum = (typeof ProfileScalarFieldEnum)[keyof typeof ProfileScalarFieldEnum]
 
 
+export const ClientOrderDraftScalarFieldEnum = {
+  id: 'id',
+  profileId: 'profileId',
+  payload: 'payload',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ClientOrderDraftScalarFieldEnum = (typeof ClientOrderDraftScalarFieldEnum)[keyof typeof ClientOrderDraftScalarFieldEnum]
+
+
 export const ClientScalarFieldEnum = {
   id: 'id',
   phone: 'phone',
@@ -2851,6 +2937,13 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
 export const NullableJsonNullValueInput = {
   DbNull: DbNull,
   JsonNull: JsonNull
@@ -2936,6 +3029,20 @@ export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel
  * Reference to a field of type 'DateTime[]'
  */
 export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 
@@ -3034,20 +3141,6 @@ export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
  * Reference to a field of type 'Decimal[]'
  */
 export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
-    
-
-
-/**
- * Reference to a field of type 'Json'
- */
-export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
-    
-
-
-/**
- * Reference to a field of type 'QueryMode'
- */
-export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 
@@ -3356,6 +3449,7 @@ export type PrismaClientOptions = ({
 }
 export type GlobalOmitConfig = {
   profile?: Prisma.ProfileOmit
+  clientOrderDraft?: Prisma.ClientOrderDraftOmit
   client?: Prisma.ClientOmit
   clientAddress?: Prisma.ClientAddressOmit
   journey?: Prisma.JourneyOmit

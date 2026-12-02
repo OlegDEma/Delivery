@@ -13,12 +13,17 @@ import { logger } from '@/lib/logger';
 import { findOrCreateSenderAddress, findOrCreateReceiverAddress } from '@/lib/services/client-order-addresses';
 import { handoverAnswerText } from '@/lib/parcels/handover-note';
 import type { Country } from '@/generated/prisma/enums';
+import { autoAdvanceTrips } from '@/lib/services/trip-status';
+import { ukrainianNamesError } from '@/lib/utils/ukrainian-name';
+import { isUuid } from '@/lib/validators/common';
 
 // GET /api/client-portal/orders — get client's orders
 export async function GET() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
+  await autoAdvanceTrips();
 
   // Find client by profile phone
   const profile = await prisma.profile.findUnique({ where: { id: user.id } });
@@ -79,7 +84,7 @@ export async function POST(request: NextRequest) {
   // ТЗ docx 04.10.26 (п.3): нотатка Клієнта (до 150 знаків). Читаємо з копії
   // тіла запиту — спільна схема clientOrderSchema поле не описує і відкидає.
   // ТЗ docx 08.10.26: так само — підтвердження «вже передав посилку» (UA→EU).
-  const raw: { clientNote?: unknown; handedOver?: unknown } | null = await request.clone().json().catch(() => null);
+  const raw: { clientNote?: unknown; handedOver?: unknown; draftId?: unknown } | null = await request.clone().json().catch(() => null);
   const rawNote = raw?.clientNote;
   const handedOver = raw?.handedOver === true;
   const clientNote = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim() : null;
@@ -102,13 +107,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Вкажіть оголошену вартість посилки' }, { status: 400 });
   }
 
-  // ТЗ docx 26.10.26 — Україна→Європа: оформити можна і до передачі посилки («Ні, ще не
-  // передав(ла)»; ТЗ 08.10.26 це забороняло). Номер ТТН більше не обовʼязковий — Клієнту
-  // нагадуємо ввести його після відправки; але введений номер — рівно 14 цифр НП.
-  if (body.direction === 'ua_to_eu' && body.collectionMethod === 'external_shipping'
-    && body.npTtn?.trim() && !isValidNpTtn(body.npTtn)) {
-    return NextResponse.json({ error: 'Номер ТТН Нової пошти — 14 цифр' }, { status: 400 });
+  // ТЗ docx 27.11.26 — Україна→Європа: «чернетка посилки … перетворюється на повноцінне
+  // відправлення лише після введення номеру ТТН». Без ТТН відправлення не створюється (Клієнт
+  // зберігає чернетку в «Моїх чернетках»); посилка передається Новою поштою.
+  if (body.direction === 'ua_to_eu') {
+    if (!body.npTtn?.trim()) {
+      return NextResponse.json({ error: 'Введіть номер ТТН Вашої посилки. Без нього відправлення не створюється — збережіть чернетку.' }, { status: 400 });
+    }
+    if (!isValidNpTtn(body.npTtn)) {
+      return NextResponse.json({ error: 'Номер ТТН Нової пошти — 14 цифр' }, { status: 400 });
+    }
   }
+
+  // ТЗ docx 27.11.26: прізвище та ім'я — лише українською.
+  const nameError = ukrainianNamesError(body);
+  if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
 
   // SECURITY: Sender must always be the authenticated client themselves.
   // Ignore any senderPhone in the body to prevent spoofing.
@@ -189,9 +202,13 @@ export async function POST(request: NextRequest) {
   // Якщо рейсу до країни немає — лишається без рейсу, а картка посилки показує
   // «Повідомте оператора про відсутність рейсу…».
   const direction = body.direction ?? 'eu_to_ua';
+  // ТЗ docx 27.11.26: посилка Клієнта — лише до рейсу «Запланований» (рейс «В дорозі» чи
+  // «Завершений» пропускаємо — посилка йде на наступний запланований).
+  await autoAdvanceTrips();
   const nearestTrip = await findNearestTrip(
     direction,
     parcelEuCountry(direction, body.senderCountry, body.receiverCountry),
+    { forClient: true },
   );
 
   try {
@@ -228,7 +245,8 @@ export async function POST(request: NextRequest) {
       statusNote: body.direction === 'ua_to_eu' && raw?.handedOver !== undefined
         ? `Створено клієнтом на сайті. ${handoverAnswerText(handedOver, body.collectionMethod)}`
         : 'Створено клієнтом на сайті',
-      collectionMethod: body.collectionMethod ?? null,
+      // ТЗ docx 27.11.26: Україна→Європа — посилка передається Новою поштою (за номером ТТН).
+      collectionMethod: body.direction === 'ua_to_eu' ? 'external_shipping' : (body.collectionMethod ?? null),
       collectionPointId: body.collectionPointId ?? null,
       collectionDate: body.collectionDate ? new Date(body.collectionDate) : null,
       collectionAddress: body.collectionAddress ?? null,
@@ -238,6 +256,10 @@ export async function POST(request: NextRequest) {
 
     if (clientNote) {
       await prisma.parcel.update({ where: { id: created.id }, data: { clientNote } });
+    }
+    // ТЗ docx 27.11.26: чернетка стала відправленням — з «Моїх чернеток» прибираємо.
+    if (typeof raw?.draftId === 'string' && isUuid(raw.draftId)) {
+      await prisma.clientOrderDraft.deleteMany({ where: { id: raw.draftId, profileId: user.id } }).catch(() => {});
     }
 
     return NextResponse.json(created, { status: 201 });

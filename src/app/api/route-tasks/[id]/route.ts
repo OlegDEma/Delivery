@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   });
   if (!task) return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
   // ТЗ docx 03.11.26 (п.3): адреси завершеного рейсу не змінюються.
-  const tripLocked = await lockIfTripCompleted(task.tripId);
+  const tripLocked = await lockIfTripCompleted(task.tripId, guard.user.role);
   if (tripLocked) return tripLocked;
 
   // ТЗ docx 02.09.26: адресу, що лежить у ЧУЖОМУ Маршрутному листі, чіпати не можна.
@@ -132,7 +132,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   });
   if (!task) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
   // ТЗ docx 03.11.26 (п.3): адреси завершеного рейсу не змінюються.
-  const tripLockedDel = await lockIfTripCompleted(task.tripId);
+  const tripLockedDel = await lockIfTripCompleted(task.tripId, guard.user.role);
   if (tripLockedDel) return tripLockedDel;
 
   // ТЗ docx 02.09.26: адресу з ЧУЖОГО листа чіпати не можна.

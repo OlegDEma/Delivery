@@ -52,6 +52,7 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   Profile: 'Profile',
+  ClientOrderDraft: 'ClientOrderDraft',
   Client: 'Client',
   ClientAddress: 'ClientAddress',
   Journey: 'Journey',
@@ -107,6 +108,17 @@ export const ProfileScalarFieldEnum = {
 } as const
 
 export type ProfileScalarFieldEnum = (typeof ProfileScalarFieldEnum)[keyof typeof ProfileScalarFieldEnum]
+
+
+export const ClientOrderDraftScalarFieldEnum = {
+  id: 'id',
+  profileId: 'profileId',
+  payload: 'payload',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ClientOrderDraftScalarFieldEnum = (typeof ClientOrderDraftScalarFieldEnum)[keyof typeof ClientOrderDraftScalarFieldEnum]
 
 
 export const ClientScalarFieldEnum = {
@@ -626,6 +638,13 @@ export const SortOrder = {
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const NullableJsonNullValueInput = {

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const NAV = [
+  // ТЗ docx 27.11.26: папка «Мої чернетки» — перед «Мої замовлення» (зразок клієнта).
+  { label: 'Мої чернетки', href: '/my-drafts' },
   { label: 'Мої замовлення', href: '/my-orders' },
   { label: 'Нове замовлення', href: '/new-order' },
   { label: 'Відстеження', href: '/tracking' },
@@ -44,7 +46,8 @@ export default function ClientPortalLayout({ children }: { children: React.React
           <Button variant="ghost" size="sm" onClick={handleLogout} className="sm:order-last text-gray-500">
             Вийти
           </Button>
-          <nav className="w-full sm:w-auto sm:ml-auto flex items-center gap-1">
+          {/* ТЗ docx 27.11.26: чотири пункти на телефоні — у два рядки по два (в один не влазять). */}
+          <nav className="w-full sm:w-auto sm:ml-auto grid grid-cols-2 sm:flex items-center gap-1">
             {NAV.map(item => (
               <Link
                 key={item.href}

@@ -23,6 +23,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
+import { withNpTtn } from '@/lib/parcels/display-number';
 
 interface ParcelListItem {
   id: string;
@@ -464,7 +465,9 @@ function ParcelsContent() {
                           {/* ТЗ docx 03.10.26 (п.4): «Після введення ТТН Клієнтом він
                               повинен відображатись … і тут у будь-якого працівника» —
                               у ТЗ червоним позначено саме рядок списку. */}
-                          {p.npTtn && (
+                          {/* ТЗ docx 27.11.26: якщо є локальний номер — ТТН стоїть одразу після нього
+                              (у бейджі рейсу нижче), окремий бейдж лише для посилки без номера. */}
+                          {p.npTtn && !(p.trip && p.journeyNumber != null && p.direction === 'ua_to_eu') && (
                             <Badge variant="secondary" className="text-xs whitespace-nowrap font-mono">
                               ТТН {p.npTtn}
                             </Badge>
@@ -483,7 +486,7 @@ function ParcelsContent() {
                             <Badge variant="secondary" className="text-xs whitespace-nowrap">
                               🚌 {tripRouteLabel(p.trip.country ?? '', p.trip.direction ?? '', { mode: 'code' })}
                               {p.trip.departureDate ? ` · ${formatDate(p.trip.departureDate)}` : ''}
-                              {p.journeyNumber != null ? `/${formatJourneyNumber(p.journeyNumber)}` : ''}
+                              {p.journeyNumber != null ? `/${withNpTtn(formatJourneyNumber(p.journeyNumber), p.direction, p.npTtn)}` : ''}
                             </Badge>
                           )}
                         </div>

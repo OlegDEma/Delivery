@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ClientCreateForm, type ClientCreateMeta } from './client-create-form';
+import { ClientServiceNote } from './client-service-note';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { isAddressOnSide } from '@/lib/utils/pricing-flags';
 import { phoneQueryCompleteness } from '@/lib/utils/phone';
@@ -25,6 +26,8 @@ interface ClientResult {
   lastName: string;
   middleName: string | null;
   country: string | null;
+  /** ТЗ docx 27.11.26: службова примітка (лише для Працівників). */
+  notes?: string | null;
   addresses: {
     id: string;
     country: string;
@@ -173,7 +176,10 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
     setShowCreateDialog(true);
   }, [prefill, selected]);
 
-  function handleSearch(value: string) {
+  function handleSearch(rawValue: string) {
+    // ТЗ docx 27.11.26: пошук Клієнта при створенні посилки — лише за номером телефону.
+    // Літери не приймаємо (з фізичної клавіатури їх можна набрати і в поле type="tel").
+    const value = rawValue.replace(/[^\d+\s()-]/g, '');
     setQuery(value);
     setSearchError('');
     latestQueryRef.current = value;
@@ -198,54 +204,19 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
       // інакше «Нікого не знайдено» від старого запиту могло б відкрити форму не з тим номером.
       const stale = () => latestQueryRef.current !== value;
       try {
-        const params = new URLSearchParams({ q: value, limit: '10' });
+        // ТЗ docx 27.11.26: лише за номером телефону (phoneOnly) — прізвище й ім'я, а також
+        // ТТН/ІТН посилок (пошук у посилках, ТЗ 26.11.26) тут більше не шукаємо. ТТН Нової пошти
+        // скануємо кнопкою «Сканувати» поруч із напрямком.
+        const params = new URLSearchParams({ q: value, limit: '10', phoneOnly: '1' });
         if (role) params.set('role', role);
-        // Якщо клієнта не знайдено, а запит схожий на номер ТТН/посилки, — шукаємо в посилках.
-        // ТЗ docx 26.11.26: обидва пошуки йдуть ПАРАЛЕЛЬНО — на проді кожен триває ~1,5–2 с, і
-        // форма нового клієнта, що відкривається сама, чекала їх поспіль (~4 с).
-        // Номер, набраний як телефон («0…», «+…», «380…»), не буває ні ТТН (14 цифр), ні ІТН
-        // (10 цифр з 1 або 2 на початку) — для нього в посилках не шукаємо, і форма нового
-        // клієнта чекає лише пошук клієнтів.
-        const digits = value.replace(/\D/g, '');
-        const phoneShaped = value.trim().startsWith('+') || digits.startsWith('0') || digits.startsWith('380');
-        const parcelsPromise = digits.length >= 10 && !phoneShaped
-          ? fetch(`/api/parcels?q=${encodeURIComponent(value)}&limit=5`).catch(() => null)
-          : null;
         const res = await fetch(`/api/clients?${params}`);
         if (stale()) return;
         if (res.ok) {
           const data = await res.json();
           if (stale()) return;
-          if (data.clients.length > 0) {
-            found = data.clients;
-            setResults(data.clients);
-            setShowDropdown(true);
-          } else {
-            const parcelRes = parcelsPromise ? await parcelsPromise : null;
-            if (stale()) return;
-            if (parcelRes?.ok) {
-              const parcelData = await parcelRes.json();
-              if (stale()) return;
-              const fromParcels: ClientResult[] = parcelData.parcels.map((p: { sender: { id: string; phone: string; firstName: string; lastName: string } }) => ({
-                id: p.sender.id,
-                phone: p.sender.phone,
-                firstName: p.sender.firstName,
-                lastName: p.sender.lastName,
-                middleName: null,
-                country: null,
-                addresses: [],
-              }));
-              const unique = fromParcels.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i);
-              found = unique;
-              setResults(unique);
-              setShowDropdown(true);
-            } else {
-              // Пошуку в посилках не було (коротке число / прізвище) або він не вдався — нікого.
-              found = [];
-              setResults([]);
-              setShowDropdown(true);
-            }
-          }
+          found = data.clients;
+          setResults(data.clients);
+          setShowDropdown(true);
         } else {
           setSearchError('Помилка пошуку');
           setShowDropdown(true);
@@ -383,6 +354,8 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
           {summaryFooter && (
             <div className="text-xs text-gray-500">{summaryFooter}</div>
           )}
+          {/* ТЗ docx 27.11.26: службова примітка до Клієнта — завжди на виду при створенні посилки. */}
+          <ClientServiceNote note={selected.notes} compact />
         </div>
         {/* ТЗ §E7/§E9: хрестик замінено на кнопку «Редагувати» (відкриває
             ту саму форму). Очищення лишаємо окремим дрібним посиланням. */}
@@ -420,7 +393,11 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
           onFocus={() => {
             if (results.length > 0 || (query.length >= 2)) setShowDropdown(true);
           }}
-          placeholder="Телефон або прізвище..."
+          // ТЗ docx 27.11.26: лише телефон — поле телефонного типу (цифрова клавіатура на будь-якому
+          // смартфоні, навіть де ігнорують inputmode).
+          placeholder="Телефон..."
+          type="tel"
+          autoComplete="off"
           inputMode={inputMode}
           className="text-base flex-1"
           autoFocus={autoFocus}
@@ -478,6 +455,7 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
                       <span className="text-sm text-blue-600 font-mono shrink-0">{c.phone}</span>
                     </div>
                     <div className="font-semibold text-sm text-gray-900">{c.lastName} {c.firstName}</div>
+                    <ClientServiceNote note={c.notes} compact />
                     {(country || addr) && (
                       <div className="text-xs text-gray-500 mt-0.5">
                         {country && <span className="font-medium text-gray-600">{country}</span>}
@@ -546,6 +524,8 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
               </span>
             </DialogTitle>
           </DialogHeader>
+          {/* ТЗ docx 27.11.26: службова примітка — і у вікні підтвердження знайденого клієнта. */}
+          {editCandidate?.notes && <ClientServiceNote note={editCandidate.notes} />}
           {editCandidate && (
             <ClientCreateForm
               formRef={editFormRef}

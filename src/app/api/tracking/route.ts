@@ -4,6 +4,7 @@ import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { checkItnQuery, formatItn, INVALID_ITN_MESSAGE } from '@/lib/utils/itn';
 import { parcelRouteLabel } from '@/lib/constants/countries';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
+import { autoAdvanceTrips } from '@/lib/services/trip-status';
 
 // GET /api/tracking?q=... — public, no auth required
 export async function GET(request: NextRequest) {
@@ -13,6 +14,8 @@ export async function GET(request: NextRequest) {
   if (!q) {
     return NextResponse.json({ error: 'Вкажіть номер посилки' }, { status: 400 });
   }
+  // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
+  await autoAdvanceTrips();
 
   // ТЗ docx 07.10.26 (п.2): 10-значний ІТН спершу перевіряємо за Луном —
   // неправильний номер відхиляємо без запиту до БД.

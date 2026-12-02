@@ -20,6 +20,12 @@ import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
 import { ListSkeleton } from '@/components/shared/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
+import { TripStatusRules } from '@/components/trips/trip-status-rules';
+// ТЗ docx 27.11.26: початок/завершення і статуси Поїздок і Рейсів — автоматично за розкладом.
+import {
+  effectiveJourneyStatus, effectiveTripStatus, formatSchedulePoint, journeyWindow, tripWindow,
+  JOURNEY_STATUS_LABELS, TRIP_STATUS_LABELS, TRIP_STATUS_COLORS,
+} from '@/lib/trips/schedule';
 
 interface Courier {
   id: string;
@@ -32,6 +38,7 @@ interface JourneyTrip {
   direction: string;
   status: string;
   departureDate: string;
+  arrivalDate?: string | null;
   _count: { parcels: number };
 }
 
@@ -52,12 +59,6 @@ interface Journey {
   trips: JourneyTrip[];
 }
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  planned: { label: 'Заплановано', color: 'bg-blue-100 text-blue-800' },
-  in_progress: { label: 'В дорозі', color: 'bg-yellow-100 text-yellow-800' },
-  completed: { label: 'Завершено', color: 'bg-green-100 text-green-800' },
-  cancelled: { label: 'Скасовано', color: 'bg-red-100 text-red-800' },
-};
 
 const EU_COUNTRY_LABELS: Record<string, string> = { NL: 'Нідерланди', AT: 'Австрія', DE: 'Німеччина' };
 
@@ -427,10 +428,22 @@ export default function JourneysPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
+      {/* ТЗ docx 27.11.26 (Поїздки): «Шапку закріпити. При прокрутці вона не повинна рухатися» —
+          заголовок, «+ Нова поїздка» і рядок вибору/групування/фільтра лишаються вгорі екрана.
+          top-14 — під мобільною панеллю, на десктопі — top-0 (як шапка рейсу). */}
+      <div className="sticky top-14 md:top-0 z-20 bg-gray-50 -mx-4 px-4 md:-mx-6 md:px-6 pt-2 pb-2 mb-3 border-b">
+      <div className="flex items-center justify-between mb-2">
         <div>
           <h1 className="text-2xl font-bold">Поїздки</h1>
           <p className="text-sm text-gray-500">Повний цикл: UA → країна → UA</p>
+          {/* ТЗ docx 27.11.26: розділ «Статуси поїздок» / «Статуси рейсів». */}
+          <Dialog>
+            <DialogTrigger render={<button type="button" className="text-xs text-blue-600 hover:underline mt-0.5">ℹ️ Статуси поїздок і рейсів</button>} />
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+              <DialogHeader><DialogTitle>Статуси поїздок і рейсів</DialogTitle></DialogHeader>
+              <TripStatusRules />
+            </DialogContent>
+          </Dialog>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           {/* ТЗ docx 08.08.26: Водію заборонено створювати поїздки. */}
@@ -566,7 +579,7 @@ export default function JourneysPage() {
 
       {/* ТЗ docx 02.07.26 (D10): панель групового вибору + групування за країною. */}
       {!loading && journeys.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 mb-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox checked={allSelected} onCheckedChange={() => toggleAllVisible()} />
             Вибрати всі
@@ -604,6 +617,7 @@ export default function JourneysPage() {
           )}
         </div>
       )}
+      </div>
 
       {loading ? (
         <ListSkeleton />
@@ -625,9 +639,12 @@ export default function JourneysPage() {
               )}
               <div className="space-y-3">
           {group.items.map(j => {
-            // ТЗ docx 08.08.26: «завершена» поїздка = всі її рейси завершені (Journey.status
-            // не авто-просувається) — таку редагувати/видаляти заборонено.
-            const isJourneyCompleted = j.trips.length > 0 && j.trips.every(t => t.status === 'completed');
+            // ТЗ docx 27.11.26: статус і рамки поїздки — автоматично за розкладом. Завершену
+            // поїздку змінює лише Суперадмін (видаляти — заборонено, ТЗ 08.08.26).
+            const jTrips = j.trips.map((t) => ({ ...t, country: j.country }));
+            const jWindow = journeyWindow({ ...j, trips: jTrips });
+            const jStatus = effectiveJourneyStatus({ ...j, trips: jTrips });
+            const isJourneyCompleted = jStatus === 'completed';
             return (
             <div
               key={j.id}
@@ -664,11 +681,23 @@ export default function JourneysPage() {
                         </div>
                       ))}
                   </div>
-                  {/* ТЗ docx 11.08.26 (N5.1): проміжок поїздки без слів «Виїзд/Повернення». */}
-                  <div className="text-xs text-gray-500">
-                    {formatDateShortWeekday(j.departureDate)}
-                    {j.endDate && ` - ${formatDateShortWeekday(j.endDate)}`}
+                  {/* ТЗ docx 11.08.26 (N5.1): проміжок поїздки без слів «Виїзд/Повернення».
+                      ТЗ docx 27.11.26: конкретно — з годинами початку і завершення + статус поїздки. */}
+                  <div className="text-xs text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>
+                      {jWindow
+                        ? `${formatSchedulePoint(jWindow.start)} – ${formatSchedulePoint(jWindow.end)}`
+                        : `${formatDateShortWeekday(j.departureDate)}${j.endDate ? ` - ${formatDateShortWeekday(j.endDate)}` : ''}`}
+                    </span>
+                    <Badge className={cn('text-[10px] px-1.5 py-0', TRIP_STATUS_COLORS[jStatus])}>
+                      {JOURNEY_STATUS_LABELS[jStatus]}
+                    </Badge>
                   </div>
+                  {jWindow && (
+                    <div className="text-[11px] text-gray-400">
+                      {jWindow.start.place} → {jWindow.end.place}
+                    </div>
+                  )}
                   {j.assignedCourier && (
                     <div className="text-xs text-gray-600 mt-0.5">
                       👤 {j.assignedCourier.fullName}
@@ -678,9 +707,10 @@ export default function JourneysPage() {
                   {j.vehicleInfo && <div className="text-xs text-gray-500 mt-0.5">🚛 {j.vehicleInfo}</div>}
                   {j.notes && <div className="text-xs text-gray-400 italic mt-0.5">{j.notes}</div>}
                 </div>
-                {/* ТЗ docx 08.08.26: ЗАВЕРШЕНУ поїздку — ред./видал. заборонено;
-                    Водію — теж заборонено. ТЗ docx 20.06.26: «Видалити» під «Редагувати». */}
-                {!isJourneyCompleted && isSuperAdmin && (
+                {/* ТЗ docx 27.11.26: завершену поїздку змінює лише Суперадмін (ред. — лише йому і
+                    так); видаляти завершену — заборонено (ТЗ 08.08.26). Водію — нічого.
+                    ТЗ docx 20.06.26: «Видалити» під «Редагувати». */}
+                {isSuperAdmin && (
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <button
                     type="button"
@@ -689,6 +719,7 @@ export default function JourneysPage() {
                   >
                     Редагувати
                   </button>
+                  {!isJourneyCompleted && (
                   <button
                     type="button"
                     onClick={() => handleDeleteJourney(j)}
@@ -696,6 +727,7 @@ export default function JourneysPage() {
                   >
                     Видалити
                   </button>
+                  )}
                 </div>
                 )}
               </div>
@@ -705,26 +737,34 @@ export default function JourneysPage() {
                 {/* ТЗ docx 08.08.26: першим завжди рейс З України (ua_to_eu), потім — ДО України. */}
                 {[...j.trips]
                   .sort((a, b) => (a.direction === 'ua_to_eu' ? 0 : 1) - (b.direction === 'ua_to_eu' ? 0 : 1))
-                  .map(t => (
+                  .map(t => {
+                    // ТЗ docx 27.11.26: початок і завершення рейсу + статус (автоматично, за розкладом).
+                    const tw = tripWindow({ ...t, country: j.country });
+                    const ts = effectiveTripStatus({ ...t, country: j.country });
+                    return (
                   <Link
                     key={t.id}
                     href={`/trips/${t.id}`}
-                    className="block px-4 py-2 hover:bg-gray-50 flex items-center justify-between text-sm"
+                    className="block px-4 py-2 hover:bg-gray-50 flex items-center justify-between text-sm gap-2"
                   >
-                    <div className="flex items-center gap-2">
-                      <span>{tripLabel(t.direction, j.country)}</span>
-                      <span className="text-xs text-gray-400">{formatDateWithWeekday(t.departureDate)}</span>
-                      {/* ТЗ docx 08.08.26: статус рейсу — КОЛЬОРОВИМ надписом; «Заплановано»
-                          не показуємо (сам факт наявності у списку = заплановано). */}
-                      {t.status !== 'planned' && (
-                        <Badge className={cn('text-xs', STATUS_MAP[t.status]?.color || '')}>
-                          {STATUS_MAP[t.status]?.label || t.status}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span>{tripLabel(t.direction, j.country)}</span>
+                        {/* ТЗ docx 27.11.26: статуси відображаються всі, включно з «Запланований». */}
+                        <Badge className={cn('text-xs', TRIP_STATUS_COLORS[ts])}>
+                          {TRIP_STATUS_LABELS[ts]}
                         </Badge>
-                      )}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {tw
+                          ? `${formatSchedulePoint(tw.start)} → ${formatSchedulePoint(tw.end)}`
+                          : formatDateWithWeekday(t.departureDate)}
+                      </div>
                     </div>
-                    <span className="text-xs text-gray-500">📦 {t._count.parcels}</span>
+                    <span className="text-xs text-gray-500 shrink-0">📦 {t._count.parcels}</span>
                   </Link>
-                ))}
+                    );
+                  })}
               </div>
             </div>
           ); })}

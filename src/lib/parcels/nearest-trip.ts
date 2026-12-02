@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Country, Direction } from '@/generated/prisma/enums';
+import { effectiveJourneyStatus, effectiveTripStatus, tripWindow } from '@/lib/trips/schedule';
 
 /**
  * ТЗ docx 04.10.26: «Пам'ятаємо — посилка автоматично прив'язується до
@@ -10,26 +11,55 @@ import type { Country, Direction } from '@/generated/prisma/enums';
  * Країна рейсу (trip.country) завжди зберігає EU-кінець маршруту, тому:
  *  - EU→UA — шукаємо рейс з країни Відправника;
  *  - UA→EU — рейс до країни Отримувача.
- * Беремо найближчий за датою рейс, що ще приймає посилки (заплановано / в дорозі),
- * з датою не раніше сьогодні.
+ *
+ * ТЗ docx 27.11.26: статус — за розкладом (lib/trips/schedule), не за датою:
+ *  - посилка Клієнта (`forClient`) прив'язується ЛИШЕ до рейсу «Запланований»; якщо
+ *    поточний рейс уже «В дорозі» або «Завершений» — до наступного запланованого;
+ *  - Працівник може прив'язати і до рейсу «В дорозі» (але не до рейсу завершеної поїздки).
+ * Беремо рейс з найранішим початком.
  */
 export async function findNearestTrip(
   direction: Direction | string,
   euCountry: Country | string | null | undefined,
+  opts: { forClient?: boolean } = {},
 ): Promise<{ id: string; departureDate: Date; country: Country } | null> {
   if (!euCountry || euCountry === 'UA') return null;
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  return prisma.trip.findFirst({
+  // Рейс «В дорозі» міг виїхати кілька днів тому (АТ→UA виїжджає в неділю, приїжджає в
+  // понеділок) — кандидатів беремо з запасом, а відсіюємо за розкладом.
+  const since = new Date();
+  since.setUTCDate(since.getUTCDate() - 10);
+  const candidates = await prisma.trip.findMany({
     where: {
       direction: direction as Direction,
       country: euCountry as Country,
-      status: { in: ['planned', 'in_progress'] },
-      departureDate: { gte: startOfToday },
+      status: { not: 'cancelled' },
+      departureDate: { gte: since },
     },
     orderBy: { departureDate: 'asc' },
-    select: { id: true, departureDate: true, country: true },
+    select: {
+      id: true, departureDate: true, arrivalDate: true, country: true, direction: true, status: true,
+      journey: {
+        select: {
+          status: true, country: true, departureDate: true, endDate: true, euReturnDate: true,
+          trips: { select: { direction: true, country: true, departureDate: true, arrivalDate: true } },
+        },
+      },
+    },
+    take: 30,
   });
+  const now = new Date();
+  const accepting = candidates
+    .filter((t) => {
+      const st = effectiveTripStatus(t, now);
+      if (opts.forClient) return st === 'planned';
+      if (st !== 'planned' && st !== 'in_progress') return false;
+      // Рейс «В дорозі» поїздки, що вже завершилась (дати змінено вручну) — не беремо.
+      return !(t.journey && effectiveJourneyStatus(t.journey, now) === 'completed');
+    })
+    .map((t) => ({ t, start: tripWindow(t)?.start.at.getTime() ?? t.departureDate.getTime() }))
+    .sort((a, b) => a.start - b.start);
+  const first = accepting[0]?.t;
+  return first ? { id: first.id, departureDate: first.departureDate, country: first.country } : null;
 }
 
 /** EU-країна посилки для підбору рейсу (див. findNearestTrip). */
@@ -54,6 +84,7 @@ export async function linkOrphanDraftParcels(): Promise<number> {
     select: {
       id: true,
       direction: true,
+      createdSource: true,
       sender: { select: { country: true } },
       receiver: { select: { country: true } },
       senderAddress: { select: { country: true } },
@@ -67,7 +98,8 @@ export async function linkOrphanDraftParcels(): Promise<number> {
       p.senderAddress?.country ?? p.sender?.country,
       p.receiverAddress?.country ?? p.receiver?.country,
     );
-    const trip = await findNearestTrip(p.direction, euCountry);
+    // ТЗ docx 27.11.26: посилку Клієнта — лише до «Запланованого» рейсу.
+    const trip = await findNearestTrip(p.direction, euCountry, { forClient: p.createdSource !== 'worker' });
     if (!trip) continue;
     await prisma.parcel.update({ where: { id: p.id }, data: { tripId: trip.id } });
     linked++;

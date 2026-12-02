@@ -3,10 +3,9 @@ import { prisma } from '@/lib/prisma';
 import { requireRole, requireStaff } from '@/lib/auth/guards';
 import { JOURNEY_TRIP_MUTATION_ROLES } from '@/lib/constants/roles';
 import { isUuid } from '@/lib/validators/common';
-import { applyTripStatusCascade } from '@/lib/services/trip-status';
 import { ensureJourneyNumbersForTrip, moveParcelToTrip } from '@/lib/services/journey-numbering';
 import { NOTE_ENTRIES_SELECT } from '@/lib/parcels/list-note';
-import { isTripCompleted, tripLockedResponse } from '@/lib/trips/completed-lock';
+import { lockIfTripCompleted } from '@/lib/trips/completed-lock';
 
 // GET /api/trips/[id] — staff only
 export async function GET(
@@ -83,7 +82,6 @@ export async function PATCH(
   // ТЗ docx 11.08.26 (N6): редагувати рейси може ЛИШЕ Суперадмін.
   const guard = await requireRole(JOURNEY_TRIP_MUTATION_ROLES);
   if (!guard.ok) return guard.response;
-  const user = { id: guard.user.userId };
 
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
@@ -96,24 +94,19 @@ export async function PATCH(
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
   // Будь-яке поле, крім статусу (прибрати посилку, водії, дати, місця, нотатки…). Статус
   // лишається — Суперадмін може відкрити рейс назад, щоб щось виправити.
-  if (Object.keys(body ?? {}).some((f) => f !== 'status')) {
-    const cur = await prisma.trip.findUnique({ where: { id }, select: { status: true } });
-    if (isTripCompleted(cur?.status)) return tripLockedResponse();
+  // ТЗ docx 27.11.26: блокує завершення ПОЇЗДКИ, і не Суперадміна (рейси редагує лише він,
+  // тож тут перевірка — на випадок розширення ролей).
+  const locked = await lockIfTripCompleted(id, guard.user.role);
+  if (locked) return locked;
+
+  // ТЗ docx 27.11.26: «Відмінити необхідність відображати Працівниками статуси Поїздок/Рейсів
+  // вручну» — статус рейсу змінюється лише автоматично за розкладом (lib/services/trip-status).
+  if (body?.status !== undefined) {
+    return NextResponse.json({ error: 'Статус рейсу змінюється автоматично за розкладом.' }, { status: 400 });
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = {};
-  if (body.status !== undefined) {
-    data.status = body.status;
-    // Каскад статусу рейсу на посилки — спільна логіка (та сама, що й для
-    // авто-переходу за датою, ТЗ L3e). Ручна зміна — будь-який статус.
-    if (body.status === 'in_progress' || body.status === 'completed') {
-      const note = body.status === 'in_progress'
-        ? 'Рейс розпочав рух'
-        : 'Рейс завершено, посилка на складі';
-      await applyTripStatusCascade(id, body.status, user.id, note);
-    }
-  }
   // Validate courier IDs exist before assigning to avoid Prisma FK 500.
   for (const field of ['assignedCourierId', 'secondCourierId'] as const) {
     if (body[field] !== undefined && body[field]) {
@@ -150,7 +143,7 @@ export async function PATCH(
 
   // Assign parcel to trip
   if (body.addParcelId) {
-    await moveParcelToTrip({ parcelId: body.addParcelId, toTripId: id, userId: user.id });
+    await moveParcelToTrip({ parcelId: body.addParcelId, toTripId: id, userId: guard.user.userId });
     const trip = await prisma.trip.findUnique({ where: { id }, include: { _count: { select: { parcels: true } } } });
     return NextResponse.json(trip);
   }
@@ -158,7 +151,7 @@ export async function PATCH(
   // Remove parcel from trip
   if (body.removeParcelId) {
     // ТЗ docx 11.10.26: номер у поїздці лишається за рядком «Прибрана з рейсу».
-    await moveParcelToTrip({ parcelId: body.removeParcelId, toTripId: null, userId: user.id });
+    await moveParcelToTrip({ parcelId: body.removeParcelId, toTripId: null, userId: guard.user.userId });
     const trip = await prisma.trip.findUnique({ where: { id }, include: { _count: { select: { parcels: true } } } });
     return NextResponse.json(trip);
   }

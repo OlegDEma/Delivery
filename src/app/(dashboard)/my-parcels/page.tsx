@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { euSideParty, euAddressLine } from '@/lib/parcels/eu-side';
 import { withCountryCode } from '@/lib/utils/phone';
-import { displayParcelNumber } from '@/lib/parcels/display-number';
+import { displayParcelNumber, withNpTtn } from '@/lib/parcels/display-number';
 import { rememberOpenedParcel, useReturnToParcel, readListState, saveListState } from '@/lib/hooks/use-return-to-parcel';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
 
@@ -36,6 +36,8 @@ interface ParcelItem {
   /** ТЗ docx 12.10.26: номер у поїздці — замість старого порядкового. */
   journeyNumber?: number | null;
   direction: string;
+  /** ТЗ docx 27.11.26: ТТН Нової пошти — після локального номера (Україна → Європа). */
+  npTtn?: string | null;
   status: ParcelStatusType;
   totalPlacesCount: number;
   totalWeight: number | null;
@@ -266,7 +268,8 @@ export default function MyParcelsPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
-                    <span className="font-mono text-sm font-medium">{displayParcelNumber(p.internalNumber, p.journeyNumber)}</span>
+                    {/* ТЗ docx 27.11.26: Україна → Європа — після номера через пробіл ТТН. */}
+                    <span className="font-mono text-sm font-medium">{withNpTtn(displayParcelNumber(p.internalNumber, p.journeyNumber), p.direction, p.npTtn)}</span>
                     <Badge className={`text-xs ${STATUS_COLORS[p.status]}`}>{statusLabel(p.status, { tripCountry: p.trip?.country, destCountry: p.receiverAddress?.country, direction: p.direction, createdSource: p.createdSource, createdByRole: p.createdBy?.role })}</Badge>
                     {!p.isPaid && p.totalCost && <Badge variant="destructive" className="text-xs">Не оплачено</Badge>}
                   </div>

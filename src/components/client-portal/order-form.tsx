@@ -5,6 +5,7 @@ import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -29,9 +30,36 @@ import { displayParcelNumber } from '@/lib/parcels/display-number';
 import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import { OrderExtras } from '@/components/client-portal/order-extras';
-import {
-  TTN_ENTER_REQUEST, TTN_AFTER_SHIPPING_REMINDER, TTN_MISSING_REMINDER, isValidNpTtn,
-} from '@/lib/parcels/ttn-reminder';
+import { TTN_AFTER_SHIPPING_REMINDER, isValidNpTtn } from '@/lib/parcels/ttn-reminder';
+import { PackingGuideLink } from '@/components/client-portal/packing-guide-link';
+import { ukrainianNamesError } from '@/lib/utils/ukrainian-name';
+
+/**
+ * ТЗ docx 27.11.26: напис для Клієнта на початку блоку «Отримувач» (дослівно з ТЗ).
+ * Вгорі, а не в кінці форми Отримувача: його читають ДО того, як вводити дані, і він не
+ * губиться серед полів (відповідь на питання клієнта в ТЗ).
+ */
+const RECEIVER_SHEET_NOTICE =
+  'Продублюйте дану інформацію про Отримувача на окремому листку (ОБОВ’ЯЗКОВО ДРУКОВАНИМИ ЛІТЕРАМИ) і покладіть цей листок у Вашу посилку на самий верх, або вкладіть його у файл і приклейте на коробку — так Ваша посилка точно не загубиться.';
+
+/**
+ * ТЗ docx 27.11.26: стан форми, що зберігається в «Моїх чернетках» (api/client-portal/drafts).
+ */
+interface OrderDraftPayload {
+  direction?: string;
+  senderPhone?: string; senderFirstName?: string; senderLastName?: string; senderMiddleName?: string;
+  senderCountry?: string; senderCity?: string; senderPostalCode?: string;
+  receiverPhone?: string; receiverFirstName?: string; receiverLastName?: string; receiverMiddleName?: string;
+  receiverCountry?: string; receiverCity?: string; receiverPostalCode?: string;
+  receiverDeliveryMethod?: string; receiverMethodTouched?: boolean;
+  receiverPickupPointText?: string; receiverPickupPointId?: string;
+  receiverStreet?: string; receiverBuilding?: string; receiverLandmark?: string; receiverNpWarehouse?: string;
+  shipmentType?: string; description?: string; clientNote?: string; declaredValue?: string;
+  insurance?: boolean; needsPackaging?: boolean; doorstepDelivery?: boolean;
+  places?: PlaceData[];
+  payerChoice?: string | null; paymentMethod?: string; paymentInUkraine?: boolean;
+  npTtn?: string;
+}
 
 interface PlaceData {
   weight: string;
@@ -146,6 +174,10 @@ export function OrderForm({ editId }: { editId?: string }) {
 
   // ТЗ: клієнт має свідомо вибрати напрямок — без дефолту.
   const [direction, setDirection] = useState('');
+  // ТЗ docx 27.11.26: «Мої чернетки» — id відкритої чернетки (?draft=…) і стан збереження.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
 
   // Sender (client fills about themselves)
   const [senderPhone, setSenderPhone] = useState('+');
@@ -176,6 +208,9 @@ export function OrderForm({ editId }: { editId?: string }) {
   const [receiverBuilding, setReceiverBuilding] = useState('');
   const [receiverLandmark, setReceiverLandmark] = useState('');
   const [receiverDeliveryMethod, setReceiverDeliveryMethod] = useState('address');
+  // ТЗ docx 27.11.26: «абсолютно всюди де є пункт збору — по замовчуванню пропонувати його»
+  // (і Отримувачу). Поки Клієнт сам не обрав спосіб — у місті з пунктом видачі стоїть пункт.
+  const [receiverMethodTouched, setReceiverMethodTouched] = useState(false);
   const [receiverNpWarehouse, setReceiverNpWarehouse] = useState('');
 
   // Parcel
@@ -195,7 +230,7 @@ export function OrderForm({ editId }: { editId?: string }) {
   // ТЗ docx 01.07.26: opt-in чекбокс «Доставка до порога будинку» (клієнт теж бачить).
   const [doorstepDelivery, setDoorstepDelivery] = useState(false);
   // ТЗ docx 02.07.26 (D4): доступна лише Європа→Україна + Адресна доставка Отримувача.
-  const canDoorstep = direction === 'eu_to_ua' && receiverDeliveryMethod === 'address';
+  // (canDoorstep — нижче, від способу доставки з урахуванням пункту за замовчуванням.)
   // ТЗ docx 11.10.26 (п.2): послуга «Пакування» видима Клієнту лише для «Європа→Україна».
   const canPackaging = direction === 'eu_to_ua';
   // ТЗ docx 21.09.26 (п.4): для напрямку Україна→Європа оголошена вартість —
@@ -233,44 +268,15 @@ export function OrderForm({ editId }: { editId?: string }) {
   const [npTtn, setNpTtn] = useState('');
   // ТЗ docx 04.10.26 (п.3): нотатка — вільний текст до 150 знаків.
   const [clientNote, setClientNote] = useState('');
-  // ТЗ docx 08.10.26 (лише Україна→Європа): питання «Ви вже передали своє відправлення
-  // «Посилочці»?». ТЗ docx 26.10.26: від відповіді залежить продовження форми:
-  //  «Так» → «Як ви передали нам посилку?» — «Кур'єром» / «Поштою» (+ номер ТТН), без
-  //          блоку «Як Ви передасте нам посилку?»;
-  //  «Ні»  → звичайна форма з блоком «Як Ви передасте нам посилку?» (раніше «Ні»
-  //          забороняло оформлення — тепер оформити можна).
-  const [handedOver, setHandedOver] = useState<'' | 'yes' | 'no'>('');
-  const [handoverWay, setHandoverWay] = useState<'' | 'courier' | 'post'>('');
-  // ТЗ docx 26.10.26 + відповідь клієнта 30.10.26 (до ТЗ 20.10.26): і при редагуванні питання
-  // показуємо — з відповіддю, яку Клієнт дав при створенні (інакше форма редагування
-  // показувала гілку «Ні» з блоками, які для «Так» прибрано).
-  const needsHandover = direction === 'ua_to_eu';
+  // ТЗ docx 27.11.26: питання «Ви вже передали своє відправлення «Посилочці»?» (з «Як ви
+  // передали нам посилку? Кур'єром / Поштою») з форми прибрано. Україна → Європа — посилка
+  // передається Новою поштою, а відправлення створюється лише з номером ТТН (інакше —
+  // чернетка, «Мої чернетки»).
+  const needsTtn = direction === 'ua_to_eu';
+  const ttnValid = isValidNpTtn(npTtn);
   // ТЗ docx 04.10.26: чи є рейс до вибраної країни (посилка до нього прив'яжеться
   // автоматично). Ключ «напрямок:країна» — щоб не показати застарілу відповідь.
   const [tripCheck, setTripCheck] = useState<{ key: string; hasTrip: boolean } | null>(null);
-
-  // ТЗ docx 26.10.26: зміна відповіді «Ви вже передали…?» скидає спосіб передачі — його
-  // задає наступне питання («Так») або блок «Як Ви передасте нам посилку?» («Ні»).
-  function answerHandedOver(next: 'yes' | 'no') {
-    if (next === handedOver) return;
-    setHandedOver(next);
-    setHandoverWay('');
-    setCollectionMethod('');
-    setCollectionPointId('');
-    setCollectionStreet('');
-    setCollectionBuilding('');
-    setCollectionLandmark('');
-    setCollectionWarehouse('');
-    setNpTtn('');
-  }
-
-  // ТЗ docx 26.10.26 («Так»): «Як ви передали нам посилку?» — «Кур'єром» (віддали нашому
-  // курʼєру) / «Поштою» (відправили Новою поштою — далі номер ТТН).
-  function answerHandoverWay(next: 'courier' | 'post') {
-    setHandoverWay(next);
-    setCollectionMethod(next === 'courier' ? 'courier_pickup' : 'external_shipping');
-    if (next === 'courier') setNpTtn('');
-  }
 
   // Автопідставляння країн за напрямком (ТЗ §E8). Виноситься в колбек,
   // щоб не дзеркалити стейт у useEffect — react-hooks/set-state-in-effect.
@@ -287,6 +293,11 @@ export function OrderForm({ editId }: { editId?: string }) {
       // Відправник в Україні — код телефону +380 підставиться автоматично.
       setSenderCountry('UA');
     }
+    // ТЗ docx 27.11.26: Україна → Європа — лише Новою поштою (за номером ТТН); Європа →
+    // Україна — за замовчуванням пункт збору (блок «Як Ви передасте» сам скине його, якщо
+    // пункту в місті немає).
+    setCollectionMethod(next === 'ua_to_eu' ? 'external_shipping' : 'pickup_point');
+    setCollectionPointId('');
   }
 
   // EU-країна маршруту: для EU→UA — країна Відправника, для UA→EU — Отримувача.
@@ -364,15 +375,25 @@ export function OrderForm({ editId }: { editId?: string }) {
             setCollectionLandmark(sa?.landmark ?? '');
           }
           setNpTtn(o.npTtn ?? '');
-          // ТЗ docx 26.10.26: та сама гілка, що й при створенні. Замовлення до 26.10.26 відповіді
-          // не мають — для них звична форма («Ні»: блок «Як Ви передасте нам посилку?»).
-          if (o.direction === 'ua_to_eu') {
-            setHandedOver(o.handedOver ? 'yes' : 'no');
-            setHandoverWay(o.handedOver ? (o.collectionMethod === 'external_shipping' ? 'post' : 'courier') : '');
-          }
+          // Збережений спосіб доставки Отримувача не підміняємо пунктом за замовчуванням.
+          setReceiverMethodTouched(true);
           setEditState('ready');
         })
         .catch(() => setEditState('error'));
+      return;
+    }
+
+    // ТЗ docx 27.11.26: відкрили чернетку з «Моїх чернеток» (?draft=…) — форма з її даними.
+    const openDraftId = new URLSearchParams(window.location.search).get('draft');
+    if (openDraftId) {
+      fetch(`/api/client-portal/drafts/${openDraftId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { id: string; payload: OrderDraftPayload } | null) => {
+          if (!d) { setError('Чернетку не знайдено — можливо, її вже видалено або з неї створено відправлення.'); return; }
+          setDraftId(d.id);
+          applyDraft(d.payload);
+        })
+        .catch(() => setError('Не вдалося відкрити чернетку'));
       return;
     }
 
@@ -390,6 +411,67 @@ export function OrderForm({ editId }: { editId?: string }) {
       if (me.city) setSenderCity(me.city);
     });
   }, [editId]);
+
+  // ТЗ docx 27.11.26: «Мої чернетки» — стан форми в чернетку і назад.
+  function draftPayload(): OrderDraftPayload {
+    return {
+      direction,
+      senderPhone, senderFirstName, senderLastName, senderMiddleName, senderCountry, senderCity, senderPostalCode,
+      receiverPhone, receiverFirstName, receiverLastName, receiverMiddleName, receiverCountry, receiverCity, receiverPostalCode,
+      receiverDeliveryMethod: recvMethod, receiverMethodTouched,
+      receiverPickupPointText: recvPickupText, receiverPickupPointId: recvPickupId,
+      receiverStreet, receiverBuilding, receiverLandmark, receiverNpWarehouse,
+      shipmentType, description, clientNote, declaredValue,
+      insurance, needsPackaging, doorstepDelivery, places,
+      payerChoice, paymentMethod, paymentInUkraine, npTtn,
+    };
+  }
+  function applyDraft(d: OrderDraftPayload) {
+    const str = (v: unknown, dflt = '') => (typeof v === 'string' ? v : dflt);
+    setDirection(str(d.direction));
+    setSenderPhone(str(d.senderPhone, '+')); setSenderFirstName(str(d.senderFirstName)); setSenderLastName(str(d.senderLastName));
+    setSenderMiddleName(str(d.senderMiddleName)); setSenderCountry(str(d.senderCountry, 'UA')); setSenderCity(str(d.senderCity));
+    setSenderPostalCode(str(d.senderPostalCode));
+    setReceiverPhone(str(d.receiverPhone, '+')); setReceiverFirstName(str(d.receiverFirstName)); setReceiverLastName(str(d.receiverLastName));
+    setReceiverMiddleName(str(d.receiverMiddleName)); setReceiverCountry(str(d.receiverCountry)); setReceiverCity(str(d.receiverCity));
+    setReceiverPostalCode(str(d.receiverPostalCode));
+    setReceiverDeliveryMethod(str(d.receiverDeliveryMethod, 'address'));
+    setReceiverMethodTouched(d.receiverMethodTouched === true);
+    setReceiverPickupPointText(str(d.receiverPickupPointText)); setReceiverPickupPointId(str(d.receiverPickupPointId));
+    setReceiverStreet(str(d.receiverStreet)); setReceiverBuilding(str(d.receiverBuilding)); setReceiverLandmark(str(d.receiverLandmark));
+    setReceiverNpWarehouse(str(d.receiverNpWarehouse));
+    setShipmentType(str(d.shipmentType, 'parcels_cargo')); setDescription(str(d.description, 'Побутові речі'));
+    setClientNote(str(d.clientNote)); setDeclaredValue(str(d.declaredValue));
+    setInsurance(d.insurance === true); setNeedsPackaging(d.needsPackaging === true); setDoorstepDelivery(d.doorstepDelivery === true);
+    if (Array.isArray(d.places) && d.places.length > 0) {
+      setPlaces(d.places.slice(0, 10).map((p) => ({ weight: str(p?.weight), length: str(p?.length), width: str(p?.width), height: str(p?.height) })));
+    }
+    setPayerChoice(typeof d.payerChoice === 'string' ? d.payerChoice : null);
+    setPaymentMethod(str(d.paymentMethod, 'cash')); setPaymentInUkraine(d.paymentInUkraine === true);
+    setNpTtn(str(d.npTtn));
+    if (d.direction === 'ua_to_eu') setCollectionMethod('external_shipping');
+  }
+
+  async function saveDraft() {
+    setError('');
+    if (!direction) { setError('Виберіть напрямок'); return; }
+    setDraftSaving(true);
+    try {
+      const res = await fetch(draftId ? `/api/client-portal/drafts/${draftId}` : '/api/client-portal/drafts', {
+        method: draftId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload: draftPayload() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) { setError(data?.error || 'Не вдалося зберегти чернетку. Спробуйте ще раз.'); return; }
+      if (data?.id) setDraftId(data.id);
+      setDraftSaved(true);
+    } catch {
+      setError('Немає звʼязку з сервером. Перевірте інтернет і спробуйте ще раз.');
+    } finally {
+      setDraftSaving(false);
+    }
+  }
 
   // ТЗ docx 02.07.26 (D8): якщо поточний спосіб доставки Отримувача став
   // недоступним за Логістикою (Адресна/Пошта заборонені для Країни/НП) —
@@ -499,12 +581,12 @@ export function OrderForm({ editId }: { editId?: string }) {
     // ТЗ §b: валідація за обраним способом доставки (як у Працівника).
     // «Пошта» → Номер складу/поштомату обов'язковий; «Пункт видачі» → точка
     // обрана; «Адресна доставка» → вулиця обов'язкова лише для UA.
-    if (receiverDeliveryMethod === 'np_warehouse') {
+    if (recvMethod === 'np_warehouse') {
       if (!receiverNpWarehouse.trim()) {
         setError('Вкажіть номер складу/поштомату'); return;
       }
-    } else if (receiverDeliveryMethod === 'pickup_point') {
-      if (!receiverPickupPointText.trim()) {
+    } else if (recvMethod === 'pickup_point') {
+      if (!recvPickupText.trim()) {
         setError('Виберіть пункт видачі зі списку'); return;
       }
     } else if (receiverCountry === 'UA' && (!receiverStreet.trim() || !receiverBuilding.trim())) {
@@ -534,14 +616,18 @@ export function OrderForm({ editId }: { editId?: string }) {
     if (!senderCity.trim()) {
       setError('Вкажіть Ваш населений пункт у розділі «Відправник»'); return;
     }
-    // ТЗ docx 26.10.26 (Україна→Європа): спершу — відповідь на «Ви вже передали…?» і, для
-    // «Так», на «Як ви передали нам посилку?».
-    if (needsHandover && !handedOver) {
-      setError('Дайте відповідь на питання «Ви вже передали своє відправлення «Посилочці»?» угорі форми'); return;
+    // ТЗ docx 27.11.26: Україна → Європа — відправлення лише з номером ТТН (інакше — чернетка).
+    if (needsTtn && !isEdit && !ttnValid) {
+      setError(npTtn.trim()
+        ? 'Номер ТТН Нової пошти — 14 цифр. Перевірте номер угорі форми.'
+        : 'Введіть номер ТТН Вашої посилки угорі форми або збережіть чернетку («Зберегти в чернетки»).');
+      return;
     }
-    if (needsHandover && handedOver === 'yes' && !handoverWay) {
-      setError("Оберіть, як Ви передали нам посилку: «Кур'єром» чи «Поштою»"); return;
-    }
+    // ТЗ docx 27.11.26: прізвище та ім'я — лише українськими літерами.
+    const nameError = ukrainianNamesError({
+      senderFirstName, senderLastName, senderMiddleName, receiverFirstName, receiverLastName, receiverMiddleName,
+    });
+    if (nameError) { setError(nameError); return; }
     if (!collectionMethod) {
       setError("Оберіть, як Ви передасте нам посилку (розділ «Як Ви передасте нам посилку?»)"); return;
     }
@@ -598,8 +684,10 @@ export function OrderForm({ editId }: { editId?: string }) {
           senderStreet: collectionMethod === 'courier_pickup' ? collectionStreet.trim() || undefined : undefined,
           senderBuilding: collectionMethod === 'courier_pickup' ? collectionBuilding.trim() || undefined : undefined,
           senderLandmark: collectionMethod === 'courier_pickup' ? collectionLandmark.trim() || undefined : undefined,
-          receiverPhone, receiverFirstName, receiverLastName, receiverMiddleName, receiverCountry, receiverCity, receiverPostalCode: receiverPostalCode.trim(),
-          receiverStreet, receiverBuilding, receiverLandmark, receiverDeliveryMethod, receiverNpWarehouse, receiverPickupPointText,
+          receiverPhone, receiverFirstName, receiverLastName, receiverMiddleName, receiverCountry, receiverCity, receiverPostalCode: recvPostal.trim(),
+          // ТЗ docx 27.11.26: спосіб — з урахуванням пункту видачі за замовчуванням.
+          receiverStreet, receiverBuilding, receiverLandmark, receiverDeliveryMethod: recvMethod, receiverNpWarehouse,
+          receiverPickupPointText: recvMethod === 'pickup_point' ? recvPickupText : receiverPickupPointText,
           places: places.map(p => ({
             weight: Number(p.weight) || 0,
             length: Number(p.length) || undefined,
@@ -611,8 +699,8 @@ export function OrderForm({ editId }: { editId?: string }) {
           npTtn: collectionMethod === 'external_shipping' ? npTtn.replace(/\s/g, '') || undefined : undefined,
           // ТЗ docx 04.10.26 (п.3): нотатка Клієнта.
           clientNote: clientNote.trim() || undefined,
-          // ТЗ docx 08.10.26 / 26.10.26: відповідь «Ви вже передали…?» (UA→EU) — в історію посилки.
-          handedOver: needsHandover ? handedOver === 'yes' : undefined,
+          // ТЗ docx 27.11.26: відправлення з чернетки — сервер прибирає її з «Моїх чернеток».
+          draftId: draftId || undefined,
           collectionAddress: composedCollectionAddress,
         }),
       });
@@ -631,7 +719,7 @@ export function OrderForm({ editId }: { editId?: string }) {
         setCreated({
           id: parcel.id,
           number: displayParcelNumber(parcel.internalNumber, parcel.journeyNumber),
-          ttnReminder: ttnMissing ? (handedOver === 'yes' ? TTN_MISSING_REMINDER : TTN_AFTER_SHIPPING_REMINDER) : null,
+          ttnReminder: ttnMissing ? TTN_AFTER_SHIPPING_REMINDER : null,
         });
       } else {
         const data = await res.json().catch(() => null);
@@ -705,6 +793,19 @@ export function OrderForm({ editId }: { editId?: string }) {
   // ТЗ docx 12.07.26: «Пункт видачі» Отримувача теж можна заборонити в
   // «Містах обслуговування» — тоді опцію ховаємо, навіть якщо точки існують.
   const recvPickupAllowed = isPickupPointAllowed(serviceCities, receiverCountry, recvCityNorm, 'receiver');
+  // ТЗ docx 27.11.26: «абсолютно всюди де є пункт збору — по замовчуванню пропонувати його»: у
+  // місті з пунктом видачі (і поки Клієнт сам не обрав спосіб) — «Пункт видачі», перший пункт
+  // відмічено, його індекс — в «Індекс» (як при кліку на пункт). Похідні значення, не ефект.
+  const recvAutoPickup = !receiverMethodTouched && !isEdit && recvHasPoints && recvPickupAllowed;
+  const recvMethod = recvAutoPickup ? 'pickup_point' : receiverDeliveryMethod;
+  const recvDefaultPoint = recvMethod === 'pickup_point' && !receiverPickupPointId && !receiverPickupPointText
+    ? recvCityPoints[0] ?? null
+    : null;
+  const recvPickupText = receiverPickupPointText || (recvDefaultPoint ? (recvDefaultPoint.name || `${recvDefaultPoint.city}, ${recvDefaultPoint.address}`) : '');
+  const recvPickupId = receiverPickupPointId || recvDefaultPoint?.id || '';
+  const recvPostal = receiverPostalCode || recvDefaultPoint?.postalCode || '';
+  // ТЗ docx 02.07.26 (D4): «Доставка до порога» — лише Європа→Україна + Адресна доставка.
+  const canDoorstep = direction === 'eu_to_ua' && recvMethod === 'address';
   const SHIPMENT_TYPE_LABELS: Record<string, string> = { parcels_cargo: 'Посилки та вантажі', documents: 'Документи', tires_wheels: 'Шини та диски' };
   const PAYER_LABELS: Record<string, string> = { sender: 'Відправник', receiver: 'Отримувач' };
   const PAYMENT_METHOD_LABELS: Record<string, string> = { cash: 'Готівка', cashless: 'Безготівка' };
@@ -743,6 +844,27 @@ export function OrderForm({ editId }: { editId?: string }) {
         )}
         <Button onClick={() => router.push(`/my-orders/${editId}`)} className="w-full h-12 text-base">
           Переглянути замовлення
+        </Button>
+      </div>
+    );
+  }
+
+  // ТЗ docx 27.11.26: чернетку збережено (Україна → Європа без номера ТТН).
+  if (draftSaved) {
+    return (
+      <div className="max-w-lg mx-auto text-center py-12">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
+          <h2 className="text-xl font-bold text-blue-800 mb-2">Чернетку збережено</h2>
+          <p className="text-blue-700">
+            Коли відправите посилку Новою поштою, відкрийте чернетку в «Моїх чернетках», введіть номер ТТН
+            і натисніть «Створити відправлення».
+          </p>
+        </div>
+        <Button onClick={() => router.push('/my-drafts')} className="w-full h-12 text-base mb-2">
+          Мої чернетки
+        </Button>
+        <Button variant="outline" onClick={() => setDraftSaved(false)} className="w-full">
+          Повернутись до чернетки
         </Button>
       </div>
     );
@@ -787,6 +909,10 @@ export function OrderForm({ editId }: { editId?: string }) {
         {successTtnState === 'saved' && (
           <p className="text-sm text-green-700 mb-6">Номер ТТН збережено — за ним ми знайдемо Вашу посилку.</p>
         )}
+        {/* ТЗ docx 27.11.26: ще раз — листок з даними Отримувача (найважливіше, щоб посилка не загубилась). */}
+        <p className="text-sm font-semibold text-red-800 bg-red-50 border-2 border-red-300 rounded-lg px-3 py-2 mb-6 text-left leading-snug">
+          📝 Не забудьте: {RECEIVER_SHEET_NOTICE}
+        </p>
         {/* ТЗ docx 26.10.26 (п.1) + відповідь клієнта 30.10.26 «НЕ ВИКОНАНО»: фото посилки і
             нотатку — одразу при створенні, як у Працівника (а не лише в самому замовленні). */}
         <div className="text-left mb-6">
@@ -805,7 +931,10 @@ export function OrderForm({ editId }: { editId?: string }) {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-4">{isEdit ? 'Редагування замовлення' : 'Нове замовлення'}</h1>
+      <h1 className="text-2xl font-bold mb-2">{isEdit ? 'Редагування замовлення' : 'Нове замовлення'}</h1>
+      {/* ТЗ docx 27.11.26: «Перше що має побачити Клієнт під словами “Нове замовлення” — це
+          фраза-посилання “Ознайомтесь як правильно запакувати Вашу посилку”» (з поверненням у форму). */}
+      {!isEdit && <div><PackingGuideLink /></div>}
       {/* ТЗ docx 20.10.26: напрямок і країни сторін у готовому замовленні незмінні. */}
       {isEdit && (
         <p className="text-sm text-gray-600 mb-3 max-w-lg">
@@ -813,100 +942,96 @@ export function OrderForm({ editId }: { editId?: string }) {
           змінити не можна — для цього оформіть нове замовлення.
         </p>
       )}
+      {draftId && !isEdit && (
+        <p className="text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded px-3 py-2 mb-3 max-w-lg">
+          Це чернетка з «Моїх чернеток». Введіть номер ТТН — і створіть відправлення.
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
 
-        <Card>
+        {/* ТЗ docx 27.11.26: «Почати створювати посилку Клієнт повинен з свідомого вибору
+            напрямку… Потрібно підсвітити вікно, на якому Клієнт повинен клікнути і вибрати
+            напрямок». Замість випадаючого списку — дві великі кнопки з країнами; поки напрямок
+            не вибрано, вікно підсвічене, а решта форми прихована. Після вибору — чітким текстом,
+            звідки і куди йде посилка. */}
+        <Card className={cn(!direction && 'border-2 border-orange-400 ring-4 ring-orange-200 animate-pulse')}>
           <CardHeader className="py-3 px-4">
-            <CardTitle className="text-base">Виберіть напрямок</CardTitle>
+            <CardTitle className="text-base">
+              {direction ? 'Напрямок' : '👉 Спершу виберіть напрямок посилки'}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="px-4 pb-4 pt-0">
-            <Select value={direction} onValueChange={(v) => handleDirectionChange(v ?? '')} disabled={isEdit}>
-              <SelectTrigger>
-                <SelectValue>
-                  {direction ? DIRECTION_LABELS[direction] : <span className="text-gray-400">Виберіть напрямок…</span>}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="eu_to_ua">З Європи в Україну</SelectItem>
-                <SelectItem value="ua_to_eu">З України в Європу</SelectItem>
-              </SelectContent>
-            </Select>
+          <CardContent className="px-4 pb-4 pt-0 space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(['eu_to_ua', 'ua_to_eu'] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={isEdit}
+                  onClick={() => handleDirectionChange(d)}
+                  aria-pressed={direction === d}
+                  className={cn(
+                    'rounded-lg border-2 px-3 py-3 text-left transition-colors disabled:cursor-not-allowed',
+                    direction === d
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-gray-300 bg-white hover:border-blue-400 hover:bg-blue-50',
+                    isEdit && direction !== d && 'opacity-40',
+                  )}
+                >
+                  <div className="text-base font-bold">{d === 'eu_to_ua' ? '🇪🇺 → 🇺🇦' : '🇺🇦 → 🇪🇺'}</div>
+                  <div className="text-sm font-medium">{DIRECTION_LABELS[d]}</div>
+                </button>
+              ))}
+            </div>
+            {direction && (
+              <p className="text-sm font-semibold text-blue-800">
+                {direction === 'ua_to_eu'
+                  ? 'Ви відправляєте посилку з України до Європи (Нідерланди, Австрія, Німеччина).'
+                  : 'Ви відправляєте посилку з Європи в Україну.'}
+              </p>
+            )}
           </CardContent>
         </Card>
 
-        {/* ТЗ docx 08.10.26 — лише «Україна → Європа»: «При спробі Клієнта створити
-            посилку з України у Європу має звучати запитання: „Ви вже передали своє
-            відправлення «Посилочці»?“». ТЗ docx 26.10.26: пояснювальні тексти під кнопками
-            прибрано; «Так» → «Як ви передали нам посилку?» (Кур'єром / Поштою + ТТН);
-            «Ні» → звичайна форма з блоком «Як Ви передасте нам посилку?». */}
-        {needsHandover && (
-          <Card className={handedOver ? '' : 'border-orange-300'}>
+        {!direction && !isEdit && (
+          <p className="text-sm text-gray-600 px-1">Після вибору напрямку відкриється форма замовлення.</p>
+        )}
+
+        {/* ТЗ docx 27.11.26 (Україна → Європа): «повинно з'явитись вікно “Введіть номер ТТН Вашої
+            посилки”… Якщо Клієнт пропустить це вікно — дозволити ввести усі дані, але не дати
+            “натиснути” “Створити відправлення”» — тоді замовлення зберігається чернеткою. */}
+        {needsTtn && (
+          <Card className={cn(!ttnValid && 'border-2 border-orange-400')}>
             <CardHeader className="py-3 px-4">
-              <CardTitle className="text-base">Ви вже передали своє відправлення «Посилочці»?</CardTitle>
+              <CardTitle className="text-base">Введіть номер ТТН Вашої посилки</CardTitle>
             </CardHeader>
-            <CardContent className="px-4 pb-4 pt-0 space-y-3">
-              <div className="flex gap-2 flex-wrap">
-                <Button
-                  type="button"
-                  variant={handedOver === 'yes' ? 'default' : 'outline'}
-                  onClick={() => answerHandedOver('yes')}
-                >
-                  Так, вже передав(ла)
-                </Button>
-                <Button
-                  type="button"
-                  variant={handedOver === 'no' ? 'default' : 'outline'}
-                  onClick={() => answerHandedOver('no')}
-                >
-                  Ні, ще не передав(ла)
-                </Button>
+            <CardContent className="px-4 pb-4 pt-0 space-y-2">
+              <div className="flex gap-2 items-center">
+                <Input
+                  value={npTtn}
+                  onChange={(e) => setNpTtn(e.target.value)}
+                  placeholder="Номер ТТН Нової пошти, 14 цифр"
+                  inputMode="numeric"
+                  className="font-mono"
+                  aria-label="Номер ТТН Нової пошти"
+                />
+                {/* Номер можна сфотографувати — розпізнається і стає у віконце цифрами. */}
+                <BarcodeScanButton onResult={(ttn) => setNpTtn(ttn)} label="Фото ТТН" />
               </div>
-              {handedOver === 'yes' && (
-                <div className="border-t pt-3 space-y-3">
-                  <div className="text-sm font-medium">Як ви передали нам посилку?</div>
-                  <div className="flex gap-2 flex-wrap">
-                    <Button
-                      type="button"
-                      variant={handoverWay === 'courier' ? 'default' : 'outline'}
-                      onClick={() => answerHandoverWay('courier')}
-                    >
-                      Кур&apos;єром
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={handoverWay === 'post' ? 'default' : 'outline'}
-                      onClick={() => answerHandoverWay('post')}
-                    >
-                      Поштою
-                    </Button>
-                  </div>
-                  {handoverWay === 'post' && (
-                    <div className="space-y-2">
-                      {/* ТЗ docx 26.10.26: «отримує прохання» (як у ТЗ 04.10.26 — помаранчевим,
-                          напівжирним), «далі — віконце для введення». Номер можна сфотографувати:
-                          він розпізнається і стає у віконце цифрами. */}
-                      <p className="text-sm font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 leading-snug">
-                        📌 {TTN_ENTER_REQUEST}
-                      </p>
-                      <div className="flex gap-2 items-center">
-                        <Input
-                          value={npTtn}
-                          onChange={(e) => setNpTtn(e.target.value)}
-                          placeholder="Напр. 59000123456789"
-                          inputMode="numeric"
-                          className="font-mono"
-                          aria-label="Номер ТТН Нової пошти"
-                        />
-                        <BarcodeScanButton onResult={(ttn) => setNpTtn(ttn)} label="Фото ТТН" />
-                      </div>
-                    </div>
-                  )}
-                </div>
+              {npTtn.trim() && !ttnValid && (
+                <p className="text-xs text-red-600">Номер ТТН Нової пошти — 14 цифр.</p>
+              )}
+              {!ttnValid && !isEdit && (
+                <p className="text-xs text-gray-600">
+                  Ще не відправили посилку Новою поштою і не маєте номера ТТН? Заповніть усі дані і натисніть
+                  «Зберегти в чернетки» внизу форми. Відправлення створите, коли введете номер ТТН
+                  (розділ «Мої чернетки»).
+                </p>
               )}
             </CardContent>
           </Card>
         )}
 
+        {(!!direction || isEdit) && (<>
         {/* Receiver — ТЗ (docx 14.05.26 §b): порядок став
             напрямок → Отримувач → Відправник → «Як ви передасте». */}
         <Card>
@@ -914,6 +1039,11 @@ export function OrderForm({ editId }: { editId?: string }) {
             <CardTitle className="text-base text-blue-600">Отримувач</CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-0 space-y-2">
+            {/* ТЗ docx 27.11.26: «При переході Клієнтом до заповнення даних Отримувача Клієнт повинен
+                побачити чітко видимий напис» — угорі блоку, до полів: його читають перед заповненням. */}
+            <p className="text-sm font-semibold text-red-800 bg-red-50 border-2 border-red-300 rounded-lg px-3 py-2 leading-snug" role="note">
+              📝 {RECEIVER_SHEET_NOTICE}
+            </p>
             <PhoneInput
               label="Телефон"
               required
@@ -922,10 +1052,11 @@ export function OrderForm({ editId }: { editId?: string }) {
               defaultCountry={(receiverCountry as 'UA' | 'NL' | 'AT' | 'DE') || 'UA'}
             />
             <div className="grid grid-cols-2 gap-2">
-              <div><Label>Прізвище *</Label><CapitalizeInput value={receiverLastName} onChange={setReceiverLastName} required /></div>
-              <div><Label>Ім&apos;я *</Label><CapitalizeInput value={receiverFirstName} onChange={setReceiverFirstName} required /></div>
+              {/* ТЗ docx 27.11.26: прізвище та ім'я — лише українською. */}
+              <div><Label>Прізвище *</Label><CapitalizeInput value={receiverLastName} onChange={setReceiverLastName} required ukrainianOnly /></div>
+              <div><Label>Ім&apos;я *</Label><CapitalizeInput value={receiverFirstName} onChange={setReceiverFirstName} required ukrainianOnly /></div>
             </div>
-            <div><Label>По батькові</Label><CapitalizeInput value={receiverMiddleName} onChange={setReceiverMiddleName} /></div>
+            <div><Label>По батькові</Label><CapitalizeInput value={receiverMiddleName} onChange={setReceiverMiddleName} ukrainianOnly /></div>
             <div>
               <Label>Країна *</Label>
               <Select value={receiverCountry} onValueChange={(v) => setReceiverCountry(v ?? '')} disabled={isEdit}>
@@ -958,7 +1089,7 @@ export function OrderForm({ editId }: { editId?: string }) {
             <div>
               <Label>Індекс</Label>
               {/* ТЗ docx 12.10.26: NL-індекс — «1234 AB» (пробіл після цифр, літери великі). */}
-              <Input value={receiverPostalCode} onChange={(e) => setReceiverPostalCode(formatPostalCodeInput(e.target.value, receiverPostalCode, receiverCountry))} placeholder={receiverCountry === 'NL' ? '1234 AB' : '00-000'} inputMode={postalInputMode(receiverCountry)} />
+              <Input value={recvPostal} onChange={(e) => setReceiverPostalCode(formatPostalCodeInput(e.target.value, recvPostal, receiverCountry))} placeholder={receiverCountry === 'NL' ? '1234 AB' : '00-000'} inputMode={postalInputMode(receiverCountry)} />
             </div>
             {/* ТЗ §b: «Спосіб доставки» = рівно 3 опції як у Працівника:
                 Адресна доставка / Пошта / Пункт видачі. «Пункт видачі» — лише
@@ -966,34 +1097,34 @@ export function OrderForm({ editId }: { editId?: string }) {
             {receiverCountry && (
               <div>
                 <Label>Спосіб доставки</Label>
-                <Select value={receiverDeliveryMethod} onValueChange={(v) => setReceiverDeliveryMethod(v ?? 'address')}>
-                  <SelectTrigger><SelectValue>{DELIVERY_METHOD_LABELS[receiverDeliveryMethod]}</SelectValue></SelectTrigger>
+                <Select value={recvMethod} onValueChange={(v) => { setReceiverMethodTouched(true); setReceiverDeliveryMethod(v ?? 'address'); }}>
+                  <SelectTrigger><SelectValue>{DELIVERY_METHOD_LABELS[recvMethod]}</SelectValue></SelectTrigger>
                   <SelectContent>
                     {/* ТЗ docx 02.07.26 (D8): заборонені для Країни/НП способи ховаємо. */}
-                    {(recvCourierAllowed || receiverDeliveryMethod === 'address') && (
+                    {(recvCourierAllowed || recvMethod === 'address') && (
                       <SelectItem value="address">Адресна доставка</SelectItem>
                     )}
-                    {(recvPostalAllowed || receiverDeliveryMethod === 'np_warehouse') && (
+                    {(recvPostalAllowed || recvMethod === 'np_warehouse') && (
                       <SelectItem value="np_warehouse">Пошта</SelectItem>
                     )}
-                    {((recvHasPoints && recvPickupAllowed) || receiverDeliveryMethod === 'pickup_point') && (
+                    {((recvHasPoints && recvPickupAllowed) || recvMethod === 'pickup_point') && (
                       <SelectItem value="pickup_point">Пункт видачі</SelectItem>
                     )}
                   </SelectContent>
                 </Select>
               </div>
             )}
-            {receiverDeliveryMethod === 'np_warehouse' && (
+            {recvMethod === 'np_warehouse' && (
               <div><Label>Номер складу/поштомату *</Label><Input value={receiverNpWarehouse} onChange={(e) => setReceiverNpWarehouse(e.target.value)} placeholder="1" inputMode="numeric" /></div>
             )}
-            {receiverDeliveryMethod === 'pickup_point' && (
+            {recvMethod === 'pickup_point' && (
               <div>
                 <Label>Пункт видачі *</Label>
                 {recvPointsToShow.length > 0 ? (
                   <div className="space-y-1.5">
                     {recvPointsToShow.map((p) => {
                       const label = p.name || `${p.city}, ${p.address}`;
-                      const sel = receiverPickupPointId ? receiverPickupPointId === p.id : receiverPickupPointText === label;
+                      const sel = recvPickupId ? recvPickupId === p.id : recvPickupText === label;
                       return (
                         <button
                           key={p.id}
@@ -1028,7 +1159,7 @@ export function OrderForm({ editId }: { editId?: string }) {
               </div>
             )}
             {/* ТЗ §19: «Адресна доставка» = Вулиця / Будинок / Орієнтир (як у Працівника). */}
-            {(receiverDeliveryMethod === 'address') && (
+            {(recvMethod === 'address') && (
               <>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1072,10 +1203,11 @@ export function OrderForm({ editId }: { editId?: string }) {
               />
             )}
             <div className="grid grid-cols-2 gap-2">
-              <div><Label>Прізвище *</Label><CapitalizeInput value={senderLastName} onChange={setSenderLastName} required /></div>
-              <div><Label>Ім&apos;я *</Label><CapitalizeInput value={senderFirstName} onChange={setSenderFirstName} required /></div>
+              {/* ТЗ docx 27.11.26: прізвище та ім'я — лише українською. */}
+              <div><Label>Прізвище *</Label><CapitalizeInput value={senderLastName} onChange={setSenderLastName} required ukrainianOnly /></div>
+              <div><Label>Ім&apos;я *</Label><CapitalizeInput value={senderFirstName} onChange={setSenderFirstName} required ukrainianOnly /></div>
             </div>
-            <div><Label>По батькові</Label><CapitalizeInput value={senderMiddleName} onChange={setSenderMiddleName} /></div>
+            <div><Label>По батькові</Label><CapitalizeInput value={senderMiddleName} onChange={setSenderMiddleName} ukrainianOnly /></div>
             <div>
               <Label>Країна</Label>
               <Select value={senderCountry} onValueChange={(v) => setSenderCountry(v ?? 'NL')} disabled={isEdit}>
@@ -1111,9 +1243,9 @@ export function OrderForm({ editId }: { editId?: string }) {
             трьох карток (після «Відправник»). Має бути РОЗГОРНУТА (усі способи
             видно). Умовні поля: Виклик кур'єра → Вулиця/Будинок/Орієнтир;
             Пошта → Номер складу; Пункт збору → перелік для країни/міста. */}
-        {/* ТЗ docx 26.10.26: для «Україна → Європа» блок лише після «Ні, ще не передав(ла)»
-            (при «Так» спосіб передачі вже відомий — блок прибрано). */}
-        {!!direction && (!needsHandover || handedOver === 'no') && (
+        {/* ТЗ docx 27.11.26: для «Україна → Європа» посилка передається Новою поштою за номером
+            ТТН (вікно ТТН угорі форми) — блок вибору способу передачі не показуємо. */}
+        {!!direction && !needsTtn && (
           <Card>
             <CardHeader className="py-3 px-4">
               <CardTitle className="text-base">Як Ви передасте нам посилку?</CardTitle>
@@ -1199,14 +1331,9 @@ export function OrderForm({ editId }: { editId?: string }) {
             <div>
               <Label>Оголошена вартість ({declaredCurrencyLabel}) * <FieldHint text="Оцініть вартість своєї посилки" /></Label>
               <Input type="number" inputMode="decimal" step="0.01" min="0" value={declaredValue} onChange={(e) => setDeclaredValue(e.target.value)} />
-              {/* ТЗ docx 08.10.26: «При введенні оголошеної вартості Клієнт повинен
-                  отримати (побачити) попередження». Оголошена вартість — обов'язкова. */}
-              <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">
-                ⚠️ Відповідальність фірми обмежується величиною оголошеної вартості посилки.
-                <span className="block font-normal text-amber-700">
-                  {`До ${insuranceThresholdEur} € включно${direction === 'ua_to_eu' ? ' (еквівалент у гривнях за курсом НБУ)' : ''} страхування не нараховується; понад цю суму — обов'язкове.`}
-                </span>
-              </p>
+              {/* ТЗ docx 27.11.26 (скріншот «Поки що забрати дане попередження»): попередження
+                  «Відповідальність фірми обмежується величиною оголошеної вартості…» (ТЗ 08.10.26)
+                  прибрано. Оголошена вартість лишається обов'язковою. */}
             </div>
 
           </CardContent>
@@ -1302,8 +1429,8 @@ export function OrderForm({ editId }: { editId?: string }) {
                 isDoorstepDelivery={canDoorstep && doorstepDelivery}
                 // ТЗ docx 21.09.26 (п.3): вартість рахується згідно ВИБРАНОЇ
                 // клієнтом опції доставки Отримувача.
-                isAddressDelivery={receiverDeliveryMethod === 'address'}
-                isPickupPoint={isPickupPointPricing({ direction, collectionMethod, receiverDeliveryMethod })}
+                isAddressDelivery={recvMethod === 'address'}
+                isPickupPoint={isPickupPointPricing({ direction, collectionMethod, receiverDeliveryMethod: recvMethod })}
                 isCourierPickup={direction === 'eu_to_ua' && collectionMethod === 'courier_pickup'}
                 receiverCity={receiverCity || null}
                 clientFacing
@@ -1374,14 +1501,24 @@ export function OrderForm({ editId }: { editId?: string }) {
           </CardContent>
         </Card>
 
-        {/* ТЗ docx 26.10.26: фразу «Щоб оформити замовлення, дайте відповідь „Так“…» прибрано —
-            оформити можна і з відповіддю «Ні». */}
-        <Button type="submit" className="w-full h-12 text-base" disabled={saving}>
+        {/* ТЗ docx 27.11.26 (Україна → Європа): без номера ТТН «Створити відправлення» не
+            натискається — замовлення зберігається чернеткою («Мої чернетки»). */}
+        {needsTtn && !ttnValid && !isEdit && (
+          <p className="text-sm text-orange-800 bg-orange-50 border border-orange-200 rounded px-3 py-2">
+            Щоб створити відправлення, введіть номер ТТН угорі форми. Поки номера немає — збережіть чернетку.
+          </p>
+        )}
+        <Button type="submit" className="w-full h-12 text-base" disabled={saving || (needsTtn && !ttnValid && !isEdit)}>
           {/* ТЗ docx 11.10.26: кнопка зветься «Створити відправлення» (як у Працівника). */}
           {isEdit
             ? (saving ? 'Збереження...' : 'Зберегти зміни')
             : (saving ? 'Створення...' : 'Створити відправлення')}
         </Button>
+        {needsTtn && !isEdit && (
+          <Button type="button" variant="outline" className="w-full h-11" onClick={saveDraft} disabled={draftSaving || saving}>
+            {draftSaving ? 'Збереження…' : draftId ? 'Зберегти зміни в чернетці' : 'Зберегти в чернетки'}
+          </Button>
+        )}
         {isEdit && (
           <Link href={`/my-orders/${editId}`} className="block">
             <Button type="button" variant="outline" className="w-full">Скасувати</Button>
@@ -1393,6 +1530,7 @@ export function OrderForm({ editId }: { editId?: string }) {
             ? 'Змінювати замовлення можна, поки його не прийнято до перевезення.'
             : <>Після створення замовлення кур&apos;єр перевірить Ваші дані та підтвердить відправлення.</>}
         </p>
+        </>)}
       </form>
     </div>
   );

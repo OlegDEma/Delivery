@@ -48,6 +48,10 @@ export async function transferParcel(args: {
   if (target.status !== 'planned' && target.status !== 'in_progress') {
     return { ok: false, status: 409, error: 'Цей рейс уже завершено або скасовано — оберіть інший.' };
   }
+  // ТЗ docx 27.11.26: посилку Клієнта — лише до рейсу «Запланований» (Працівнику — і «В дорозі»).
+  if (args.actor === 'client' && target.status !== 'planned') {
+    return { ok: false, status: 409, error: 'Цей рейс уже в дорозі — оберіть наступний запланований.' };
+  }
   if (target.direction !== parcel.direction) {
     return { ok: false, status: 400, error: 'Рейс іншого напрямку — оберіть рейс того самого напрямку.' };
   }

@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Невалідні параметри' }, { status: 400 });
   }
 
-  const trip = await findNearestTrip(direction, country);
+  // ТЗ docx 27.11.26: для Клієнта — лише рейс «Запланований».
+  const trip = await findNearestTrip(direction, country, { forClient: true });
   return NextResponse.json({
     trip: trip ? { departureDate: trip.departureDate, country: trip.country } : null,
   });

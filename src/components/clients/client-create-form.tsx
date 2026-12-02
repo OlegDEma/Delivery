@@ -269,7 +269,13 @@ export function ClientCreateForm({
   // з НОВОЮ адресою (у знайденого клієнта лишається спосіб його останньої відправки) і лише
   // поки Працівник сам не обрав інший спосіб. Похідне значення (не ефект) — спрацьовує і
   // тоді, коли пункти країни довантажились уже після введення міста.
-  const pickupByDefault = role === 'receiver' && !initialAddr?.deliveryMethod && !prefillAddress?.deliveryMethod && !methodTouched && hasAnyPoints;
+  //
+  // ТЗ docx 27.11.26: «При заповненні даних Відправника, якщо в його місті є пункт збору та
+  // видачі — по замовчуванню обирати його як Спосіб відправки… Взагалі, абсолютно всюди де є
+  // пункт збору — по замовчуванню пропонувати його — при будь яких напрямках та будь яких ролях
+  // Клієнтів». Тепер — і для Відправника («Пункт збору» замість «Виклик кур'єра»), і для
+  // знайденого клієнта (його попередній спосіб лишається в списку — один дотик).
+  const pickupByDefault = !methodTouched && hasAnyPoints;
   const deliveryMethod: 'address' | 'np_warehouse' | 'pickup_point' = pickupByDefault ? 'pickup_point' : deliveryMethodState;
   const pointLabel = (pt: { name: string | null; city: string; address: string }) => pt.name || `${pt.city}, ${pt.address}`;
   // Перший пункт відмічено, поки Працівник не клікнув інший (і поки немає збереженого).

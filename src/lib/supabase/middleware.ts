@@ -37,7 +37,8 @@ const STAFF_ONLY_PREFIXES = [
 ];
 
 // Routes explicitly for clients (the consumer portal)
-const CLIENT_ONLY_PREFIXES = ['/my-orders', '/new-order'];
+// ТЗ docx 27.11.26: «Мої чернетки» Клієнта.
+const CLIENT_ONLY_PREFIXES = ['/my-orders', '/new-order', '/my-drafts'];
 
 // Точкові винятки зі staff-only для Клієнта (ТЗ docx 12.07.26: підсумок
 // Клієнта = підсумок Працівника, включно з «Розрахунком вартості»):

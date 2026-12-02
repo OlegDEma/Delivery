@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
@@ -23,17 +22,13 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { formatJourneyNumber, formatLocalNumber } from '@/lib/utils/journey-number';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
 import { formatDate } from '@/lib/utils/format';
-import { displayParcelNumber, withoutOrdinal } from '@/lib/parcels/display-number';
+import { displayParcelNumber, withoutOrdinal, withNpTtn } from '@/lib/parcels/display-number';
 // ТЗ docx 12.10.26: телефони завжди з кодом країни.
 import { withCountryCode } from '@/lib/utils/phone';
 import { orderTripItems, leadOfRecord, TRIP_GROUP_MODES, type TripGroupMode } from '@/lib/parcels/trip-grouping';
+// ТЗ docx 27.11.26: статус, початок і завершення рейсу — автоматично за розкладом.
+import { effectiveTripStatus, formatSchedulePoint, tripWindow, TRIP_STATUS_LABELS, TRIP_STATUS_COLORS } from '@/lib/trips/schedule';
 
-const TRIP_STATUSES: Record<string, { label: string; color: string }> = {
-  planned: { label: 'Заплановано', color: 'bg-blue-100 text-blue-800' },
-  in_progress: { label: 'В дорозі', color: 'bg-yellow-100 text-yellow-800' },
-  completed: { label: 'Завершено', color: 'bg-green-100 text-green-800' },
-  cancelled: { label: 'Скасовано', color: 'bg-red-100 text-red-800' },
-};
 
 interface TripPartyAddr { country: string | null; city: string; street: string | null; building: string | null; postalCode: string | null; npWarehouseNum: string | null }
 
@@ -44,6 +39,8 @@ interface TripParcel {
   /** ТЗ docx 11.10.26: наскрізний номер у поїздці (001…N). */
   journeyNumber: number | null;
   direction: string;
+  /** ТЗ docx 27.11.26: ТТН Нової пошти — після локального номера (Україна → Європа). */
+  npTtn?: string | null;
   status: ParcelStatusType;
   totalWeight: number | null;
   totalPlacesCount: number;
@@ -108,7 +105,6 @@ export default function TripDetailPage() {
   const router = useRouter();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [newStatus, setNewStatus] = useState('');
   const [saving, setSaving] = useState(false);
   // ТЗ docx 29.06.26 «Рейси» §2: редагування дат + видалення рейсу.
   const [depDate, setDepDate] = useState('');
@@ -154,19 +150,6 @@ export default function TripDetailPage() {
 
   useEffect(() => { fetchTrip(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function handleStatusChange() {
-    if (!newStatus) return;
-    setSaving(true);
-    await fetch(`/api/trips/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus }),
-    });
-    setNewStatus('');
-    await fetchTrip();
-    setSaving(false);
-  }
-
   async function handleRemoveParcel(parcelId: string) {
     setRemoving(true);
     const res = await fetch(`/api/trips/${id}`, {
@@ -183,6 +166,9 @@ export default function TripDetailPage() {
 
   if (loading) return <div className="text-center py-12 text-gray-500">Завантаження...</div>;
   if (!trip) return <div className="text-center py-12 text-red-500">Рейс не знайдено</div>;
+  // ТЗ docx 27.11.26: статус і рамки рейсу — за розкладом («зараз»), а не збережене значення.
+  const tripStatus = effectiveTripStatus(trip);
+  const tripWin = tripWindow(trip);
 
   const totalWeight = trip.parcels.reduce((s, p) => s + (Number(p.totalWeight) || 0), 0);
   const totalPlaces = trip.parcels.reduce((s, p) => s + p.totalPlacesCount, 0);
@@ -218,15 +204,23 @@ export default function TripDetailPage() {
           <h1 className="text-xl font-bold">
             {tripRouteLabel(trip.country, trip.direction)}
           </h1>
-          <Badge className={TRIP_STATUSES[trip.status]?.color || ''}>
-            {TRIP_STATUSES[trip.status]?.label || trip.status}
+          {/* ТЗ docx 27.11.26: статус — автоматично за розкладом. */}
+          <Badge className={TRIP_STATUS_COLORS[tripStatus]}>
+            {TRIP_STATUS_LABELS[tripStatus]}
           </Badge>
         </div>
+        {/* ТЗ docx 27.11.26: «Конкретизувати відображення початку та завершення» рейсу. */}
+        {tripWin && (
+          <div className="text-xs text-gray-600 space-y-0.5">
+            <div><span className="text-gray-400">Початок:</span> {formatSchedulePoint(tripWin.start)} · {tripWin.start.place}</div>
+            <div><span className="text-gray-400">Завершення:</span> {formatSchedulePoint(tripWin.end)} · {tripWin.end.place}</div>
+          </div>
+        )}
         {trip.notes && <div className="text-sm text-gray-400 mt-1">{trip.notes}</div>}
         <div className="flex gap-2 mt-2 flex-wrap">
           {/* ТЗ docx 09.10.26 (п.1): посилка, створена з рейсу, одразу прив'язується до нього. */}
           {/* ТЗ docx 04.11.26 (п.4): уніфікована чорна кнопка «Створити». */}
-          {(trip.status === 'planned' || trip.status === 'in_progress') && (
+          {(tripStatus === 'planned' || tripStatus === 'in_progress') && (
             <CreateParcelButton href={`/parcels/new?tripId=${trip.id}`} />
           )}
           {/* ТЗ docx 11.10.26 (п.2): друк списку посилок рейсу (A4). */}
@@ -250,28 +244,12 @@ export default function TripDetailPage() {
           <CardTitle className="text-sm">Керування рейсом</CardTitle>
         </CardHeader>
         <CardContent className="p-3 pt-0 space-y-3">
-          {/* Статус */}
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
-              <Label className="text-xs">Статус рейсу</Label>
-              <Select value={newStatus} onValueChange={(v) => setNewStatus(v ?? '')}>
-                <SelectTrigger><SelectValue>{newStatus ? (TRIP_STATUSES[newStatus]?.label || newStatus) : 'Змінити статус'}</SelectValue></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="planned">Заплановано</SelectItem>
-                  <SelectItem value="in_progress">В дорозі</SelectItem>
-                  <SelectItem value="completed">Завершено</SelectItem>
-                  <SelectItem value="cancelled">Скасовано</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <Button onClick={handleStatusChange} disabled={!newStatus || saving} size="sm">
-              Змінити
-            </Button>
-          </div>
-
-          {/* ТЗ docx 08.08.26: ЗАВЕРШЕНИЙ рейс редагувати(дати/місця) або видаляти
-              заборонено — лишаємо тільки зміну статусу (ручне виправлення). */}
-          {trip.status !== 'completed' && (<>
+          {/* ТЗ docx 27.11.26: «Відмінити необхідність відображати Працівниками статуси
+              Поїздок/Рейсів вручну» — вибір статусу прибрано; статус ставиться сам за розкладом
+              (видно в шапці). Суперадмін змінює дати й після завершення (ТЗ 27.11.26). */}
+          <p className="text-xs text-gray-500">
+            Статус рейсу змінюється автоматично за розкладом (див. «Статуси поїздок і рейсів» у розділі «Рейси»).
+          </p>
           {/* Дати рейсу — редагування (ТЗ docx 29.06.26 «Рейси» §2) */}
           <div className="flex gap-2 items-end border-t pt-3">
             <div className="flex-1">
@@ -294,7 +272,9 @@ export default function TripDetailPage() {
             <p className="text-sm font-medium">{trip.passengerCapacity}</p>
           </div>
 
-          {/* Видалення рейсу (ТЗ docx 29.06.26 «Рейси» §2: видалити будь-який) */}
+          {/* Видалення рейсу (ТЗ docx 29.06.26 «Рейси» §2: видалити будь-який; завершений — ні,
+              ТЗ 08.08.26). */}
+          {tripStatus !== 'completed' && (
           <div className="border-t pt-3">
             <Button
               onClick={handleDeleteTrip}
@@ -310,7 +290,7 @@ export default function TripDetailPage() {
               маршрутні задачі та пасажирів — видалено.
             </p>
           </div>
-          </>)}
+          )}
         </CardContent>
       </Card>
       )}
@@ -506,7 +486,8 @@ export default function TripDetailPage() {
                       return (<>
                         {groupMode === 'number' ? (
                           localNo ? (
-                            <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono font-semibold shrink-0">{localNo}</span>
+                            // ТЗ docx 27.11.26: Україна → Європа — після локального номера через пробіл ТТН.
+                            <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono font-semibold shrink-0">{withNpTtn(localNo, p.direction, p.npTtn)}</span>
                           ) : (
                             <span className="text-[10px] text-gray-400 shrink-0 pt-0.5" title="Рейс не прив'язаний до поїздки — номер у поїздці не присвоюється">без №</span>
                           )
@@ -517,7 +498,7 @@ export default function TripDetailPage() {
                           {(groupMode === 'number' ? euAddressLine(eu.address) : rest) || (lead ? '' : 'Адресу не вказано')}
                         </span>
                         {groupMode !== 'number' && localNo && (
-                          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono font-semibold shrink-0 ml-auto">{localNo}</span>
+                          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono font-semibold shrink-0 ml-auto">{withNpTtn(localNo, p.direction, p.npTtn)}</span>
                         )}
                       </>);
                     })()}
@@ -544,7 +525,7 @@ export default function TripDetailPage() {
                   </div>
                   {/* Прибрати посилку з рейсу може лише Суперадмін (як і керувати рейсом).
                       ТЗ docx 03.11.26 (п.3): у завершеному рейсі — ні. */}
-                  {isSuperAdmin && trip.status !== 'completed' && (
+                  {isSuperAdmin && tripStatus !== 'completed' && (
                     <Button
                       variant="ghost"
                       size="sm"

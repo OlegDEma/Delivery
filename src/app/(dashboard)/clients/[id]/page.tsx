@@ -18,6 +18,9 @@ import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/const
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils/format';
 import { statusLabel } from '@/lib/parcels/status-label';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuth } from '@/lib/hooks/use-auth';
+import { ROLES } from '@/lib/constants/roles';
 
 interface Address {
   id: string;
@@ -107,6 +110,9 @@ export default function ClientDetailPage() {
   const [lastName, setLastName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [notes, setNotes] = useState('');
+  // ТЗ docx 27.11.26: службову примітку змінює лише Суперадмін (бачать усі Працівники).
+  const { role } = useAuth();
+  const isSuperAdmin = role === ROLES.SUPER_ADMIN;
 
   // New address form (uses AddressEditor — 3 delivery methods + index + pickup point)
   const [addrCountry, setAddrCountry] = useState<string>('UA');
@@ -141,7 +147,8 @@ export default function ClientDetailPage() {
     await fetch(`/api/clients/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'update', phone, firstName, lastName, middleName, notes }),
+      // ТЗ docx 27.11.26: службову примітку надсилає лише Суперадмін (інакше сервер відмовить).
+      body: JSON.stringify({ action: 'update', phone, firstName, lastName, middleName, ...(isSuperAdmin ? { notes } : {}) }),
     });
     setEditing(false);
     await fetchClient();
@@ -268,11 +275,13 @@ export default function ClientDetailPage() {
         </div>
       )}
 
-      {/* Notes */}
+      {/* ТЗ docx 27.11.26 (Адміністрування/Клієнти): службова примітка до Клієнта — не
+          відображається/не друкується в клієнтській частині, видима всім Працівникам щоразу при
+          зверненні до цього Клієнта (тут, при створенні посилки, у посилці). Змінює — Суперадмін. */}
       {client.notes && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-          <div className="text-xs text-yellow-600 font-medium mb-1">Нотатки</div>
-          <div className="text-sm">{client.notes}</div>
+        <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3">
+          <div className="text-xs text-yellow-700 font-medium mb-1">Службова примітка (бачать лише Працівники)</div>
+          <div className="text-sm whitespace-pre-wrap">{client.notes}</div>
         </div>
       )}
 
@@ -296,10 +305,18 @@ export default function ClientDetailPage() {
               onChange={setPhone}
               defaultCountry={(client.country as CountryCode) || 'UA'}
             />
-            <div>
-              <Label className="text-xs">Нотатки</Label>
-              <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </div>
+            {isSuperAdmin && (
+              <div>
+                <Label className="text-xs">Службова примітка (бачать лише Працівники)</Label>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="Напр. завжди телефонувати перед доставкою"
+                />
+              </div>
+            )}
             <Button onClick={handleSave} disabled={saving} size="sm">
               {saving ? 'Збереження...' : 'Зберегти'}
             </Button>

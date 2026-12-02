@@ -4,6 +4,7 @@ import type { Country, TripStatus } from '@/generated/prisma/client';
 import { requireRole, requireStaff } from '@/lib/auth/guards';
 import { JOURNEY_TRIP_MUTATION_ROLES } from '@/lib/constants/roles';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
+import { lockIfJourneyCompleted } from '@/lib/trips/completed-lock';
 import { linkOrphanDraftParcels } from '@/lib/parcels/nearest-trip';
 
 // GET /api/journeys — staff only
@@ -37,6 +38,8 @@ export async function GET() {
       trips: {
         select: {
           id: true, direction: true, status: true, departureDate: true,
+          // ТЗ docx 27.11.26: рамки рейсу (початок/завершення) — за датами виїзду й прибуття.
+          arrivalDate: true, country: true,
           _count: { select: { parcels: true } },
         },
       },
@@ -195,18 +198,17 @@ export async function PATCH(request: NextRequest) {
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: 'Очікується JSON body' }, { status: 400 }); }
 
-  // ТЗ docx 08.08.26: ЗАВЕРШЕНУ поїздку (усі рейси завершені) редагувати заборонено.
-  const JOURNEY_EDIT_FIELDS = ['assignedCourierId', 'secondCourierId', 'euArrivalDate', 'euReturnDate', 'endDate', 'vehicleInfo', 'vehicleId', 'passengerCapacity', 'notes'];
-  if (JOURNEY_EDIT_FIELDS.some((f) => body[f] !== undefined)) {
-    const jTrips = await prisma.trip.findMany({ where: { journeyId: id }, select: { status: true } });
-    if (jTrips.length > 0 && jTrips.every((t) => t.status === 'completed')) {
-      return NextResponse.json({ error: 'Завершену поїздку редагувати заборонено' }, { status: 403 });
-    }
+  // ТЗ docx 27.11.26: завершену поїздку змінює лише Суперадмін (цей маршрут і так лише для
+  // нього — JOURNEY_TRIP_MUTATION_ROLES); перевірка — на випадок розширення ролей.
+  const lockedJ = await lockIfJourneyCompleted(id, guard.user.role);
+  if (lockedJ) return lockedJ;
+  // ТЗ docx 27.11.26: статус поїздки — лише автоматично за розкладом.
+  if (body?.status !== undefined) {
+    return NextResponse.json({ error: 'Статус поїздки змінюється автоматично за розкладом.' }, { status: 400 });
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = {};
-  if (body.status !== undefined) data.status = body.status as TripStatus;
   if (body.assignedCourierId !== undefined) data.assignedCourierId = body.assignedCourierId || null;
   if (body.secondCourierId !== undefined) data.secondCourierId = body.secondCourierId || null;
   if (body.euArrivalDate !== undefined) data.euArrivalDate = body.euArrivalDate ? new Date(body.euArrivalDate) : null;

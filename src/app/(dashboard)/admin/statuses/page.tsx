@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { STATUS_TRANSITIONS } from '@/lib/parcels/status-transitions';
+import { TripStatusRules } from '@/components/trips/trip-status-rules';
 
 // Read-only довідник статусів + матриця переходів. Редагування заборонено —
 // статуси визначені в Prisma enum.
@@ -61,6 +62,11 @@ export default function StatusesPage() {
             </Card>
           );
         })}
+      </div>
+
+      {/* ТЗ docx 27.11.26: розділи «Статуси поїздок» і «Статуси рейсів». */}
+      <div className="mt-8 border-t pt-6">
+        <TripStatusRules />
       </div>
     </div>
   );

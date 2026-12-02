@@ -19,7 +19,7 @@ export async function POST(
   const parcel = await prisma.parcel.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
   if (!parcel) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const locked = await lockIfParcelTripCompleted(id);
+  const locked = await lockIfParcelTripCompleted(id, guard.user.role);
   if (locked) return locked;
 
   const formData = await request.formData();

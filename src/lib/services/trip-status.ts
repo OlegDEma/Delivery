@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { ParcelStatus, TripStatus } from '@/generated/prisma/client';
+import { journeyWindow, scheduleStatus, tripWindow } from '@/lib/trips/schedule';
 
 /**
  * Каскад статусу рейсу на дочірні посилки. Спільна логіка для ручної зміни
@@ -65,30 +66,71 @@ export async function applyTripStatusCascade(
 }
 
 /**
- * ТЗ docx 14.05.26 L3e: авто-перехід статусів рейсів за датою.
- *  - «Заплановано» → «В дорозі» після настання дати виїзду.
- *  - «В дорозі» → «Завершено» — БІЛЬШЕ НЕ автоматично (див. нижче).
- * Ручні статуси (будь-який) не чіпаємо — авто рухає лише planned.
+ * ТЗ docx 27.11.26 (Логістика/Поїздки/Рейси): статуси Поїздок і Рейсів змінюються
+ * АВТОМАТИЧНО за часовими рамками (lib/trips/schedule): до початку — «Запланований»,
+ * від початку до закінчення — «В дорозі», після закінчення — «Завершений». Працівники
+ * статусів більше не ставлять (ТЗ: «Відмінити необхідність відображати Працівниками
+ * статуси Поїздок/Рейсів вручну»).
  *
- * ТЗ docx 03.11.26 (п.3): завершений рейс тепер ПОВНІСТЮ заблоковано (посилки, оплати,
- * пасажири, водії, транспорт). Авто-завершення наступного дня після дати прибуття
- * блокувало б водіїв, які ще розвозять посилки й приймають оплату (рейс UA→AT з
- * прибуттям 05.11 ставав «Завершено» вже 06.11). Рішення (08.11.26): «Завершено»
- * ставить лише Суперадмін вручну, коли рейс справді закрито.
- * Викликається ліниво при читанні списків рейсів/поїздок (cron немає).
+ * Раніше (рішення 08.11.26) «Завершено» ставив лише Суперадмін вручну, бо завершений РЕЙС
+ * блокував усе, і водії не могли розвозити посилки після прибуття. З ТЗ 27.11.26 блокує
+ * лише завершення ПОЇЗДКИ (lib/trips/completed-lock), тож рейс може завершуватись сам.
+ *
+ * Каскад на посилки — лише вперед (рейс розпочав рух → посилки «В дорозі»; рейс до
+ * України завершився → «На складі у Львові»). Якщо Суперадмін переніс дату рейсу на
+ * пізніше, статус рейсу повертається (напр. на «Запланований»), але посилки не чіпаємо.
+ *
+ * Cron-а немає: викликається при читанні списків і сторінок (поїздки, рейси, посилки,
+ * кабінет Клієнта, трекінг, створення посилки). Щоб не навантажувати БД, — не частіше
+ * ніж раз на ADVANCE_THROTTLE_MS у межах одного серверного процесу.
  */
-export async function autoAdvanceTrips(): Promise<void> {
-  const now = new Date();
+const ADVANCE_THROTTLE_MS = 60_000;
+let lastAdvanceAt = 0;
+let advancing: Promise<void> | null = null;
 
-  // planned → in_progress: дата виїзду настала (departureDate <= зараз).
-  const toStart = await prisma.trip.findMany({
-    where: { status: 'planned', departureDate: { lte: now } },
-    select: { id: true },
+export async function autoAdvanceTrips(opts: { force?: boolean } = {}): Promise<void> {
+  const nowMs = Date.now();
+  if (!opts.force && nowMs - lastAdvanceAt < ADVANCE_THROTTLE_MS) return;
+  if (advancing) return advancing;
+  lastAdvanceAt = nowMs;
+  advancing = syncTripStatuses(new Date(nowMs)).finally(() => { advancing = null; });
+  return advancing;
+}
+
+async function syncTripStatuses(now: Date): Promise<void> {
+  // Рейси: усі, крім скасованих (їх небагато — дві на поїздку).
+  const trips = await prisma.trip.findMany({
+    where: { status: { not: 'cancelled' } },
+    select: { id: true, status: true, direction: true, country: true, departureDate: true, arrivalDate: true },
   });
-  for (const t of toStart) {
-    await prisma.trip.update({ where: { id: t.id }, data: { status: 'in_progress' } });
-    await applyTripStatusCascade(t.id, 'in_progress', null, 'Авто: рейс розпочав рух (за датою виїзду)');
+  const ORDER: Record<string, number> = { planned: 0, in_progress: 1, completed: 2 };
+  for (const t of trips) {
+    const target = scheduleStatus(tripWindow(t), now);
+    if (target === t.status) continue;
+    await prisma.trip.update({ where: { id: t.id }, data: { status: target } });
+    const from = ORDER[t.status] ?? 0;
+    const to = ORDER[target];
+    // Каскад лише вперед; «пропущений» етап (planned → completed) — по черзі.
+    if (from < 1 && to >= 1) {
+      await applyTripStatusCascade(t.id, 'in_progress', null, 'Авто: рейс розпочав рух (за розкладом)');
+    }
+    if (from < 2 && to >= 2) {
+      await applyTripStatusCascade(t.id, 'completed', null, 'Авто: рейс завершено (за розкладом)');
+    }
   }
 
-  // in_progress → completed: вручну Суперадміном (ТЗ docx 03.11.26 п.3, див. вище).
+  // Поїздки: статус за рамками поїздки (виїзд рейсу до країни → приїзд рейсу до України).
+  const journeys = await prisma.journey.findMany({
+    where: { status: { not: 'cancelled' } },
+    select: {
+      id: true, status: true, country: true, departureDate: true, endDate: true, euReturnDate: true,
+      trips: { select: { direction: true, country: true, departureDate: true, arrivalDate: true } },
+    },
+  });
+  for (const j of journeys) {
+    const target = scheduleStatus(journeyWindow(j), now);
+    if (target !== j.status) {
+      await prisma.journey.update({ where: { id: j.id }, data: { status: target } });
+    }
+  }
 }

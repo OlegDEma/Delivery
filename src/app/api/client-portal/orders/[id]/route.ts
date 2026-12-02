@@ -19,6 +19,8 @@ import { writeAuditLog } from '@/lib/audit';
 import { isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { handoverAnswerText, readHandedOver } from '@/lib/parcels/handover-note';
 import type { Country } from '@/generated/prisma/enums';
+import { autoAdvanceTrips } from '@/lib/services/trip-status';
+import { ukrainianNamesError } from '@/lib/utils/ukrainian-name';
 
 /**
  * GET /api/client-portal/orders/[id]
@@ -38,6 +40,8 @@ export async function GET(
   if (!isUuid(id)) {
     return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
   }
+  // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
+  await autoAdvanceTrips();
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -200,6 +204,9 @@ export async function PUT(
   if (!(Number(body.declaredValue) > 0)) {
     return NextResponse.json({ error: 'Вкажіть оголошену вартість посилки' }, { status: 400 });
   }
+  // ТЗ docx 27.11.26: прізвище та ім'я — лише українською (і при редагуванні замовлення).
+  const nameError = ukrainianNamesError(body);
+  if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
   // ТЗ docx 26.10.26 (Україна→Європа): ТТН не обовʼязковий (Клієнт вводить його після
   // відправки), але введений номер — рівно 14 цифр НП.
   if (direction === 'ua_to_eu' && body.collectionMethod === 'external_shipping'

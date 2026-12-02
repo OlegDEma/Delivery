@@ -38,7 +38,7 @@ export async function POST(
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   }
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const lockedPay = await lockIfTripCompleted(parcel.tripId);
+  const lockedPay = await lockIfTripCompleted(parcel.tripId, guard.user.role);
   if (lockedPay) return lockedPay;
 
   // Reject duplicate payment — caller should DELETE existing one first.
@@ -117,7 +117,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   }
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const lockedCancel = await lockIfTripCompleted(parcel.tripId);
+  const lockedCancel = await lockIfTripCompleted(parcel.tripId, guard.user.role);
   if (lockedCancel) return lockedCancel;
 
   // Per ТЗ: «Доставлено» — фінальний статус. Скасування оплати після доставки

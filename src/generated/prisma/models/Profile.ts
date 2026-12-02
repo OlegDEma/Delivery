@@ -233,6 +233,7 @@ export type ProfileWhereInput = {
   pricingUpdates?: Prisma.PricingConfigListRelationFilter
   createdClaims?: Prisma.ClaimListRelationFilter
   createdPassengers?: Prisma.PassengerListRelationFilter
+  orderDrafts?: Prisma.ClientOrderDraftListRelationFilter
 }
 
 export type ProfileOrderByWithRelationInput = {
@@ -264,6 +265,7 @@ export type ProfileOrderByWithRelationInput = {
   pricingUpdates?: Prisma.PricingConfigOrderByRelationAggregateInput
   createdClaims?: Prisma.ClaimOrderByRelationAggregateInput
   createdPassengers?: Prisma.PassengerOrderByRelationAggregateInput
+  orderDrafts?: Prisma.ClientOrderDraftOrderByRelationAggregateInput
 }
 
 export type ProfileWhereUniqueInput = Prisma.AtLeast<{
@@ -298,6 +300,7 @@ export type ProfileWhereUniqueInput = Prisma.AtLeast<{
   pricingUpdates?: Prisma.PricingConfigListRelationFilter
   createdClaims?: Prisma.ClaimListRelationFilter
   createdPassengers?: Prisma.PassengerListRelationFilter
+  orderDrafts?: Prisma.ClientOrderDraftListRelationFilter
 }, "id" | "email">
 
 export type ProfileOrderByWithAggregationInput = {
@@ -359,6 +362,7 @@ export type ProfileCreateInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateInput = {
@@ -390,6 +394,7 @@ export type ProfileUncheckedCreateInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUpdateInput = {
@@ -421,6 +426,7 @@ export type ProfileUpdateInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateInput = {
@@ -452,6 +458,7 @@ export type ProfileUncheckedUpdateInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateManyInput = {
@@ -526,14 +533,14 @@ export type ProfileMinOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
 }
 
-export type ProfileNullableScalarRelationFilter = {
-  is?: Prisma.ProfileWhereInput | null
-  isNot?: Prisma.ProfileWhereInput | null
-}
-
 export type ProfileScalarRelationFilter = {
   is?: Prisma.ProfileWhereInput
   isNot?: Prisma.ProfileWhereInput
+}
+
+export type ProfileNullableScalarRelationFilter = {
+  is?: Prisma.ProfileWhereInput | null
+  isNot?: Prisma.ProfileWhereInput | null
 }
 
 export type StringFieldUpdateOperationsInput = {
@@ -554,6 +561,20 @@ export type BoolFieldUpdateOperationsInput = {
 
 export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
+}
+
+export type ProfileCreateNestedOneWithoutOrderDraftsInput = {
+  create?: Prisma.XOR<Prisma.ProfileCreateWithoutOrderDraftsInput, Prisma.ProfileUncheckedCreateWithoutOrderDraftsInput>
+  connectOrCreate?: Prisma.ProfileCreateOrConnectWithoutOrderDraftsInput
+  connect?: Prisma.ProfileWhereUniqueInput
+}
+
+export type ProfileUpdateOneRequiredWithoutOrderDraftsNestedInput = {
+  create?: Prisma.XOR<Prisma.ProfileCreateWithoutOrderDraftsInput, Prisma.ProfileUncheckedCreateWithoutOrderDraftsInput>
+  connectOrCreate?: Prisma.ProfileCreateOrConnectWithoutOrderDraftsInput
+  upsert?: Prisma.ProfileUpsertWithoutOrderDraftsInput
+  connect?: Prisma.ProfileWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ProfileUpdateToOneWithWhereWithoutOrderDraftsInput, Prisma.ProfileUpdateWithoutOrderDraftsInput>, Prisma.ProfileUncheckedUpdateWithoutOrderDraftsInput>
 }
 
 export type ProfileCreateNestedOneWithoutCreatedClientsInput = {
@@ -858,6 +879,146 @@ export type ProfileUpdateOneWithoutCreatedClaimsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ProfileUpdateToOneWithWhereWithoutCreatedClaimsInput, Prisma.ProfileUpdateWithoutCreatedClaimsInput>, Prisma.ProfileUncheckedUpdateWithoutCreatedClaimsInput>
 }
 
+export type ProfileCreateWithoutOrderDraftsInput = {
+  id: string
+  email: string
+  fullName: string
+  phone?: string | null
+  role?: $Enums.UserRole
+  avatarUrl?: string | null
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  createdClients?: Prisma.ClientCreateNestedManyWithoutCreatedByInput
+  assignedParcels?: Prisma.ParcelCreateNestedManyWithoutAssignedCourierInput
+  createdParcels?: Prisma.ParcelCreateNestedManyWithoutCreatedByInput
+  collectedParcels?: Prisma.ParcelCreateNestedManyWithoutCollectedByInput
+  assignedTrips?: Prisma.TripCreateNestedManyWithoutAssignedCourierInput
+  secondCourierTrips?: Prisma.TripCreateNestedManyWithoutSecondCourierInput
+  createdTrips?: Prisma.TripCreateNestedManyWithoutCreatedByInput
+  assignedJourneys?: Prisma.JourneyCreateNestedManyWithoutAssignedCourierInput
+  secondCourierJourneys?: Prisma.JourneyCreateNestedManyWithoutSecondCourierInput
+  createdJourneys?: Prisma.JourneyCreateNestedManyWithoutCreatedByInput
+  assignedRouteTasks?: Prisma.RouteTaskCreateNestedManyWithoutAssignedCourierInput
+  cashReceived?: Prisma.CashRegisterCreateNestedManyWithoutReceivedByInput
+  cashConfirmed?: Prisma.CashRegisterCreateNestedManyWithoutConfirmedByInput
+  statusChanges?: Prisma.ParcelStatusHistoryCreateNestedManyWithoutChangedByInput
+  scannedPlaces?: Prisma.ParcelPlaceCreateNestedManyWithoutScannedByInput
+  warehouseActions?: Prisma.WarehouseInventoryCreateNestedManyWithoutScannedByInput
+  pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
+  createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
+  createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+}
+
+export type ProfileUncheckedCreateWithoutOrderDraftsInput = {
+  id: string
+  email: string
+  fullName: string
+  phone?: string | null
+  role?: $Enums.UserRole
+  avatarUrl?: string | null
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  createdClients?: Prisma.ClientUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedParcels?: Prisma.ParcelUncheckedCreateNestedManyWithoutAssignedCourierInput
+  createdParcels?: Prisma.ParcelUncheckedCreateNestedManyWithoutCreatedByInput
+  collectedParcels?: Prisma.ParcelUncheckedCreateNestedManyWithoutCollectedByInput
+  assignedTrips?: Prisma.TripUncheckedCreateNestedManyWithoutAssignedCourierInput
+  secondCourierTrips?: Prisma.TripUncheckedCreateNestedManyWithoutSecondCourierInput
+  createdTrips?: Prisma.TripUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedJourneys?: Prisma.JourneyUncheckedCreateNestedManyWithoutAssignedCourierInput
+  secondCourierJourneys?: Prisma.JourneyUncheckedCreateNestedManyWithoutSecondCourierInput
+  createdJourneys?: Prisma.JourneyUncheckedCreateNestedManyWithoutCreatedByInput
+  assignedRouteTasks?: Prisma.RouteTaskUncheckedCreateNestedManyWithoutAssignedCourierInput
+  cashReceived?: Prisma.CashRegisterUncheckedCreateNestedManyWithoutReceivedByInput
+  cashConfirmed?: Prisma.CashRegisterUncheckedCreateNestedManyWithoutConfirmedByInput
+  statusChanges?: Prisma.ParcelStatusHistoryUncheckedCreateNestedManyWithoutChangedByInput
+  scannedPlaces?: Prisma.ParcelPlaceUncheckedCreateNestedManyWithoutScannedByInput
+  warehouseActions?: Prisma.WarehouseInventoryUncheckedCreateNestedManyWithoutScannedByInput
+  pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
+  createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+}
+
+export type ProfileCreateOrConnectWithoutOrderDraftsInput = {
+  where: Prisma.ProfileWhereUniqueInput
+  create: Prisma.XOR<Prisma.ProfileCreateWithoutOrderDraftsInput, Prisma.ProfileUncheckedCreateWithoutOrderDraftsInput>
+}
+
+export type ProfileUpsertWithoutOrderDraftsInput = {
+  update: Prisma.XOR<Prisma.ProfileUpdateWithoutOrderDraftsInput, Prisma.ProfileUncheckedUpdateWithoutOrderDraftsInput>
+  create: Prisma.XOR<Prisma.ProfileCreateWithoutOrderDraftsInput, Prisma.ProfileUncheckedCreateWithoutOrderDraftsInput>
+  where?: Prisma.ProfileWhereInput
+}
+
+export type ProfileUpdateToOneWithWhereWithoutOrderDraftsInput = {
+  where?: Prisma.ProfileWhereInput
+  data: Prisma.XOR<Prisma.ProfileUpdateWithoutOrderDraftsInput, Prisma.ProfileUncheckedUpdateWithoutOrderDraftsInput>
+}
+
+export type ProfileUpdateWithoutOrderDraftsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdClients?: Prisma.ClientUpdateManyWithoutCreatedByNestedInput
+  assignedParcels?: Prisma.ParcelUpdateManyWithoutAssignedCourierNestedInput
+  createdParcels?: Prisma.ParcelUpdateManyWithoutCreatedByNestedInput
+  collectedParcels?: Prisma.ParcelUpdateManyWithoutCollectedByNestedInput
+  assignedTrips?: Prisma.TripUpdateManyWithoutAssignedCourierNestedInput
+  secondCourierTrips?: Prisma.TripUpdateManyWithoutSecondCourierNestedInput
+  createdTrips?: Prisma.TripUpdateManyWithoutCreatedByNestedInput
+  assignedJourneys?: Prisma.JourneyUpdateManyWithoutAssignedCourierNestedInput
+  secondCourierJourneys?: Prisma.JourneyUpdateManyWithoutSecondCourierNestedInput
+  createdJourneys?: Prisma.JourneyUpdateManyWithoutCreatedByNestedInput
+  assignedRouteTasks?: Prisma.RouteTaskUpdateManyWithoutAssignedCourierNestedInput
+  cashReceived?: Prisma.CashRegisterUpdateManyWithoutReceivedByNestedInput
+  cashConfirmed?: Prisma.CashRegisterUpdateManyWithoutConfirmedByNestedInput
+  statusChanges?: Prisma.ParcelStatusHistoryUpdateManyWithoutChangedByNestedInput
+  scannedPlaces?: Prisma.ParcelPlaceUpdateManyWithoutScannedByNestedInput
+  warehouseActions?: Prisma.WarehouseInventoryUpdateManyWithoutScannedByNestedInput
+  pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
+  createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
+  createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+}
+
+export type ProfileUncheckedUpdateWithoutOrderDraftsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  fullName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdClients?: Prisma.ClientUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedParcels?: Prisma.ParcelUncheckedUpdateManyWithoutAssignedCourierNestedInput
+  createdParcels?: Prisma.ParcelUncheckedUpdateManyWithoutCreatedByNestedInput
+  collectedParcels?: Prisma.ParcelUncheckedUpdateManyWithoutCollectedByNestedInput
+  assignedTrips?: Prisma.TripUncheckedUpdateManyWithoutAssignedCourierNestedInput
+  secondCourierTrips?: Prisma.TripUncheckedUpdateManyWithoutSecondCourierNestedInput
+  createdTrips?: Prisma.TripUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedJourneys?: Prisma.JourneyUncheckedUpdateManyWithoutAssignedCourierNestedInput
+  secondCourierJourneys?: Prisma.JourneyUncheckedUpdateManyWithoutSecondCourierNestedInput
+  createdJourneys?: Prisma.JourneyUncheckedUpdateManyWithoutCreatedByNestedInput
+  assignedRouteTasks?: Prisma.RouteTaskUncheckedUpdateManyWithoutAssignedCourierNestedInput
+  cashReceived?: Prisma.CashRegisterUncheckedUpdateManyWithoutReceivedByNestedInput
+  cashConfirmed?: Prisma.CashRegisterUncheckedUpdateManyWithoutConfirmedByNestedInput
+  statusChanges?: Prisma.ParcelStatusHistoryUncheckedUpdateManyWithoutChangedByNestedInput
+  scannedPlaces?: Prisma.ParcelPlaceUncheckedUpdateManyWithoutScannedByNestedInput
+  warehouseActions?: Prisma.WarehouseInventoryUncheckedUpdateManyWithoutScannedByNestedInput
+  pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
+  createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+}
+
 export type ProfileCreateWithoutCreatedClientsInput = {
   id: string
   email: string
@@ -886,6 +1047,7 @@ export type ProfileCreateWithoutCreatedClientsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCreatedClientsInput = {
@@ -916,6 +1078,7 @@ export type ProfileUncheckedCreateWithoutCreatedClientsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCreatedClientsInput = {
@@ -962,6 +1125,7 @@ export type ProfileUpdateWithoutCreatedClientsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCreatedClientsInput = {
@@ -992,6 +1156,7 @@ export type ProfileUncheckedUpdateWithoutCreatedClientsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutAssignedJourneysInput = {
@@ -1022,6 +1187,7 @@ export type ProfileCreateWithoutAssignedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutAssignedJourneysInput = {
@@ -1052,6 +1218,7 @@ export type ProfileUncheckedCreateWithoutAssignedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutAssignedJourneysInput = {
@@ -1087,6 +1254,7 @@ export type ProfileCreateWithoutSecondCourierJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutSecondCourierJourneysInput = {
@@ -1117,6 +1285,7 @@ export type ProfileUncheckedCreateWithoutSecondCourierJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutSecondCourierJourneysInput = {
@@ -1152,6 +1321,7 @@ export type ProfileCreateWithoutCreatedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCreatedJourneysInput = {
@@ -1182,6 +1352,7 @@ export type ProfileUncheckedCreateWithoutCreatedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCreatedJourneysInput = {
@@ -1228,6 +1399,7 @@ export type ProfileUpdateWithoutAssignedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutAssignedJourneysInput = {
@@ -1258,6 +1430,7 @@ export type ProfileUncheckedUpdateWithoutAssignedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutSecondCourierJourneysInput = {
@@ -1299,6 +1472,7 @@ export type ProfileUpdateWithoutSecondCourierJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutSecondCourierJourneysInput = {
@@ -1329,6 +1503,7 @@ export type ProfileUncheckedUpdateWithoutSecondCourierJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutCreatedJourneysInput = {
@@ -1370,6 +1545,7 @@ export type ProfileUpdateWithoutCreatedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCreatedJourneysInput = {
@@ -1400,6 +1576,7 @@ export type ProfileUncheckedUpdateWithoutCreatedJourneysInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutAssignedTripsInput = {
@@ -1430,6 +1607,7 @@ export type ProfileCreateWithoutAssignedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutAssignedTripsInput = {
@@ -1460,6 +1638,7 @@ export type ProfileUncheckedCreateWithoutAssignedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutAssignedTripsInput = {
@@ -1495,6 +1674,7 @@ export type ProfileCreateWithoutSecondCourierTripsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutSecondCourierTripsInput = {
@@ -1525,6 +1705,7 @@ export type ProfileUncheckedCreateWithoutSecondCourierTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutSecondCourierTripsInput = {
@@ -1560,6 +1741,7 @@ export type ProfileCreateWithoutCreatedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCreatedTripsInput = {
@@ -1590,6 +1772,7 @@ export type ProfileUncheckedCreateWithoutCreatedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCreatedTripsInput = {
@@ -1636,6 +1819,7 @@ export type ProfileUpdateWithoutAssignedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutAssignedTripsInput = {
@@ -1666,6 +1850,7 @@ export type ProfileUncheckedUpdateWithoutAssignedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutSecondCourierTripsInput = {
@@ -1707,6 +1892,7 @@ export type ProfileUpdateWithoutSecondCourierTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutSecondCourierTripsInput = {
@@ -1737,6 +1923,7 @@ export type ProfileUncheckedUpdateWithoutSecondCourierTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutCreatedTripsInput = {
@@ -1778,6 +1965,7 @@ export type ProfileUpdateWithoutCreatedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCreatedTripsInput = {
@@ -1808,6 +1996,7 @@ export type ProfileUncheckedUpdateWithoutCreatedTripsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutCreatedPassengersInput = {
@@ -1838,6 +2027,7 @@ export type ProfileCreateWithoutCreatedPassengersInput = {
   warehouseActions?: Prisma.WarehouseInventoryCreateNestedManyWithoutScannedByInput
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCreatedPassengersInput = {
@@ -1868,6 +2058,7 @@ export type ProfileUncheckedCreateWithoutCreatedPassengersInput = {
   warehouseActions?: Prisma.WarehouseInventoryUncheckedCreateNestedManyWithoutScannedByInput
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCreatedPassengersInput = {
@@ -1914,6 +2105,7 @@ export type ProfileUpdateWithoutCreatedPassengersInput = {
   warehouseActions?: Prisma.WarehouseInventoryUpdateManyWithoutScannedByNestedInput
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCreatedPassengersInput = {
@@ -1944,6 +2136,7 @@ export type ProfileUncheckedUpdateWithoutCreatedPassengersInput = {
   warehouseActions?: Prisma.WarehouseInventoryUncheckedUpdateManyWithoutScannedByNestedInput
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutCollectedParcelsInput = {
@@ -1974,6 +2167,7 @@ export type ProfileCreateWithoutCollectedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCollectedParcelsInput = {
@@ -2004,6 +2198,7 @@ export type ProfileUncheckedCreateWithoutCollectedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCollectedParcelsInput = {
@@ -2039,6 +2234,7 @@ export type ProfileCreateWithoutCreatedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCreatedParcelsInput = {
@@ -2069,6 +2265,7 @@ export type ProfileUncheckedCreateWithoutCreatedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCreatedParcelsInput = {
@@ -2104,6 +2301,7 @@ export type ProfileCreateWithoutAssignedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutAssignedParcelsInput = {
@@ -2134,6 +2332,7 @@ export type ProfileUncheckedCreateWithoutAssignedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutAssignedParcelsInput = {
@@ -2180,6 +2379,7 @@ export type ProfileUpdateWithoutCollectedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCollectedParcelsInput = {
@@ -2210,6 +2410,7 @@ export type ProfileUncheckedUpdateWithoutCollectedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutCreatedParcelsInput = {
@@ -2251,6 +2452,7 @@ export type ProfileUpdateWithoutCreatedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCreatedParcelsInput = {
@@ -2281,6 +2483,7 @@ export type ProfileUncheckedUpdateWithoutCreatedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutAssignedParcelsInput = {
@@ -2322,6 +2525,7 @@ export type ProfileUpdateWithoutAssignedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutAssignedParcelsInput = {
@@ -2352,6 +2556,7 @@ export type ProfileUncheckedUpdateWithoutAssignedParcelsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutScannedPlacesInput = {
@@ -2382,6 +2587,7 @@ export type ProfileCreateWithoutScannedPlacesInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutScannedPlacesInput = {
@@ -2412,6 +2618,7 @@ export type ProfileUncheckedCreateWithoutScannedPlacesInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutScannedPlacesInput = {
@@ -2458,6 +2665,7 @@ export type ProfileUpdateWithoutScannedPlacesInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutScannedPlacesInput = {
@@ -2488,6 +2696,7 @@ export type ProfileUncheckedUpdateWithoutScannedPlacesInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutStatusChangesInput = {
@@ -2518,6 +2727,7 @@ export type ProfileCreateWithoutStatusChangesInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutStatusChangesInput = {
@@ -2548,6 +2758,7 @@ export type ProfileUncheckedCreateWithoutStatusChangesInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutStatusChangesInput = {
@@ -2594,6 +2805,7 @@ export type ProfileUpdateWithoutStatusChangesInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutStatusChangesInput = {
@@ -2624,6 +2836,7 @@ export type ProfileUncheckedUpdateWithoutStatusChangesInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutPricingUpdatesInput = {
@@ -2654,6 +2867,7 @@ export type ProfileCreateWithoutPricingUpdatesInput = {
   warehouseActions?: Prisma.WarehouseInventoryCreateNestedManyWithoutScannedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutPricingUpdatesInput = {
@@ -2684,6 +2898,7 @@ export type ProfileUncheckedCreateWithoutPricingUpdatesInput = {
   warehouseActions?: Prisma.WarehouseInventoryUncheckedCreateNestedManyWithoutScannedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutPricingUpdatesInput = {
@@ -2730,6 +2945,7 @@ export type ProfileUpdateWithoutPricingUpdatesInput = {
   warehouseActions?: Prisma.WarehouseInventoryUpdateManyWithoutScannedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutPricingUpdatesInput = {
@@ -2760,6 +2976,7 @@ export type ProfileUncheckedUpdateWithoutPricingUpdatesInput = {
   warehouseActions?: Prisma.WarehouseInventoryUncheckedUpdateManyWithoutScannedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutCashReceivedInput = {
@@ -2790,6 +3007,7 @@ export type ProfileCreateWithoutCashReceivedInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCashReceivedInput = {
@@ -2820,6 +3038,7 @@ export type ProfileUncheckedCreateWithoutCashReceivedInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCashReceivedInput = {
@@ -2855,6 +3074,7 @@ export type ProfileCreateWithoutCashConfirmedInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCashConfirmedInput = {
@@ -2885,6 +3105,7 @@ export type ProfileUncheckedCreateWithoutCashConfirmedInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCashConfirmedInput = {
@@ -2931,6 +3152,7 @@ export type ProfileUpdateWithoutCashReceivedInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCashReceivedInput = {
@@ -2961,6 +3183,7 @@ export type ProfileUncheckedUpdateWithoutCashReceivedInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUpsertWithoutCashConfirmedInput = {
@@ -3002,6 +3225,7 @@ export type ProfileUpdateWithoutCashConfirmedInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCashConfirmedInput = {
@@ -3032,6 +3256,7 @@ export type ProfileUncheckedUpdateWithoutCashConfirmedInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutAssignedRouteTasksInput = {
@@ -3062,6 +3287,7 @@ export type ProfileCreateWithoutAssignedRouteTasksInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutAssignedRouteTasksInput = {
@@ -3092,6 +3318,7 @@ export type ProfileUncheckedCreateWithoutAssignedRouteTasksInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutAssignedRouteTasksInput = {
@@ -3138,6 +3365,7 @@ export type ProfileUpdateWithoutAssignedRouteTasksInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutAssignedRouteTasksInput = {
@@ -3168,6 +3396,7 @@ export type ProfileUncheckedUpdateWithoutAssignedRouteTasksInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutWarehouseActionsInput = {
@@ -3198,6 +3427,7 @@ export type ProfileCreateWithoutWarehouseActionsInput = {
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutWarehouseActionsInput = {
@@ -3228,6 +3458,7 @@ export type ProfileUncheckedCreateWithoutWarehouseActionsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdClaims?: Prisma.ClaimUncheckedCreateNestedManyWithoutCreatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutWarehouseActionsInput = {
@@ -3274,6 +3505,7 @@ export type ProfileUpdateWithoutWarehouseActionsInput = {
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutWarehouseActionsInput = {
@@ -3304,6 +3536,7 @@ export type ProfileUncheckedUpdateWithoutWarehouseActionsInput = {
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdClaims?: Prisma.ClaimUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileCreateWithoutCreatedClaimsInput = {
@@ -3334,6 +3567,7 @@ export type ProfileCreateWithoutCreatedClaimsInput = {
   warehouseActions?: Prisma.WarehouseInventoryCreateNestedManyWithoutScannedByInput
   pricingUpdates?: Prisma.PricingConfigCreateNestedManyWithoutUpdatedByInput
   createdPassengers?: Prisma.PassengerCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileUncheckedCreateWithoutCreatedClaimsInput = {
@@ -3364,6 +3598,7 @@ export type ProfileUncheckedCreateWithoutCreatedClaimsInput = {
   warehouseActions?: Prisma.WarehouseInventoryUncheckedCreateNestedManyWithoutScannedByInput
   pricingUpdates?: Prisma.PricingConfigUncheckedCreateNestedManyWithoutUpdatedByInput
   createdPassengers?: Prisma.PassengerUncheckedCreateNestedManyWithoutCreatedByInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedCreateNestedManyWithoutProfileInput
 }
 
 export type ProfileCreateOrConnectWithoutCreatedClaimsInput = {
@@ -3410,6 +3645,7 @@ export type ProfileUpdateWithoutCreatedClaimsInput = {
   warehouseActions?: Prisma.WarehouseInventoryUpdateManyWithoutScannedByNestedInput
   pricingUpdates?: Prisma.PricingConfigUpdateManyWithoutUpdatedByNestedInput
   createdPassengers?: Prisma.PassengerUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUpdateManyWithoutProfileNestedInput
 }
 
 export type ProfileUncheckedUpdateWithoutCreatedClaimsInput = {
@@ -3440,6 +3676,7 @@ export type ProfileUncheckedUpdateWithoutCreatedClaimsInput = {
   warehouseActions?: Prisma.WarehouseInventoryUncheckedUpdateManyWithoutScannedByNestedInput
   pricingUpdates?: Prisma.PricingConfigUncheckedUpdateManyWithoutUpdatedByNestedInput
   createdPassengers?: Prisma.PassengerUncheckedUpdateManyWithoutCreatedByNestedInput
+  orderDrafts?: Prisma.ClientOrderDraftUncheckedUpdateManyWithoutProfileNestedInput
 }
 
 
@@ -3467,6 +3704,7 @@ export type ProfileCountOutputType = {
   pricingUpdates: number
   createdClaims: number
   createdPassengers: number
+  orderDrafts: number
 }
 
 export type ProfileCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3489,6 +3727,7 @@ export type ProfileCountOutputTypeSelect<ExtArgs extends runtime.Types.Extension
   pricingUpdates?: boolean | ProfileCountOutputTypeCountPricingUpdatesArgs
   createdClaims?: boolean | ProfileCountOutputTypeCountCreatedClaimsArgs
   createdPassengers?: boolean | ProfileCountOutputTypeCountCreatedPassengersArgs
+  orderDrafts?: boolean | ProfileCountOutputTypeCountOrderDraftsArgs
 }
 
 /**
@@ -3634,6 +3873,13 @@ export type ProfileCountOutputTypeCountCreatedPassengersArgs<ExtArgs extends run
   where?: Prisma.PassengerWhereInput
 }
 
+/**
+ * ProfileCountOutputType without action
+ */
+export type ProfileCountOutputTypeCountOrderDraftsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ClientOrderDraftWhereInput
+}
+
 
 export type ProfileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -3664,6 +3910,7 @@ export type ProfileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   pricingUpdates?: boolean | Prisma.Profile$pricingUpdatesArgs<ExtArgs>
   createdClaims?: boolean | Prisma.Profile$createdClaimsArgs<ExtArgs>
   createdPassengers?: boolean | Prisma.Profile$createdPassengersArgs<ExtArgs>
+  orderDrafts?: boolean | Prisma.Profile$orderDraftsArgs<ExtArgs>
   _count?: boolean | Prisma.ProfileCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["profile"]>
 
@@ -3724,6 +3971,7 @@ export type ProfileInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   pricingUpdates?: boolean | Prisma.Profile$pricingUpdatesArgs<ExtArgs>
   createdClaims?: boolean | Prisma.Profile$createdClaimsArgs<ExtArgs>
   createdPassengers?: boolean | Prisma.Profile$createdPassengersArgs<ExtArgs>
+  orderDrafts?: boolean | Prisma.Profile$orderDraftsArgs<ExtArgs>
   _count?: boolean | Prisma.ProfileCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ProfileIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -3751,6 +3999,7 @@ export type $ProfilePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     pricingUpdates: Prisma.$PricingConfigPayload<ExtArgs>[]
     createdClaims: Prisma.$ClaimPayload<ExtArgs>[]
     createdPassengers: Prisma.$PassengerPayload<ExtArgs>[]
+    orderDrafts: Prisma.$ClientOrderDraftPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -4175,6 +4424,7 @@ export interface Prisma__ProfileClient<T, Null = never, ExtArgs extends runtime.
   pricingUpdates<T extends Prisma.Profile$pricingUpdatesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Profile$pricingUpdatesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PricingConfigPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdClaims<T extends Prisma.Profile$createdClaimsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Profile$createdClaimsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ClaimPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdPassengers<T extends Prisma.Profile$createdPassengersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Profile$createdPassengersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PassengerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  orderDrafts<T extends Prisma.Profile$orderDraftsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Profile$orderDraftsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ClientOrderDraftPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -5059,6 +5309,30 @@ export type Profile$createdPassengersArgs<ExtArgs extends runtime.Types.Extensio
   take?: number
   skip?: number
   distinct?: Prisma.PassengerScalarFieldEnum | Prisma.PassengerScalarFieldEnum[]
+}
+
+/**
+ * Profile.orderDrafts
+ */
+export type Profile$orderDraftsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ClientOrderDraft
+   */
+  select?: Prisma.ClientOrderDraftSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ClientOrderDraft
+   */
+  omit?: Prisma.ClientOrderDraftOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ClientOrderDraftInclude<ExtArgs> | null
+  where?: Prisma.ClientOrderDraftWhereInput
+  orderBy?: Prisma.ClientOrderDraftOrderByWithRelationInput | Prisma.ClientOrderDraftOrderByWithRelationInput[]
+  cursor?: Prisma.ClientOrderDraftWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ClientOrderDraftScalarFieldEnum | Prisma.ClientOrderDraftScalarFieldEnum[]
 }
 
 /**

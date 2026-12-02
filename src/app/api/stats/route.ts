@@ -3,11 +3,14 @@ import { createClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { startOfKyivToday } from '@/lib/utils/tz';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
+import { autoAdvanceTrips } from '@/lib/services/trip-status';
 
 export async function GET() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
+  await autoAdvanceTrips();
 
   // "Today" in operational TZ (Europe/Kyiv), not server-local midnight — on Vercel
   // the server runs in UTC, so without this a parcel created at 01:30 Kyiv time
@@ -44,7 +47,7 @@ export async function GET() {
     ]);
     const dRecentParcels = tripIds.length ? await prisma.parcel.findMany({
       where: scope, take: 5, orderBy: { createdAt: 'desc' },
-      select: { id: true, internalNumber: true, journeyNumber: true, status: true, createdAt: true, createdSource: true, createdBy: { select: { role: true } }, receiver: { select: { lastName: true, firstName: true, phone: true } }, senderSnapshot: true, receiverSnapshot: true },
+      select: { id: true, internalNumber: true, journeyNumber: true, direction: true, npTtn: true, status: true, createdAt: true, createdSource: true, createdBy: { select: { role: true } }, receiver: { select: { lastName: true, firstName: true, phone: true } }, senderSnapshot: true, receiverSnapshot: true },
     }) : [];
     const dRecentActivity = tripIds.length ? await prisma.parcelStatusHistory.findMany({
       where: { parcel: { tripId: { in: tripIds } } }, take: 10, orderBy: { changedAt: 'desc' },
@@ -114,6 +117,8 @@ export async function GET() {
     select: {
       id: true,
       internalNumber: true, journeyNumber: true,
+      // ТЗ docx 27.11.26: ТТН після номера (Україна → Європа).
+      direction: true, npTtn: true,
       status: true,
       createdAt: true,
       // ТЗ docx 04.10.26: «Створена клієнтом/водієм/…».

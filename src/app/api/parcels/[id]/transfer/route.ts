@@ -24,7 +24,7 @@ export async function POST(
   }
 
   // ТЗ docx 03.11.26 (п.3): завершений рейс повністю заблоковано — жодних змін його даних.
-  const locked = await lockIfParcelTripCompleted(id);
+  const locked = await lockIfParcelTripCompleted(id, guard.user.role);
   if (locked) return locked;
 
   const res = await transferParcel({ parcelId: id, toTripId: body.tripId, userId: guard.user.userId, actor: 'staff' });

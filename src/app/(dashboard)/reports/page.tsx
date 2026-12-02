@@ -11,6 +11,7 @@ import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/const
 import { formatCurrency } from '@/lib/utils/format';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
+import { TRIP_STATUS_LABELS } from '@/lib/trips/schedule';
 
 interface WarehouseParcel {
   id: string;
@@ -324,7 +325,8 @@ export default function ReportsPage() {
                       <CardTitle className="text-base">
                         {r.trip.country} | {new Date(r.trip.departureDate).toLocaleDateString('uk-UA')}
                       </CardTitle>
-                      <Badge className="text-xs">{r.trip.status}</Badge>
+                      {/* ТЗ docx 27.11.26: статус рейсу — українською (раніше — код «in_progress»). */}
+                      <Badge className="text-xs">{TRIP_STATUS_LABELS[r.trip.status as keyof typeof TRIP_STATUS_LABELS] ?? r.trip.status}</Badge>
                     </div>
                     {r.trip.assignedCourier && (
                       <div className="text-xs text-gray-500">{r.trip.assignedCourier.fullName}</div>

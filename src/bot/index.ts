@@ -458,7 +458,7 @@ bot.callbackQuery('admin_trips', async (ctx) => {
 
   let text = '🚛 *Активні рейси:*\n\n';
   for (const t of trips) {
-    const status = t.status === 'in_progress' ? '🟡 В дорозі' : '🔵 Заплановано';
+    const status = t.status === 'in_progress' ? '🟡 В дорозі' : '🔵 Запланований';
     text += `${status} *${t.country}* ${t.direction === 'eu_to_ua' ? '→UA' : '←UA'}\n`;
     text += `   📅 ${formatDate(t.departureDate)} | 📦 ${t._count.parcels} пос.\n`;
     if (t.assignedCourier) text += `   👤 ${t.assignedCourier.fullName}\n`;

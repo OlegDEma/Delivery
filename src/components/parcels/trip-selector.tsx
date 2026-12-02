@@ -3,6 +3,8 @@
 import { COUNTRY_LABELS, type CountryCode } from '@/lib/constants/countries';
 import { formatDate } from '@/lib/utils/format';
 import { cn } from '@/lib/utils';
+// ТЗ docx 27.11.26: статус рейсу — автоматично за розкладом.
+import { effectiveTripStatus, formatSchedulePoint, tripWindow, TRIP_STATUS_LABELS } from '@/lib/trips/schedule';
 
 export interface TripOption {
   id: string;
@@ -10,6 +12,7 @@ export interface TripOption {
   country: string;
   direction: string;
   status: string;
+  arrivalDate?: string | null;
   assignedCourier?: { fullName: string } | null;
   _count?: { parcels: number };
 }
@@ -49,7 +52,7 @@ export function TripSelector({
         const departure = t.direction === 'eu_to_ua' ? t.country : 'UA';
         return (
           t.direction === direction &&
-          (t.status === 'planned' || t.status === 'in_progress') &&
+          ['planned', 'in_progress'].includes(effectiveTripStatus(t)) &&
           // ТЗ docx 21.07.26 (п.2): країна виїзду має збігатися з країною Відправника.
           (!senderCountry || departure === senderCountry)
         );
@@ -64,7 +67,7 @@ export function TripSelector({
     // ТЗ docx 21.07.26 (п.2): якщо рейси є в напрямку, але жоден не виїжджає з
     // країни Відправника — пояснюємо саме це, а не «немає рейсів узагалі».
     const hasDirectionTrips = trips.some(
-      t => t.direction === direction && (t.status === 'planned' || t.status === 'in_progress')
+      t => t.direction === direction && ['planned', 'in_progress'].includes(effectiveTripStatus(t))
     );
     const countryLabel = senderCountry
       ? (COUNTRY_LABELS[senderCountry as CountryCode] || senderCountry)
@@ -123,18 +126,19 @@ export function TripSelector({
               <span className={cn('font-semibold', compact ? 'text-xs' : 'text-sm')}>
                 {routeLabel}
               </span>
-              {t.status === 'in_progress' ? (
+              {effectiveTripStatus(t) === 'in_progress' ? (
                 <span className="text-[10px] font-medium uppercase tracking-wider text-yellow-700 bg-yellow-100 px-1.5 py-0.5 rounded">
-                  В дорозі
+                  {TRIP_STATUS_LABELS.in_progress}
                 </span>
               ) : (
                 <span className="text-[10px] font-medium uppercase tracking-wider text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">
-                  Заплановано
+                  {TRIP_STATUS_LABELS.planned}
                 </span>
               )}
             </div>
             <div className="text-xs text-gray-600">
-              📅 {formatDate(t.departureDate)}
+              {/* ТЗ docx 27.11.26: початок рейсу з годиною. */}
+              📅 {(() => { const w = tripWindow(t); return w ? formatSchedulePoint(w.start) : formatDate(t.departureDate); })()}
             </div>
             {t.assignedCourier && (
               <div className="text-xs text-gray-500 mt-0.5 truncate">

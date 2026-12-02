@@ -116,10 +116,10 @@ export default function CalendarPage() {
 
       {/* Legend */}
       <div className="flex flex-wrap gap-4 mt-3 text-xs text-gray-500">
-        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-blue-500" /> Заплановано</div>
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-blue-500" /> Запланований</div>
         <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-yellow-500" /> В дорозі</div>
-        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-green-500" /> Завершено</div>
-        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-red-500" /> Скасовано</div>
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-green-500" /> Завершений</div>
+        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded bg-red-500" /> Скасований</div>
       </div>
     </div>
   );

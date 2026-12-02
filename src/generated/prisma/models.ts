@@ -9,6 +9,7 @@
  * 🟢 You can import this file directly.
  */
 export type * from './models/Profile'
+export type * from './models/ClientOrderDraft'
 export type * from './models/Client'
 export type * from './models/ClientAddress'
 export type * from './models/Journey'

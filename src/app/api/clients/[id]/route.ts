@@ -232,7 +232,14 @@ export async function PATCH(
     if (lastName !== undefined) data.lastName = capitalize(lastName);
     if (middleName !== undefined) data.middleName = middleName ? capitalize(middleName) : null;
     if (country !== undefined) data.country = country || null;
-    if (notes !== undefined) data.notes = notes || null;
+    // ТЗ docx 27.11.26: «службова примітка» Клієнта (поле notes; бачать лише Працівники) —
+    // «таку примітку поки що може зробити лише Суперадмін».
+    if (notes !== undefined) {
+      if (guard.user.role !== 'super_admin') {
+        return NextResponse.json({ error: 'Службову примітку може змінювати лише Суперадмін' }, { status: 403 });
+      }
+      data.notes = typeof notes === 'string' && notes.trim() ? notes.trim().slice(0, 2000) : null;
+    }
 
     try {
       const updated = await prisma.client.update({

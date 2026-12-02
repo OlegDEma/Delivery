@@ -53,3 +53,12 @@ export function parcelNumberWithJourney(internalNumber: string, journeyNumber?: 
   const label = withoutOrdinal(internalNumber);
   return journeyNumber != null ? `${formatJourneyNumber(journeyNumber)} ${label}` : label;
 }
+
+/**
+ * ТЗ docx 27.11.26: «У списку посилок з України до Європи після нашого локального номера
+ * повинні через пробіл відображатися номери ТТН» — «028 59000123456789».
+ * Для Європа → Україна (і без ТТН) — номер як є.
+ */
+export function withNpTtn(localLabel: string, direction: string | null | undefined, npTtn: string | null | undefined): string {
+  return direction === 'ua_to_eu' && npTtn ? `${localLabel} ${npTtn}`.trim() : localLabel;
+}

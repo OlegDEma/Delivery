@@ -7,6 +7,9 @@ import { NoteText } from '@/components/shared/note-text';
 /**
  * ТЗ docx 19.11.26: «список посилок при видруку з середовища Рейсу повинен мати наступний
  * вигляд» — зразок клієнта: на кожну посилку запис із трьох рядків і п'яти граф.
+ * ТЗ docx 27.11.26: назви полів (шапку) прибрано; індекс — справа від міста (Отримувача і
+ * Відправника), № будинку — справа від вулиці, графи «N буд.» і «Поштовий код» — порожні;
+ * ваги — цілими числами без косої риски.
  *
  *   Номер    | Місто отримання     | Вулиця                          | N буд.   | Поштовий код
  *   посилки  | Телефон Отримувача  | Прізвище ім'я Отримувача  Варт. | Об'єм/   | Місто відправлення
@@ -50,6 +53,8 @@ export interface TripListRecord {
   volWeight: string;
   factWeight: string;
   senderCity: string;
+  /** ТЗ docx 27.11.26: індекс Відправника — справа від його міста. */
+  senderPostal?: string;
   senderPhone: string;
   payer: 'sender' | 'receiver';
 }
@@ -76,7 +81,8 @@ const PAGE_PT = 742.7 - 8;
  * рядках 3 × 17,8 pt, порожній — 53,4 pt, шапка 70,9 pt — беремо з невеликим запасом.
  */
 const BORDER_PT = 2.8;
-const HEAD_PT = 3 * HEAD_ROW_PT + 5;
+/** ТЗ docx 27.11.26: «забрати назви полів» — шапки таблиці більше немає. */
+const HEAD_PT = 0;
 
 // ── Ширини граф (см): разом 19 см = 21 − 2 × 1 см поля ─────────────────────
 const W_NUM = 1.6; // «106/3», «1001/10»
@@ -87,6 +93,11 @@ const W_C3 = 19 - W_NUM - W_C2 - W_C4 - W_C5; // вулиця / ПІБ / опи�
 const CELL_PAD_PX = 8; // 3pt × 2 з кожного боку + запас
 
 const cmToPx = (cm: number) => (cm / 2.54) * 96;
+
+/** ТЗ docx 27.11.26: «Rotterdam 3011 XZ», «Boompjes 320» — друге значення справа через пробіл. */
+function joinInline(main: string | undefined, extra: string | undefined): string {
+  return [main, extra].map((v) => (v || '').trim()).filter(Boolean).join(' ');
+}
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 function textWidthPx(text: string): number {
@@ -258,26 +269,6 @@ export function TripParcelListSheets({ title, rows }: { title: string; rows: Tri
                 <col style={{ width: `${W_C4}cm` }} />
                 <col style={{ width: `${W_C5}cm` }} />
               </colgroup>
-              <thead>
-                <tr>
-                  <th rowSpan={3} className="c-num">Номер посилки</th>
-                  <th>Місто отримання</th>
-                  <th>Вулиця</th>
-                  <th className="c-w">N буд.</th>
-                  <th>Поштовий код</th>
-                </tr>
-                <tr>
-                  <th>Телефон Отримувача</th>
-                  <th><div className="split"><span className="one">Прізвище ім&apos;я Отримувача</span><span className="cost">Вартість</span></div></th>
-                  <th rowSpan={2} className="c-w">Об&apos;єм вага/ Факт вага</th>
-                  <th>Місто відправлення</th>
-                </tr>
-                <tr>
-                  <th>Примітка</th>
-                  <th>Опис місця (місць)</th>
-                  <th>Номер Відправника</th>
-                </tr>
-              </thead>
               {sheet.rows.map((row) => {
                 if (row.kind === 'ghost') {
                   return (
@@ -296,10 +287,12 @@ export function TripParcelListSheets({ title, rows }: { title: string; rows: Tri
                   <tbody key={row.key} className="rec">
                     <tr>
                       <td rowSpan={2 + lay.lowerRows} className="num"><div className="one" data-fit="" data-label={`${row.label} — номер`}>{row.num}</div></td>
-                      <td className="r1"><div className="one" data-fit="" data-label={`${row.label} — місто`}>{row.destCity}</div></td>
-                      <td className="r1"><div className="one" data-fit="" data-label={`${row.label} — вулиця`}>{row.street}</div></td>
-                      <td className="r1 w"><div className="one" data-fit="">{row.building}</div></td>
-                      <td className="r1"><div className="one" data-fit="">{row.postal}</div></td>
+                      {/* ТЗ docx 27.11.26: індекс — справа від назви міста, № будинку — справа від
+                          назви вулиці; звільнені графи (№ буд., індекс) — порожні. */}
+                      <td className="r1"><div className="one" data-fit="" data-label={`${row.label} — місто`}>{joinInline(row.destCity, row.postal)}</div></td>
+                      <td className="r1"><div className="one" data-fit="" data-label={`${row.label} — вулиця`}>{joinInline(row.street, row.building)}</div></td>
+                      <td className="r1 w"></td>
+                      <td className="r1"></td>
                     </tr>
                     <tr>
                       <td className="r1">
@@ -314,9 +307,10 @@ export function TripParcelListSheets({ title, rows }: { title: string; rows: Tri
                         </div>
                       </td>
                       <td rowSpan={1 + lay.lowerRows} className="w">
-                        {(row.volWeight || row.factWeight) && <>{row.volWeight}/<br />{row.factWeight}</>}
+                        {/* ТЗ docx 27.11.26: без косої риски між об'ємною і фактичною вагою. */}
+                        {(row.volWeight || row.factWeight) && <>{row.volWeight}<br />{row.factWeight}</>}
                       </td>
-                      <td className="r1"><div className="one" data-fit="" data-label={`${row.label} — місто відправлення`}>{row.senderCity}</div></td>
+                      <td className="r1"><div className="one" data-fit="" data-label={`${row.label} — місто відправлення`}>{joinInline(row.senderCity, row.senderPostal)}</div></td>
                     </tr>
                     <tr>
                       <td rowSpan={lay.lowerRows} className="multi">

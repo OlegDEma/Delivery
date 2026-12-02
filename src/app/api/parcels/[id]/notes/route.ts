@@ -37,7 +37,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const parcel = await loadParcel(id);
   if (!parcel) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   // ТЗ docx 03.11.26 (п.3): у завершеному рейсі — жодних змін.
-  const locked = await lockIfParcelTripCompleted(id);
+  const locked = await lockIfParcelTripCompleted(id, guard.user.role);
   if (locked) return locked;
 
   const body: { text?: unknown } | null = await request.json().catch(() => null);
@@ -62,7 +62,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const parcel = await loadParcel(id);
   if (!parcel) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
-  const locked = await lockIfParcelTripCompleted(id);
+  const locked = await lockIfParcelTripCompleted(id, guard.user.role);
   if (locked) return locked;
 
   const body: { entryId?: unknown; text?: unknown } | null = await request.json().catch(() => null);

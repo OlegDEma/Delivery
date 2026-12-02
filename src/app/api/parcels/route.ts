@@ -12,6 +12,7 @@ import { logger } from '@/lib/logger';
 import { kyivDateRange } from '@/lib/utils/tz';
 import type { Prisma } from '@/generated/prisma/client';
 import type { Country, DeliveryMethod, ParcelStatus } from '@/generated/prisma/enums';
+import { autoAdvanceTrips } from '@/lib/services/trip-status';
 
 /**
  * Upsert a ClientAddress for parcel creation.
@@ -124,6 +125,8 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
   const currentUserId = guard.user.userId;
   const currentRole = guard.user.role;
+  // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
+  await autoAdvanceTrips();
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status');
@@ -390,8 +393,12 @@ export async function POST(request: NextRequest) {
     // ТЗ docx 04.10.26: «посилка автоматично прив'язується до найближчого наявного
     // рейсу». Форма підставляє рейс сама, але Водій бачить лише рейси своїх
     // поїздок — тож якщо рейс не передано (і не «Без рейсу»), добираємо на сервері.
+    // ТЗ docx 27.11.26: «При створенні посилки будь ким посилка автоматично повинна бути
+    // прив'язана до найближчої актуальної поїздки» (форма Працівника рейсу більше не обирає).
+    // Працівнику доступний і рейс «В дорозі»; статуси — свіжі, за розкладом.
     let tripId = parsed.tripId ?? null;
     if (!tripId && !withoutTrip) {
+      await autoAdvanceTrips();
       const [sAddr, rAddr] = await Promise.all([
         senderAddressId ? prisma.clientAddress.findUnique({ where: { id: senderAddressId }, select: { country: true } }) : null,
         receiverAddressId ? prisma.clientAddress.findUnique({ where: { id: receiverAddressId }, select: { country: true } }) : null,
