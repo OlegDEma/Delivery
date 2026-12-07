@@ -11,8 +11,8 @@ export function ClientServiceNote({ note, compact = false }: { note: string | nu
       ? 'mt-1 text-[11px] text-yellow-900 bg-yellow-100 border border-yellow-300 rounded px-1.5 py-0.5'
       : 'text-xs text-yellow-900 bg-yellow-50 border border-yellow-300 rounded px-2 py-1.5'}
     >
-      <span className="font-semibold">Службова примітка:</span>{' '}
-      <span className="whitespace-pre-wrap">{text}</span>
+      {/* ТЗ docx 05.12.26: слова «Службова примітка» прибрано — лише сам текст (жовте поле). */}
+      <span className="whitespace-pre-wrap" title="Службова примітка (бачать лише Працівники)">{text}</span>
     </div>
   );
 }

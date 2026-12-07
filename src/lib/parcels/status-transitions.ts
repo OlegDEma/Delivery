@@ -51,7 +51,9 @@ export const STATUS_TRANSITIONS: Record<ParcelStatusType, ParcelStatusType[]> = 
   // ---- EU → UA ----
   accepted_for_transport_to_ua: ['in_transit_to_ua'],
   at_eu_warehouse: [],
-  in_transit_to_ua: ['at_nova_poshta', 'delivered_ua'],
+  // ТЗ docx 27.11.26 (відповідь клієнта 03.12): після приїзду — «На складі у Львові» (сам, коли
+  // завершився рейс до України, або вручну Суперадміном для вибраних посилок рейсу).
+  in_transit_to_ua: ['at_lviv_warehouse', 'at_nova_poshta', 'delivered_ua'],
   // Технічний статус (рейс EU→UA завершено) — лишаємо вихід, щоб посилки не застрягли.
   at_lviv_warehouse: ['at_nova_poshta', 'delivered_ua'],
   at_nova_poshta: [],

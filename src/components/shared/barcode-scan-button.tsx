@@ -4,6 +4,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, X } from 'lucide-react';
 import { extractNpTtn, decodeImageFile, decodeVideoFrame, createLiveTtnOcr, type LiveTtnOcr } from '@/lib/utils/barcode-decode';
+import type { NpSenderFromLabel, LiveSenderOcr } from '@/lib/utils/np-waybill-ocr';
+
+/**
+ * ТЗ docx 05.12.26: «Раніше сам номер ТТН сканувався швидко і чітко» — розпізнавання цифр (OCR)
+ * забирало процесор телефону в пошуку штрихкоду. Тепер цифри розпізнаються лише якщо штрихкод
+ * не прочитався за OCR_FALLBACK_AFTER_MS.
+ */
+const OCR_FALLBACK_AFTER_MS = 3000;
+
+/**
+ * ТЗ docx 05.12.26: другий крок у тому ж вікні — дані Відправника з наклейки. `needSender` —
+ * батько після номера ТТН перевіряє посилку й дані Нової пошти і каже, чи потрібен блок
+ * «ВІДПРАВНИК» з наклейки (НП не віддала ПІБ/телефон); `onSender` — прочитані дані.
+ */
+export interface SenderStep {
+  needSender: (ttn: string) => Promise<boolean>;
+  onSender: (data: NpSenderFromLabel) => void;
+}
 
 export { extractNpTtn };
 
@@ -99,7 +117,7 @@ function permanentCameraHint(): string {
   }
   return 'Щоб браузер більше не питав дозволу на камеру: натисніть значок ліворуч від адреси сайту і дозвольте камеру назавжди.';
 }
-export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН' }: { onResult: (ttn: string, frame?: Blob | null) => void; label?: string }) {
+export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН', senderStep }: { onResult: (ttn: string, frame?: Blob | null) => void; label?: string; senderStep?: SenderStep }) {
   // 'live' — сканування камерою наживо; 'photo' — запасний шлях: знімок накладної.
   const [mode, setMode] = useState<null | 'live' | 'photo'>(null);
   const open = mode !== null;
@@ -111,9 +129,14 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
   // ТЗ docx 26.11.26: підказка про постійний дозвіл на камеру (коли його немає).
   const [permHint, setPermHint] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // ТЗ docx 05.12.26: етапи — номер ТТН → перевірка в НП → блок «ВІДПРАВНИК» з наклейки.
+  const [phase, setPhase] = useState<'ttn' | 'checking' | 'sender'>('ttn');
+  const [foundTtn, setFoundTtn] = useState('');
 
   function close() {
     setMode(null);
+    setPhase('ttn');
+    setFoundTtn('');
   }
 
   function accept(text: string, frame?: Blob | null): boolean {
@@ -122,10 +145,51 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
       setError(`Розпізнано «${text.slice(0, 40)}», але це не номер ТТН (14 цифр). Спробуйте ще раз.`);
       return false;
     }
+    if (senderStep && mode === 'live') {
+      // Вікно не закриваємо: батько перевіряє посилку й Нову пошту; якщо ПІБ/телефону там
+      // немає — у цьому ж вікні читаємо блок «ВІДПРАВНИК» з наклейки.
+      setFoundTtn(ttn);
+      setPhase('checking');
+      senderStep.needSender(ttn)
+        .then((need) => { if (need) setPhase('sender'); else close(); })
+        .catch(() => close());
+      return true;
+    }
     onResult(ttn, frame ?? null);
     close();
     return true;
   }
+
+  // ТЗ docx 05.12.26: другий крок — блок «ВІДПРАВНИК» з кадрів камери (поки не знайдено
+  // телефон або ПІБ). Камера та сама — потік уже відкритий.
+  useEffect(() => {
+    if (phase !== 'sender' || !senderStep) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ocr: LiveSenderOcr | null = null;
+    (async () => {
+      try {
+        const m = await import('@/lib/utils/np-waybill-ocr');
+        ocr = await m.createLiveSenderOcr();
+        if (stopped) { ocr.terminate(); return; }
+        const tick = async () => {
+          if (stopped) return;
+          const video = videoRef.current;
+          const res = video && video.readyState >= 2 ? await ocr!.recognize(video).catch(() => null) : null;
+          if (stopped) return;
+          if (res && (res.phone || res.lastName)) {
+            senderStep.onSender(res);
+            close();
+            return;
+          }
+          timer = setTimeout(tick, 800);
+        };
+        tick();
+      } catch { /* рушій не завантажився — лишається «Пропустити» */ }
+    })();
+    return () => { stopped = true; if (timer) clearTimeout(timer); ocr?.terminate(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   // Повний кадр відео (для читання блоку «Відправник» з наклейки).
   function grabFrame(video: HTMLVideoElement): Promise<Blob | null> {
@@ -153,6 +217,11 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     async function finish(text: string, video: HTMLVideoElement) {
       if (done || stopped) return;
       done = true;
+      // ТЗ docx 05.12.26: рушій цифр більше не потрібен — звільняємо пам'ять телефону до
+      // другого кроку (блок «ВІДПРАВНИК» читає окремий рушій).
+      const o = ocr;
+      ocr = null;
+      o?.terminate();
       const shot = await grabFrame(video).catch(() => null);
       if (!stopped) accept(text, shot);
     }
@@ -178,6 +247,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
         if (text && extractNpTtn(text)) { await finish(text, video); return; }
         if (text) setHint(`Бачу код «${text.slice(0, 30)}», але це не ТТН — наведіть на штрихкод або номер накладної.`);
         // Раз на ~2,5 с — розпізнавання надрукованих цифр (у фоні, штрихкод шукаємо далі).
+        // ТЗ docx 05.12.26: перший раз — лише через OCR_FALLBACK_AFTER_MS без штрихкоду.
         if (Date.now() - lastOcrAt > 2500) runOcr(video);
       }
       timer = setTimeout(loop, 250);
@@ -211,7 +281,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
         createLiveTtnOcr()
           .then((o) => { if (stopped) o.terminate(); else ocr = o; })
           .catch(() => {});
-        lastOcrAt = Date.now();
+        lastOcrAt = Date.now() + OCR_FALLBACK_AFTER_MS - 2500;
         loop();
       } catch {
         if (!stopped) {
@@ -263,7 +333,10 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" role="dialog" aria-label="Сканування ТТН">
           <div className="bg-white rounded-lg p-3 w-full max-w-md space-y-2">
             <div className="flex items-center justify-between">
-              <div className="font-medium text-sm">Наведіть камеру на накладну Нової пошти</div>
+              <div className="font-medium text-sm">
+                {phase === 'ttn' ? 'Наведіть камеру на накладну Нової пошти'
+                  : `ТТН ${foundTtn} зчитано ✓`}
+              </div>
               <button type="button" onClick={close} aria-label="Закрити" className="p-1 text-gray-500 hover:text-gray-800">
                 <X className="w-4 h-4" />
               </button>
@@ -274,10 +347,25 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
               {/* Приціл: штрихкод / номер — усередині рамки. */}
               <div className="absolute left-[5%] right-[5%] top-[20%] bottom-[20%] border-2 border-white/80 rounded pointer-events-none" />
             </div>
-            <p className="text-xs text-gray-500">
-              Номер ТТН розпізнається сам — тримайте штрихкод або номер (14 цифр) у рамці, 15–20 см від
-              камери. Щоб одразу заповнились і дані Відправника, у кадрі має бути й блок «ВІДПРАВНИК».
-            </p>
+            {phase === 'ttn' && (
+              <p className="text-xs text-gray-500">
+                Номер ТТН розпізнається сам — тримайте штрихкод або номер (14 цифр) у рамці, 15–20 см від камери.
+              </p>
+            )}
+            {phase === 'checking' && (
+              <p className="text-xs text-blue-700">Перевіряю посилку і дані Нової пошти…</p>
+            )}
+            {/* ТЗ docx 05.12.26: другий крок — блок «ВІДПРАВНИК» з наклейки. */}
+            {phase === 'sender' && (
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-blue-800 bg-blue-50 rounded px-2 py-1.5">
+                  Нова пошта не віддала ПІБ і телефон Відправника. Наведіть камеру на блок «ВІДПРАВНИК»
+                  на наклейці (ім&apos;я і телефон — у рамці, рівно, без відблисків).
+                </p>
+                <p className="text-xs text-gray-500">Читаю текст… Уперше — до півхвилини.</p>
+                <Button type="button" size="sm" variant="outline" onClick={close}>Пропустити — впишу вручну</Button>
+              </div>
+            )}
             {permHint && <p className="text-xs text-blue-800 bg-blue-50 rounded px-2 py-1.5" data-testid="camera-permanent-hint">{permHint}</p>}
             </>) : (
               <p className="text-xs text-gray-500">

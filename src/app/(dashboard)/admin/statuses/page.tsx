@@ -15,6 +15,9 @@ const FLOW: ParcelStatusType[] = [
   'draft',
   'accepted_for_transport_to_ua',
   'in_transit_to_ua',
+  // ТЗ docx 27.11.26 (відповідь клієнта 03.12): після приїзду до Львова — «На складі у Львові»,
+  // далі «На Новій пошті» (сам, щойно в посилку введено ТТН Нової пошти).
+  'at_lviv_warehouse',
   'accepted_for_transport_to_eu',
   'in_transit_to_eu',
 ];

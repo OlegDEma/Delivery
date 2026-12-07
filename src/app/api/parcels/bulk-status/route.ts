@@ -4,7 +4,7 @@ import type { ParcelStatus } from '@/generated/prisma/client';
 import { requireStaff } from '@/lib/auth/guards';
 import { isAllowedTransition, isTerminal } from '@/lib/parcels/status-transitions';
 import { snapshotParcelParties } from '@/lib/parcels/party-snapshot';
-import type { ParcelStatusType } from '@/lib/constants/statuses';
+import { STATUS_LABELS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { ROLES } from '@/lib/constants/roles';
 import { logger } from '@/lib/logger';
 import { purgeParcelPhotos, PHOTO_PURGE_STATUSES } from '@/lib/services/parcel-photos';
@@ -64,7 +64,8 @@ export async function POST(request: NextRequest) {
     if (blocked.length > 0) {
       logger.warn('parcels.bulk_status.blocked', { count: blocked.length, target: status, userId: user.id });
       return NextResponse.json({
-        error: `Не дозволено: ${blocked.length} посилок не можуть перейти в "${status}" з поточного статусу`,
+        // ТЗ docx 27.11.26 (відповідь 03.12): назва статусу — українською, а не код («at_lviv_warehouse»).
+        error: `Не дозволено: ${blocked.length} посилок не можуть перейти в «${STATUS_LABELS[status as ParcelStatusType] ?? status}» з поточного статусу`,
         blocked: blocked.slice(0, 20),
       }, { status: 400 });
     }

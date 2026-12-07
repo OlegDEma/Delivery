@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ClientCreateForm, type ClientCreateMeta } from './client-create-form';
 import { ClientServiceNote } from './client-service-note';
+import { ReceiverSheetScanButton } from './receiver-sheet-scan-button';
+import type { ReceiverFromSheet } from '@/lib/utils/receiver-sheet-ocr';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { isAddressOnSide } from '@/lib/utils/pricing-flags';
 import { phoneQueryCompleteness } from '@/lib/utils/phone';
@@ -107,6 +109,10 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  // ТЗ docx 26.11.26 + відповідь клієнта 03.12.26: дані з листка Отримувача («Сканувати листок»)
+  // — форма створення перевідкривається вже заповненою (key — щоб підхопила нові значення).
+  const [sheetData, setSheetData] = useState<ReceiverFromSheet | null>(null);
+  const [sheetKey, setSheetKey] = useState(0);
   // Per ТЗ: при знаходженні клієнта в пошуку відкривається ТА САМА форма, що
   // й при «+», заповнена даними з останньої відправки. Кнопка «Зберегти»
   // підтверджує актуальність або зберігає правки.
@@ -274,6 +280,7 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
   function handleClientCreated(client: ClientResult, meta?: ClientCreateMeta) {
     confirmedRef.current = true;
     setShowCreateDialog(false);
+    setSheetData(null);
     setQuery('');
     onSelect(client, meta);
   }
@@ -489,25 +496,49 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
       </>
       )}
 
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+      <Dialog open={showCreateDialog} onOpenChange={(o) => { setShowCreateDialog(o); if (!o) setSheetData(null); }}>
         {/* ТЗ docx 04.11.26 (п.1): нового клієнта починаємо з «Прізвище». */}
         <DialogContent className="max-h-[90vh] overflow-y-auto" initialFocus={dialogInitialFocus(createFormRef)} finalFocus={dialogFinalFocus}>
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="flex flex-wrap items-center gap-3 pr-6">
               {/* Per ТЗ: «вкладка Новий клієнт ... має називатись "Отримувач"
                   замість "Новий клієнт"» (analogously для Відправника). */}
               {role === 'receiver' ? 'Отримувач' : role === 'sender' ? 'Відправник' : 'Новий клієнт'}
+              {/* ТЗ docx 26.11.26 + відповідь клієнта 03.12.26: «Сканувати листок» — праворуч від
+                  «Отримувач» (друковані літери). */}
+              {role === 'receiver' && (
+                <ReceiverSheetScanButton
+                  side={side}
+                  onResult={(d) => { setSheetData(d); setSheetKey((k) => k + 1); }}
+                />
+              )}
             </DialogTitle>
           </DialogHeader>
+          {sheetData && (
+            <div className="text-xs rounded border border-green-200 bg-green-50 text-green-800 px-2 py-1.5">
+              Дані з листка заповнено — перевірте їх і збережіть.
+            </div>
+          )}
           <ClientCreateForm
+            key={sheetKey}
             formRef={createFormRef}
             onSuccess={handleClientCreated}
-            onCancel={() => setShowCreateDialog(false)}
-            initialPhone={prefill?.phone || getInitialPhone()}
+            onCancel={() => { setShowCreateDialog(false); setSheetData(null); }}
+            initialPhone={sheetData?.phone || prefill?.phone || getInitialPhone()}
             direction={direction}
             role={role}
             // ТЗ docx 21.08.26: дані ручної адреси з Маршрутного листа.
-            prefillAddress={prefill || undefined}
+            // ТЗ docx 26.11.26: або дані з листка Отримувача.
+            prefillAddress={sheetData ? {
+              lastName: sheetData.lastName ?? undefined,
+              firstName: sheetData.firstName ?? undefined,
+              middleName: sheetData.middleName ?? undefined,
+              country: sheetData.country ?? undefined,
+              city: sheetData.city ?? undefined,
+              street: sheetData.street ?? undefined,
+              building: sheetData.building ?? undefined,
+              postalCode: sheetData.postalCode ?? undefined,
+            } : prefill || undefined}
           />
         </DialogContent>
       </Dialog>
@@ -524,8 +555,6 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
               </span>
             </DialogTitle>
           </DialogHeader>
-          {/* ТЗ docx 27.11.26: службова примітка — і у вікні підтвердження знайденого клієнта. */}
-          {editCandidate?.notes && <ClientServiceNote note={editCandidate.notes} />}
           {editCandidate && (
             <ClientCreateForm
               formRef={editFormRef}

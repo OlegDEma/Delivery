@@ -18,6 +18,9 @@ import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
 import { withCountryCode, detectCountryByPhone } from '@/lib/utils/phone';
 import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 import { handleFlowEnter, focusNextFlowLater } from '@/lib/ui/focus-flow';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuth } from '@/lib/hooks/use-auth';
+import { ClientServiceNote } from '@/components/clients/client-service-note';
 
 /**
  * ТЗ (docx 14.05.26 §a): при «Виклик кур'єра» у формі Відправника оператор
@@ -88,6 +91,8 @@ interface ClientCreateFormProps {
     lastName: string;
     middleName: string | null;
     country: string | null;
+    /** ТЗ docx 27.11.26 / 05.12.26: службова примітка (лише для Працівників). */
+    notes?: string | null;
     addresses: {
       id: string;
       country: string;
@@ -192,6 +197,13 @@ export function ClientCreateForm({
   const [firstName, setFirstName] = useState(initialData?.firstName || prefillAddress?.firstName || '');
   const [lastName, setLastName] = useState(initialData?.lastName || prefillAddress?.lastName || '');
   const [middleName, setMiddleName] = useState(initialData?.middleName || prefillAddress?.middleName || '');
+  // ТЗ docx 05.12.26: «Поле “Службова примітка” повинно бути присутнє зразу у формі створення
+  // Нового Клієнта. Десь з самого початку. Напис “Службова примітка” має бути у відповідному полі
+  // і замінятися введеною інформацією» (підказка в полі, без окремої назви). Вводить/змінює лише
+  // Суперадмін (ТЗ 27.11.26), іншим Працівникам примітка лише показується.
+  const { role: userRole } = useAuth();
+  const canEditNote = userRole === 'super_admin';
+  const [notes, setNotes] = useState(initialData?.notes ?? '');
   const [country, setCountry] = useState<CountryCode>(initialCountry);
   const [deliveryMethodState, setDeliveryMethod] = useState<'address' | 'np_warehouse' | 'pickup_point'>(
     (initialAddr?.deliveryMethod as 'address' | 'np_warehouse' | 'pickup_point') || prefillAddress?.deliveryMethod || 'address'
@@ -285,6 +297,19 @@ export function ClientCreateForm({
   const effectivePointId = selectedPointId || defaultPoint?.id || '';
   const effectivePickupText = pickupPointText || (defaultPoint ? pointLabel(defaultPoint) : '');
   const effectivePostalCode = postalCode || defaultPoint?.postalCode || '';
+
+  // ТЗ docx 05.12.26 (п.2): «При введенні коду країни у номері телефону у формі Відправника
+  // автоматично повинна відображатись така ж країна у відповідному полі» (+43 → Австрія,
+  // +31 → Нідерланди, +380 → Україна). Код, якого немає серед наших країн, країну не міняє.
+  function handlePhoneChange(next: string) {
+    setPhone(next);
+    if (role !== 'sender' || countryLocked) return;
+    const byPhone = detectCountryByPhone(next) as CountryCode | null;
+    if (byPhone && byPhone !== country && byPhone in COUNTRY_LABELS) {
+      setCountry(byPhone);
+      if (byPhone !== 'UA' && typeof window !== 'undefined') localStorage.setItem('parcel:lastEuCountry', byPhone);
+    }
+  }
 
   // Чи показувати питання про кількість посилок: відправник + «Виклик
   // кур'єра» (для нього address = виклик кур'єра, а не адресна доставка).
@@ -436,7 +461,10 @@ export function ClientCreateForm({
         let targetId = initialData.id;
         let resolvedToOwner = false;
 
-        if (phoneChanged || nameChanged || countryChanged) {
+        // ТЗ docx 05.12.26: службову примітку можна ввести/змінити і тут (лише Суперадмін).
+        const notesChanged = canEditNote && notes.trim() !== (initialData.notes ?? '').trim();
+
+        if (phoneChanged || nameChanged || countryChanged || notesChanged) {
           const r = await fetch(`/api/clients/${initialData.id}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
@@ -446,6 +474,7 @@ export function ClientCreateForm({
               ...(nameChanged ? { firstName, lastName, middleName: middleName || null } : {}),
               // ТЗ docx 21.07.26 (п.1): синхронізуємо Client.country при зміні.
               ...(countryChanged ? { country } : {}),
+              ...(notesChanged ? { notes: notes.trim() } : {}),
             }),
           });
           if (!r.ok) {
@@ -536,6 +565,8 @@ export function ClientCreateForm({
           middleName: middleName || undefined,
           country,
           address,
+          // ТЗ docx 05.12.26: службова примітка одразу при створенні (лише Суперадмін).
+          ...(canEditNote && notes.trim() ? { notes: notes.trim() } : {}),
         }),
       });
 
@@ -587,11 +618,26 @@ export function ClientCreateForm({
   return (
     // ТЗ docx 04.11.26 (п.1): Enter / «Далі» переводить курсор за алгоритмом (data-flow).
     <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFlowEnter} className="space-y-3">
+      {/* ТЗ docx 05.12.26: службова примітка — на самому початку форми; «Службова примітка» —
+          підказкою в полі (зникає, щойно вводять текст). */}
+      {canEditNote ? (
+        <Textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Службова примітка"
+          aria-label="Службова примітка"
+          rows={2}
+          maxLength={2000}
+          className="bg-yellow-50 border-yellow-300 placeholder:text-yellow-700/70"
+        />
+      ) : (
+        <ClientServiceNote note={initialData?.notes} />
+      )}
       <PhoneInput
         label="Телефон"
         required
         value={phone}
-        onChange={setPhone}
+        onChange={handlePhoneChange}
         defaultCountry={initialCountry}
       />
       <div className="grid grid-cols-2 gap-2">

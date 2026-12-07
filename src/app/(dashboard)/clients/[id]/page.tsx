@@ -280,8 +280,8 @@ export default function ClientDetailPage() {
           зверненні до цього Клієнта (тут, при створенні посилки, у посилці). Змінює — Суперадмін. */}
       {client.notes && (
         <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3">
-          <div className="text-xs text-yellow-700 font-medium mb-1">Службова примітка (бачать лише Працівники)</div>
-          <div className="text-sm whitespace-pre-wrap">{client.notes}</div>
+          {/* ТЗ docx 05.12.26: слова «Службова примітка» прибрано — лише текст у жовтому полі. */}
+          <div className="text-sm whitespace-pre-wrap" title="Службова примітка (бачать лише Працівники)">{client.notes}</div>
         </div>
       )}
 
@@ -307,13 +307,14 @@ export default function ClientDetailPage() {
             />
             {isSuperAdmin && (
               <div>
-                <Label className="text-xs">Службова примітка (бачать лише Працівники)</Label>
                 <Textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={2}
                   maxLength={2000}
-                  placeholder="Напр. завжди телефонувати перед доставкою"
+                  placeholder="Службова примітка"
+                  aria-label="Службова примітка"
+                  className="bg-yellow-50 border-yellow-300"
                 />
               </div>
             )}

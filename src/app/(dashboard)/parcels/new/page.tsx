@@ -20,7 +20,6 @@ import { handleFlowEnter, focusFlowElement, focusInvalidField } from '@/lib/ui/f
 import { FieldHint } from '@/components/shared/field-hint';
 import { CapitalizeInput } from '@/components/shared/capitalize-input';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
-import { cn } from '@/lib/utils';
 import { type TripOption } from '@/components/parcels/trip-selector';
 import { effectiveTripStatus } from '@/lib/trips/schedule';
 import { type CollectionState } from '@/components/parcels/collection-block';
@@ -28,6 +27,7 @@ import { PhoneInput } from '@/components/shared/phone-input';
 import { isPickupPointPricing, isAddressDeliveryPricing } from '@/lib/utils/pricing-flags';
 import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
+import type { NpSenderFromLabel } from '@/lib/utils/np-waybill-ocr';
 import { tripRouteLabel } from '@/lib/constants/countries';
 import { formatDate } from '@/lib/utils/format';
 import { declaredCurrencyFor, declaredCurrencyLabel as declaredCurrencyLabelOf } from '@/lib/constants/declared-currency';
@@ -467,10 +467,11 @@ export default function NewParcelPage() {
    * й оголошена цінність — з НП (саме цієї ТТН), а ПІБ і телефон — з НП лише коли там справжній
    * Відправник, інакше — з блоку «ВІДПРАВНИК» на кадрі сканування (lib/utils/np-waybill-ocr).
    */
-  async function lookupNpSender(rawTtn: string, frame?: Blob | null) {
+  /** true — ПІБ і телефон Відправника відомі (з НП або з картки клієнта); false — треба з наклейки. */
+  async function lookupNpSender(rawTtn: string, frame?: Blob | null): Promise<boolean> {
     const ttn = rawTtn.replace(/\D/g, '');
     setNpLookupError('');
-    if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return; }
+    if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return false; }
     setNpLookupBusy(true);
     setNpLookupStage('np');
     // Читання наклейки (кілька секунд) — паралельно з запитом до НП.
@@ -480,7 +481,7 @@ export default function NewParcelPage() {
     try {
       const res = await fetch(`/api/nova-poshta/ttn-sender?ttn=${ttn}`);
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data) { setNpLookupError(data?.error || 'Не вдалося отримати дані з Нової пошти'); return; }
+      if (!res.ok || !data) { setNpLookupError(data?.error || 'Не вдалося отримати дані з Нової пошти'); return false; }
       // ТЗ docx 18.11.26: «Оголошена цінність теж має бути перенесена з даних посилки у
       // відповідне поле» — якщо Працівник ще не ввів свою (у грн, як і на накладній).
       if (Number(data.announcedPrice) > 0) {
@@ -506,10 +507,11 @@ export default function NewParcelPage() {
       // ПІБ: з НП (точні) → з картки клієнта, знайденого за телефоном → з наклейки (OCR).
       const pick = (np: string | null | undefined, ocr: string | null | undefined, field: 'lastName' | 'firstName' | 'middleName') =>
         np || (existing ? existing[field] : null) || ocr || undefined;
+      const lastName = pick(data.lastName, label?.lastName, 'lastName');
       setNpSenderPrefill({
         key: Date.now(),
         phone,
-        lastName: pick(data.lastName, label?.lastName, 'lastName'),
+        lastName,
         firstName: pick(data.firstName, label?.firstName, 'firstName'),
         middleName: pick(data.middleName, label?.middleName, 'middleName'),
         city: data.city || label?.city || undefined,
@@ -518,9 +520,40 @@ export default function NewParcelPage() {
         fromLabel: !data.phone && !!label?.phone,
         missing: !phone,
       });
+      return !!phone && !!lastName;
     } finally {
       setNpLookupBusy(false);
     }
+  }
+
+  /**
+   * ТЗ docx 05.12.26: другий крок сканера — блок «ВІДПРАВНИК», прочитаний з наклейки камерою
+   * наживо. Доповнює дані з Нової пошти (місто, відділення, оголошена цінність лишаються з НП);
+   * якщо за телефоном з наклейки клієнт уже є в базі — оновлюємо його картку, а не дублюємо.
+   */
+  async function applyLabelSender(label: NpSenderFromLabel) {
+    let existing: SelectedClient | null = null;
+    if (label.phone) {
+      const found = await fetch(`/api/clients?${new URLSearchParams({ q: label.phone, limit: '5', role: 'sender' })}`)
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const digits = label.phone.replace(/\D/g, '');
+      existing = (found?.clients as SelectedClient[] | undefined)?.find((c) => c.phone.replace(/\D/g, '') === digits) ?? null;
+    }
+    setNpSenderPrefill((prev) => {
+      const phone = prev?.phone || label.phone || '';
+      return {
+        key: Date.now(),
+        phone,
+        lastName: prev?.lastName || existing?.lastName || label.lastName || undefined,
+        firstName: prev?.firstName || existing?.firstName || label.firstName || undefined,
+        middleName: prev?.middleName || existing?.middleName || label.middleName || undefined,
+        city: prev?.city || label.city || undefined,
+        npWarehouseNum: prev?.npWarehouseNum || label.warehouseNumber || undefined,
+        existing: prev?.existing || existing,
+        fromLabel: true,
+        missing: !phone,
+      };
+    });
   }
 
   /**
@@ -535,13 +568,13 @@ export default function NewParcelPage() {
    */
   const [ttnChecking, setTtnChecking] = useState(false);
   const lastTtnRef = useRef('');
-  async function handleTtn(rawTtn: string, frame?: Blob | null) {
+  async function handleTtn(rawTtn: string, frame?: Blob | null): Promise<'invalid' | 'existing' | 'need-sender' | 'done'> {
     const ttn = rawTtn.replace(/\D/g, '');
     setNpLookupError('');
-    if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return; }
+    if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return 'invalid'; }
     setNpTtn(ttn);
     // Той самий номер (сканування + ручне поле) — вдруге не перевіряємо.
-    if (lastTtnRef.current === ttn && !frame) return;
+    if (lastTtnRef.current === ttn && !frame) return 'done';
     lastTtnRef.current = ttn;
     setTtnChecking(true);
     let existing: { id: string } | null = null;
@@ -554,10 +587,14 @@ export default function NewParcelPage() {
     if (existing) {
       toast.info('Посилка з таким номером ТТН створена');
       router.push(`/parcels/${existing.id}?ttnFound=1`);
-      return;
+      return 'existing';
     }
     if (!receiver) focusFlowElement(document.querySelector<HTMLElement>('[data-flow-id="receiver-search"]'));
-    if (!sender) void lookupNpSender(ttn, frame);
+    if (sender) return 'done';
+    // ТЗ docx 05.12.26: зі сканера — чекаємо відповідь НП, щоб знати, чи потрібен блок
+    // «ВІДПРАВНИК» з наклейки (другий крок у тому ж вікні сканера).
+    const known = await lookupNpSender(ttn, frame);
+    return known ? 'done' : 'need-sender';
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -739,7 +776,16 @@ export default function NewParcelPage() {
                   таким номером уже є → відкриваємо її; немає → форма, курсор у пошуку Отримувача,
                   а дані з ТТН (оціночна вартість і Відправник) підтягуються паралельно. */}
               {direction === 'ua_to_eu' && (
-                <BarcodeScanButton onResult={(ttn, frame) => handleTtn(ttn, frame)} label="Сканувати" />
+                <BarcodeScanButton
+                  onResult={(ttn, frame) => { void handleTtn(ttn, frame); }}
+                  // ТЗ docx 05.12.26: номер ТТН → дані НП → (якщо НП не віддала ПІБ/телефон) блок
+                  // «ВІДПРАВНИК» з наклейки — усе в одному вікні сканера.
+                  senderStep={{
+                    needSender: async (ttn) => (await handleTtn(ttn)) === 'need-sender',
+                    onSender: (d) => { void applyLabelSender(d); },
+                  }}
+                  label="Сканувати"
+                />
               )}
             </div>
             {direction === 'ua_to_eu' && (
@@ -893,7 +939,7 @@ export default function NewParcelPage() {
             {npSenderPrefill?.missing && (
               <div className="text-xs rounded border border-amber-200 bg-amber-50 text-amber-800 px-2 py-1.5">
                 Нова пошта не віддає ПІБ і телефон Відправника для цієї накладної (її оформлено з кабінету
-                ФОП), а на кадрі сканування блоку «ВІДПРАВНИК» не видно. Місто й відділення заповнено —
+                ФОП), а блок «ВІДПРАВНИК» з наклейки прочитати не вдалось. Місто й відділення заповнено —
                 впишіть телефон і ПІБ з накладної.
               </div>
             )}

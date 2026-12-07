@@ -127,3 +127,34 @@ export async function recognizeNpSender(image: Blob): Promise<NpSenderFromLabel 
     await worker.terminate().catch(() => {});
   }
 }
+
+/**
+ * ТЗ docx 05.12.26 («Можливо треба розділити ці завдання на два — сканування номера ТТН і
+ * сканування даних? Але зчитувати треба зразу все»): у тому ж вікні сканера після номера ТТН —
+ * другий крок: камера наживо дивиться на блок «ВІДПРАВНИК», і його текст читається з кадрів
+ * доти, доки не знайдено телефон або ПІБ. Раніше блок читався лише з одного кадру, на якому
+ * знайшовся штрихкод, — а камеру тоді тримають близько до штрихкоду, і блоку на кадрі не було.
+ * Рушій створюється один раз на сеанс (українська модель, ~кілька секунд уперше).
+ */
+export interface LiveSenderOcr {
+  recognize: (video: HTMLVideoElement) => Promise<NpSenderFromLabel | null>;
+  terminate: () => void;
+}
+
+export async function createLiveSenderOcr(): Promise<LiveSenderOcr> {
+  const T = await (tessPromise ??= import('tesseract.js'));
+  const worker = await T.createWorker('ukr', T.OEM.LSTM_ONLY);
+  return {
+    async recognize(video) {
+      if (!video.videoWidth) return null;
+      const bmp = await createImageBitmap(video);
+      try {
+        const { data } = await worker.recognize(frameForOcr(bmp));
+        return parseNpSenderBlock(data.text);
+      } finally {
+        bmp.close?.();
+      }
+    },
+    terminate() { worker.terminate().catch(() => {}); },
+  };
+}

@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { tripRouteLabel } from '@/lib/constants/countries';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
@@ -115,6 +117,36 @@ export default function TripDetailPage() {
   const [removing, setRemoving] = useState(false);
   // ТЗ docx 26.10.26: групування списку посилок рейсу (як у Маршрутах); друк — за ним же.
   const [groupMode, setGroupMode] = useState<TripGroupMode>('number');
+  // ТЗ docx 27.11.26 (відповідь клієнта 03.12): «можливість для Суперадміна вибрати певні посилки з
+  // рейсу (або вибрати усі) і змінити для тих посилок статус вручну».
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState('');
+  const [bulkSaving, setBulkSaving] = useState(false);
+  // Перехід, якого немає в правилах статусів, — Суперадмін може підтвердити примусово.
+  const [bulkForceOffer, setBulkForceOffer] = useState('');
+
+  async function handleBulkStatus(force = false) {
+    if (!bulkStatus || selectedIds.size === 0) return;
+    setBulkSaving(true);
+    const res = await fetch(`/api/parcels/bulk-status${force ? '?force=1' : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ parcelIds: [...selectedIds], status: bulkStatus, notes: 'Зміна статусу вибраних посилок рейсу' }),
+    });
+    setBulkSaving(false);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success(`Статус змінено: ${data.updated ?? selectedIds.size}`);
+      setSelectedIds(new Set());
+      setBulkStatus('');
+      setBulkForceOffer('');
+      await fetchTrip();
+    } else if (res.status === 400 && Array.isArray(data.blocked)) {
+      setBulkForceOffer(data.error || 'Для частини посилок такий перехід не передбачено правилами статусів.');
+    } else {
+      toast.error(data.error || 'Не вдалося змінити статус');
+    }
+  }
 
   async function fetchTrip() {
     const res = await fetch(`/api/trips/${id}`);
@@ -446,6 +478,43 @@ export default function TripDetailPage() {
           </div>
         </CardHeader>
         <CardContent className="px-0 pb-0">
+          {/* ТЗ docx 27.11.26 (відповідь клієнта 03.12): масова зміна статусу — Суперадмін. */}
+          {isSuperAdmin && trip.parcels.length > 0 && (
+            <div className="px-4 pb-2 flex flex-wrap items-center gap-2 text-sm border-b">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox
+                  checked={trip.parcels.length > 0 && trip.parcels.every((p) => selectedIds.has(p.id))}
+                  onCheckedChange={(c) => setSelectedIds(c === true ? new Set(trip.parcels.map((p) => p.id)) : new Set())}
+                />
+                Вибрати всі
+              </label>
+              {selectedIds.size > 0 && (<>
+                <span className="text-gray-500">Вибрано: {selectedIds.size}</span>
+                <Select value={bulkStatus} onValueChange={(v) => { setBulkStatus(v ?? ''); setBulkForceOffer(''); }}>
+                  <SelectTrigger className="h-8 w-56">
+                    <SelectValue>{bulkStatus ? STATUS_LABELS[bulkStatus as ParcelStatusType] : 'Новий статус…'}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(trip.direction === 'eu_to_ua'
+                      ? (['in_transit_to_ua', 'at_lviv_warehouse', 'at_nova_poshta', 'delivered_ua'] as ParcelStatusType[])
+                      : (['in_transit_to_eu', 'delivered_eu', 'not_received'] as ParcelStatusType[])
+                    ).map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Button size="sm" onClick={() => handleBulkStatus(false)} disabled={!bulkStatus || bulkSaving}>
+                  {bulkSaving ? 'Зміна…' : 'Змінити статус'}
+                </Button>
+              </>)}
+              {bulkForceOffer && (
+                <div className="basis-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5 flex flex-wrap items-center gap-2">
+                  <span>{bulkForceOffer}</span>
+                  <Button size="sm" variant="outline" onClick={() => handleBulkStatus(true)} disabled={bulkSaving}>
+                    Змінити все одно
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           <div className="divide-y">
             {rows.map(row => {
               if (row.kind === 'ghost') {
@@ -472,6 +541,19 @@ export default function TripDetailPage() {
               const euCountry = eu.address?.country || trip.country;
               return (
               <div key={p.id} className="px-4 py-3 flex items-start justify-between hover:bg-gray-50">
+                {isSuperAdmin && (
+                  <div className="pt-0.5 pr-2 shrink-0">
+                    <Checkbox
+                      checked={selectedIds.has(p.id)}
+                      onCheckedChange={(c) => setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        if (c === true) next.add(p.id); else next.delete(p.id);
+                        return next;
+                      })}
+                      aria-label="Вибрати посилку"
+                    />
+                  </div>
+                )}
                 <Link href={`/parcels/${p.id}`} className="flex-1 min-w-0">
                   <div className="flex items-start gap-2">
                     {/* ТЗ docx 11.10.26: номер у поїздці. ТЗ docx 12.10.26: номер є з моменту
