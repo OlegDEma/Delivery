@@ -82,9 +82,14 @@ function postalFrom(text: string, country: ReceiverFromSheet['country']): string
   return text.match(/\b\d{5}\b/)?.[0] ?? (country ? null : text.match(/\b\d{4}\b/)?.[0] ?? null);
 }
 
+/** ТЗ docx 05.12.26: листок пишуть ДРУКОВАНИМИ — «ЗЕЛЕНА» → «Зелена» (змішаний регістр не чіпаємо). */
+function capsToTitle(s: string): string {
+  return /[a-zа-яґєіїßäöü]/.test(s) ? s : titleCase(s);
+}
+
 /** «Boompjes 320», «вул. Шевченка, 12а» → вулиця + будинок. */
 function splitStreet(text: string): { street: string | null; building: string | null } {
-  const clean = text.replace(/^(вул\.?|вулиця)\s*/i, '').trim();
+  const clean = capsToTitle(text.replace(/^(вул\.?|вулиця)\s*/i, '').trim());
   const m = clean.match(/^(.*?[A-Za-zА-ЯҐЄІЇа-яґєіїßäöüÄÖÜ'’.\-]{2,}.*?)[,\s]+(?:буд\.?\s*)?(\d+[A-Za-zА-Яа-я]?(?:[-/]\d+[A-Za-zА-Яа-я]?)?)\s*$/);
   if (m) return { street: m[1].replace(/[,\s]+$/, '').trim(), building: m[2] };
   return { street: clean || null, building: null };
