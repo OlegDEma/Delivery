@@ -20,6 +20,8 @@ export interface ReceiverFromSheet {
   postalCode: string | null;
   street: string | null;
   building: string | null;
+  /** Номер відділення / поштомата Нової пошти («Нова пошта, відділення № 25»). */
+  npWarehouseNum: string | null;
 }
 
 const COUNTRY_WORDS: [ReceiverFromSheet['country'] & string, RegExp][] = [
@@ -29,19 +31,32 @@ const COUNTRY_WORDS: [ReceiverFromSheet['country'] & string, RegExp][] = [
   ['DE', /(німеччин|german|deutschland)/i],
 ];
 
+/** Літери для імен і міст: українські + латиниця з умлаутами (Müller, Straße, Österreich). */
+const LETTERS = 'A-Za-zА-ЯҐЄІЇа-яґєіїÀ-ÖØ-öø-ÿ';
+// Апостроф буває трьох видів: ' ’ ʼ («Демʼяненко», «Марʼяна»).
+const NON_NAME_RE = new RegExp(`[^${LETTERS}'’ʼ\\- ]`, 'g');
+const NON_LETTER_RE = new RegExp(`[^${LETTERS}]`, 'g');
+
+/** «м. Львів», «м Київ», «с. Залужжя» → без позначки населеного пункту. */
+function cleanCity(s: string): string {
+  return s.replace(/^(м|с|смт|місто)\.?\s+/i, '').replace(/^(м|с|смт)\./i, '').replace(/[,;]+$/, '').trim();
+}
+
 const LABELS: Record<string, RegExp> = {
-  // \b у JS не працює з кирилицею — межу слова задаємо явно.
-  name: /^(отримувач|одержувач|піб|п\.\s*і\.\s*б\.?|прізвище\s*(?:,|та|і)?\s*ім.?я|name)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  // \b у JS не працює з кирилицею — межу слова задаємо явно (?=…): інакше «БУДНИК», «ТЕЛЬНЮК»,
+  // «ВУЛИК», «Landstraßer …» читались би як підписи «буд», «тел», «вул», «land».
+  name: /^(отримувач|одержувач|піб|п\.\s*і\.\s*б\.?|прізвище\s*(?:,|та|і)?\s*ім.?я|name|naam|empfänger|ontvanger)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  middleName: /^(по\s*-?\s*батькові)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
   lastName: /^(прізвище|surname)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
   firstName: /^(ім.?я|first\s*name)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
-  phone: /^(телефон|тел\.?|моб\.?|phone|tel\.?)\s*[:.\-–]?\s*/i,
-  countryCityPostal: /^(країна\s*,\s*місто(?:\s*,\s*індекс)?|адреса)\s*[:.\-–]?\s*/i,
-  country: /^(країна|country|land)\s*[:.\-–]?\s*/i,
-  city: /^(місто|населений\s+пункт|нас\.?\s*пункт|city|stadt|plaats)\s*[:.\-–]?\s*/i,
-  postal: /^(індекс|поштовий\s+код|index|postcode|zip|plz)\s*[:.\-–]?\s*/i,
-  streetBuilding: /^(вулиця\s*,\s*будинок|вул\.?\s*,\s*буд\.?)\s*[:.\-–]?\s*/i,
-  street: /^(вулиця|вул\.?|street|straße|strasse|straat)\s*[:.\-–]?\s*/i,
-  building: /^(будинок|буд\.?|номер\s+будинку|house|huis(?:nummer)?)\s*[:.\-–]?\s*/i,
+  phone: /^(телефон|тел\.?|моб\.?|phone|telefoon|telefon|tel\.?)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  countryCityPostal: /^(країна\s*,\s*місто(?:\s*,\s*індекс)?|адреса)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  country: /^(країна|country|land)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  city: /^(місто|населений\s+пункт|нас\.?\s*пункт|city|stadt|ort|woonplaats|plaats)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  postal: /^(індекс|поштовий\s+код|index|postcode|zip|plz)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  streetBuilding: /^(вулиця\s*,\s*будинок|вул\.?\s*,\s*буд\.?)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  street: /^(вулиця|вул\.?|street|straße|strasse|straat|adres|adresse|address)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
+  building: /^(будинок|буд\.?|номер\s+будинку|house|huis(?:nummer)?)(?=[\s:.\-–]|$)\s*[:.\-–]?\s*/i,
 };
 
 function titleCase(s: string): string {
@@ -60,13 +75,28 @@ function countryOf(text: string): ReceiverFromSheet['country'] {
 
 /** «+31 6 12 34 56 78», «0043 664 …», «067 123 45 67» → «+316…», «+43664…», «+38067…». */
 export function phoneFromText(text: string, side: 'UA' | 'EU' | null): string | null {
+  // ТЗ docx 05.12.26: розпізнавання часто читає «0» як літеру O/О («+38O 67…») — поруч із
+  // цифрами це нуль.
+  for (let k = 0; k < 6; k++) {
+    const next = text.replace(/([+\d])[OoОо]|[OoОо](?=[\d\s]*\d)/g, (m) => m.replace(/[OoОо]/, '0'));
+    if (next === text) break;
+    text = next;
+  }
+  // «+31 (0)6 1234 5678» — «(0)» після коду країни в міжнародному номері не набирається.
+  text = text.replace(/\(\s*0\s*\)/g, ' ');
   const m = text.match(/\+?\d[\d\s().\-]{7,}\d/);
   if (!m) return null;
   const plus = m[0].trim().startsWith('+');
   let digits = m[0].replace(/\D/g, '');
   if (digits.length < 9) return null;
-  if (plus) return `+${digits}`;
-  if (digits.startsWith('00')) return `+${digits.slice(2)}`;
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  // Довжина номера за кодом країни — щоб індекс у тому ж рядку («+316… 3011 XZ») не
+  // дописався до номера.
+  const maxLen = digits.startsWith('380') ? 12 : digits.startsWith('31') ? 11 : 13;
+  if ((plus || m[0].trim().startsWith('00') || /^(380|31|43|49)\d{8,}/.test(digits)) && digits.length > maxLen) {
+    digits = digits.slice(0, maxLen);
+  }
+  if (plus || m[0].trim().startsWith('00')) return `+${digits}`;
   if (/^(380|31|43|49)\d{8,}/.test(digits)) return `+${digits}`;
   if (digits.startsWith('0') && digits.length === 10 && side !== 'EU') {
     digits = digits.slice(1);
@@ -89,10 +119,20 @@ function capsToTitle(s: string): string {
 
 /** «Boompjes 320», «вул. Шевченка, 12а» → вулиця + будинок. */
 function splitStreet(text: string): { street: string | null; building: string | null } {
-  const clean = capsToTitle(text.replace(/^(вул\.?|вулиця)\s*/i, '').trim());
+  // «Шевченка 12, кв. 5» — квартиру лишаємо разом із будинком («12, кв. 5»).
+  const apt = text.match(/[,\s]+((?:кв|квартира|apt|app|appartement|wohnung|whg)\.?\s*№?\s*\d+[A-Za-zА-Яа-я]?)\s*$/i);
+  const base = apt ? text.slice(0, apt.index) : text;
+  const clean = capsToTitle(base.replace(/^(вул\.?|вулиця)\s*/i, '').trim());
   const m = clean.match(/^(.*?[A-Za-zА-ЯҐЄІЇа-яґєіїßäöüÄÖÜ'’.\-]{2,}.*?)[,\s]+(?:буд\.?\s*)?(\d+[A-Za-zА-Яа-я]?(?:[-/]\d+[A-Za-zА-Яа-я]?)?)\s*$/);
-  if (m) return { street: m[1].replace(/[,\s]+$/, '').trim(), building: m[2] };
+  const aptText = apt ? capsToTitle(apt[1]).replace(/^кв\.?\s*/i, 'кв. ') : '';
+  if (m) return { street: m[1].replace(/[,\s]+$/, '').trim(), building: aptText ? `${m[2]}, ${aptText}` : m[2] };
   return { street: clean || null, building: null };
+}
+
+/** «Нова пошта, відділення № 25», «НП 25», «Поштомат 1234» → номер відділення. */
+function npWarehouseFrom(line: string): string | null {
+  if (!/(нова\s*пошта|відділення|поштомат|(?:^|[\s,])нп(?=[\s,.№#]|\d|$))/i.test(line)) return null;
+  return line.match(/(?:відділення|поштомат|пошта|нп)\D{0,6}?(\d{1,5})(?!\d)/i)?.[1] ?? null;
 }
 
 /** Розбір тексту листка (OCR). null — нічого схожого на дані Отримувача. */
@@ -100,19 +140,32 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
   const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.length >= 2);
   const out: ReceiverFromSheet = {
     phone: null, lastName: null, firstName: null, middleName: null,
-    country: null, city: null, postalCode: null, street: null, building: null,
+    country: null, city: null, postalCode: null, street: null, building: null, npWarehouseNum: null,
   };
   const used = new Set<number>();
   const setName = (raw: string) => {
-    const words = raw.replace(/[^A-Za-zА-ЯҐЄІЇа-яґєії'’\- ]/g, ' ').split(/\s+/).filter((w) => w.replace(/[^A-Za-zА-ЯҐЄІЇа-яґєії]/g, '').length >= 2);
+    const words = raw.replace(NON_NAME_RE, ' ').split(/\s+/).filter((w) => w.replace(NON_LETTER_RE, '').length >= 2);
     if (words.length === 0) return;
     if (!out.lastName) out.lastName = titleCase(words[0]);
     if (!out.firstName && words[1]) out.firstName = titleCase(words[1]);
     if (!out.middleName && words[2]) out.middleName = titleCase(words[2]);
   };
 
+  // 0) Відділення Нової пошти — окремо від вулиці («Нова пошта відділення 25» — не вулиця + будинок).
+  lines.forEach((line, i) => {
+    const wh = npWarehouseFrom(line);
+    if (wh && !out.npWarehouseNum) {
+      out.npWarehouseNum = wh;
+      // «м. Київ, Нова пошта № 25» — місто в тому ж рядку.
+      const cityPart = line.split(',').map((x) => x.trim()).find((x) => /^(м|с|смт)\.?\s+\S/i.test(x));
+      if (cityPart) out.city ??= titleCase(cleanCity(cityPart));
+      used.add(i);
+    }
+  });
+
   // 1) Рядки з підписами.
   lines.forEach((line, i) => {
+    if (used.has(i)) return;
     const take = (re: RegExp) => { const m = line.match(re); return m ? line.slice(m[0].length).trim() : null; };
     let v: string | null;
     if ((v = take(LABELS.phone)) !== null) { out.phone ??= phoneFromText(v, side); used.add(i); return; }
@@ -121,7 +174,7 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
       out.country ??= countryOf(v);
       out.postalCode ??= postalFrom(v, out.country);
       const cityPart = v.split(',').map((x) => x.trim()).find((x) => x && !countryOf(x) && !/\d/.test(x));
-      if (cityPart) out.city ??= titleCase(cityPart.replace(/^м\.\s*/i, ''));
+      if (cityPart) out.city ??= titleCase(cleanCity(cityPart));
       return;
     }
     if ((v = take(LABELS.streetBuilding)) !== null) {
@@ -131,7 +184,7 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
       return;
     }
     if ((v = take(LABELS.country)) !== null) { out.country ??= countryOf(v); used.add(i); return; }
-    if ((v = take(LABELS.city)) !== null) { out.city ??= titleCase(v.replace(/^м\.\s*/i, '').replace(/[,\d].*$/, '').trim()) || null; used.add(i); return; }
+    if ((v = take(LABELS.city)) !== null) { out.city ??= titleCase(cleanCity(v.replace(/[,\d].*$/, ''))) || null; used.add(i); return; }
     if ((v = take(LABELS.postal)) !== null) { out.postalCode ??= postalFrom(v, out.country) ?? (v.replace(/[^\dA-Za-z ]/g, '').trim() || null); used.add(i); return; }
     if ((v = take(LABELS.building)) !== null) { out.building ??= v.match(/\d+[A-Za-zА-Яа-я]?(?:[-/]\d+)?/)?.[0] ?? null; used.add(i); return; }
     if ((v = take(LABELS.street)) !== null) {
@@ -140,15 +193,21 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
       out.street ??= s.street; out.building ??= s.building;
       return;
     }
+    if ((v = take(LABELS.middleName)) !== null) {
+      const w = v.replace(NON_NAME_RE, ' ').trim().split(/\s+/)[0];
+      if (w) out.middleName ??= titleCase(w);
+      used.add(i);
+      return;
+    }
     if ((v = take(LABELS.name)) !== null) { if (v) setName(v); used.add(i); return; }
     if ((v = take(LABELS.lastName)) !== null) {
-      const w = v.replace(/[^A-Za-zА-ЯҐЄІЇа-яґєії'’\- ]/g, ' ').trim().split(/\s+/)[0];
+      const w = v.replace(NON_NAME_RE, ' ').trim().split(/\s+/)[0];
       if (w) out.lastName ??= titleCase(w);
       used.add(i);
       return;
     }
     if ((v = take(LABELS.firstName)) !== null) {
-      const w = v.replace(/[^A-Za-zА-ЯҐЄІЇа-яґєії'’\- ]/g, ' ').trim().split(/\s+/)[0];
+      const w = v.replace(NON_NAME_RE, ' ').trim().split(/\s+/)[0];
       if (w) out.firstName ??= titleCase(w);
       used.add(i);
     }
@@ -158,18 +217,20 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
   lines.forEach((line, i) => {
     if (used.has(i)) return;
     const digits = line.replace(/\D/g, '').length;
-    const letters = line.replace(/[^A-Za-zА-ЯҐЄІЇа-яґєії]/g, '').length;
+    const letters = line.replace(NON_LETTER_RE, '').length;
     if (!out.phone && digits >= 9 && digits >= letters) { out.phone = phoneFromText(line, side); used.add(i); return; }
     const c = countryOf(line);
     if (c && !out.country) {
       out.country = c;
       used.add(i);
       // «3011 XZ Rotterdam, Нідерланди» — індекс і місто в тому ж рядку.
-      const rest = line.replace(COUNTRY_WORDS.find(([k]) => k === c)![1], '').replace(/[,;]+/g, ' ').trim();
+      // Слово країни — цілком («Нідерланди», а не лише корінь «нідерланд»).
+      const countryWord = new RegExp(`[^\\s,;]*${COUNTRY_WORDS.find(([k]) => k === c)![1].source}[^\\s,;]*`, 'i');
+      const rest = line.replace(countryWord, '').replace(/[,;]+/g, ' ').trim();
       if (rest) {
         out.postalCode ??= postalFrom(rest, c);
         const city = rest.replace(/\b\d{4}\s?[A-Za-z]{2}\b|\b\d{4,5}\b/g, '').replace(/[^A-Za-zА-ЯҐЄІЇа-яґєіїßäöüÄÖÜ'’\- ]/g, ' ').trim();
-        if (city && !out.city) out.city = titleCase(city);
+        if (cleanCity(city) && !out.city) out.city = titleCase(cleanCity(city));
       }
       return;
     }
@@ -177,7 +238,7 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
     // Рядок з індексом («3011 XZ Rotterdam», «1200 Wien») або лише індекс («01001»).
     if (postal && !out.postalCode && ((letters > 0 && digits <= 6) || /^\d{4,5}$/.test(line.replace(/\s/g, '')))) {
       out.postalCode = postal;
-      const city = line.replace(new RegExp(postal.replace(' ', '\\s?'), 'i'), '').replace(/[^A-Za-zА-ЯҐЄІЇа-яґєіїßäöüÄÖÜ'’\- ]/g, ' ').trim();
+      const city = cleanCity(line.replace(new RegExp(postal.replace(' ', '\\s?'), 'i'), '').replace(NON_NAME_RE, ' ').replace(/\s+/g, ' ').trim());
       if (city && !out.city) out.city = titleCase(city);
       used.add(i);
       return;
@@ -187,11 +248,11 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
       if (s.building) { out.street = s.street; out.building = s.building; used.add(i); return; }
     }
     if (!out.lastName && digits === 0 && letters >= 4) {
-      const words = line.split(/\s+/).filter((w) => /[A-Za-zА-ЯҐЄІЇа-яґєії]{2,}/.test(w));
+      const words = line.split(/\s+/).filter((w) => w.replace(NON_LETTER_RE, '').length >= 2);
       if (words.length >= 2 && words.length <= 3) { setName(line); used.add(i); return; }
     }
     if (!out.city && digits === 0 && letters >= 3 && /^м\.\s*\S/i.test(line)) {
-      out.city = titleCase(line.replace(/^м\.\s*/i, ''));
+      out.city = titleCase(cleanCity(line));
       used.add(i);
     }
   });

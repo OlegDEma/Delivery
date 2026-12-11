@@ -203,6 +203,9 @@ export function ClientCreateForm({
   // Суперадмін (ТЗ 27.11.26), іншим Працівникам примітка лише показується.
   const { role: userRole } = useAuth();
   const canEditNote = userRole === 'super_admin';
+  // Редагування: примітку змінюємо лише коли її поточне значення відоме (initialData.notes
+  // передано, хай і null). Інакше порожнє поле при збереженні стерло б наявну примітку.
+  const notesKnown = !initialData || initialData.notes !== undefined;
   const [notes, setNotes] = useState(initialData?.notes ?? '');
   const [country, setCountry] = useState<CountryCode>(initialCountry);
   const [deliveryMethodState, setDeliveryMethod] = useState<'address' | 'np_warehouse' | 'pickup_point'>(
@@ -300,14 +303,20 @@ export function ClientCreateForm({
 
   // ТЗ docx 05.12.26 (п.2): «При введенні коду країни у номері телефону у формі Відправника
   // автоматично повинна відображатись така ж країна у відповідному полі» (+43 → Австрія,
-  // +31 → Нідерланди, +380 → Україна). Код, якого немає серед наших країн, країну не міняє.
+  // +31 → Нідерланди, +49 → Німеччина). Код, якого немає серед наших країн, країну не міняє.
   function handlePhoneChange(next: string) {
     setPhone(next);
-    if (role !== 'sender' || countryLocked) return;
+    // Лише для сторони в Європі (Відправник Європа → Україна, Отримувач Україна → Європа) і лише
+    // європейська країна: українці в Європі часто мають номер +380 — їхня країна лишається
+    // європейською (те саме правило, що й для початкової країни вище, ТЗ 18.11.26).
+    if (!euSide || countryLocked) return;
     const byPhone = detectCountryByPhone(next) as CountryCode | null;
-    if (byPhone && byPhone !== country && byPhone in COUNTRY_LABELS) {
+    // Лише коли змінився сам код країни в номері (вибрали інший прапорець / ввели «+43»), а не
+    // на кожну цифру: країну, яку Працівник обрав вручну, наступна правка номера не перебиває.
+    const prevByPhone = detectCountryByPhone(phone);
+    if (byPhone && byPhone !== prevByPhone && byPhone !== 'UA' && byPhone !== country && byPhone in COUNTRY_LABELS) {
       setCountry(byPhone);
-      if (byPhone !== 'UA' && typeof window !== 'undefined') localStorage.setItem('parcel:lastEuCountry', byPhone);
+      if (typeof window !== 'undefined') localStorage.setItem('parcel:lastEuCountry', byPhone);
     }
   }
 
@@ -462,7 +471,7 @@ export function ClientCreateForm({
         let resolvedToOwner = false;
 
         // ТЗ docx 05.12.26: службову примітку можна ввести/змінити і тут (лише Суперадмін).
-        const notesChanged = canEditNote && notes.trim() !== (initialData.notes ?? '').trim();
+        const notesChanged = canEditNote && notesKnown && notes.trim() !== (initialData.notes ?? '').trim();
 
         if (phoneChanged || nameChanged || countryChanged || notesChanged) {
           const r = await fetch(`/api/clients/${initialData.id}`, {
@@ -620,7 +629,7 @@ export function ClientCreateForm({
     <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFlowEnter} className="space-y-3">
       {/* ТЗ docx 05.12.26: службова примітка — на самому початку форми; «Службова примітка» —
           підказкою в полі (зникає, щойно вводять текст). */}
-      {canEditNote ? (
+      {canEditNote && notesKnown ? (
         <Textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}

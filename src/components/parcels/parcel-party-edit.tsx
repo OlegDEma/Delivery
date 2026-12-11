@@ -28,6 +28,8 @@ interface PartyData {
   lastName: string;
   middleName?: string | null;
   country?: string | null;
+  /** Службова примітка клієнта (ТЗ 27.11.26) — щоб форма редагування не стерла її (ТЗ 05.12.26). */
+  notes?: string | null;
 }
 
 export interface ParcelPartyEditProps {
@@ -64,6 +66,8 @@ export function ParcelPartyEdit({ parcelId, role, party, address, direction, onS
     lastName: party.lastName,
     middleName: party.middleName ?? null,
     country: (party.country ?? address?.country) ?? null,
+    // ТЗ docx 05.12.26: примітку видно й можна змінити (Суперадмін) і тут; undefined — форма її не чіпає.
+    notes: party.notes,
     addresses: address
       ? [{
           id: address.id ?? '',

@@ -568,13 +568,21 @@ export default function NewParcelPage() {
    */
   const [ttnChecking, setTtnChecking] = useState(false);
   const lastTtnRef = useRef('');
-  async function handleTtn(rawTtn: string, frame?: Blob | null): Promise<'invalid' | 'existing' | 'need-sender' | 'done'> {
+  // Вікно сканера ще відкрите (читає блок «ВІДПРАВНИК») — форму Відправника не відкриваємо
+  // поверх камери: вона відкриється, щойно сканер закриється, вже з даними з наклейки.
+  const [labelScanActive, setLabelScanActive] = useState(false);
+  async function handleTtn(
+    rawTtn: string,
+    frame?: Blob | null,
+    opts: { fromScanner?: boolean } = {},
+  ): Promise<'invalid' | 'existing' | 'need-sender' | 'done'> {
     const ttn = rawTtn.replace(/\D/g, '');
     setNpLookupError('');
     if (ttn.length !== 14) { setNpLookupError('Номер ТТН — 14 цифр'); return 'invalid'; }
     setNpTtn(ttn);
-    // Той самий номер (сканування + ручне поле) — вдруге не перевіряємо.
-    if (lastTtnRef.current === ttn && !frame) return 'done';
+    // Той самий номер у ручному полі — вдруге не перевіряємо. Сканування — перевіряємо завжди:
+    // його повторюють саме тоді, коли дані Відправника треба прочитати ще раз.
+    if (lastTtnRef.current === ttn && !frame && !opts.fromScanner) return 'done';
     lastTtnRef.current = ttn;
     setTtnChecking(true);
     let existing: { id: string } | null = null;
@@ -781,8 +789,12 @@ export default function NewParcelPage() {
                   // ТЗ docx 05.12.26: номер ТТН → дані НП → (якщо НП не віддала ПІБ/телефон) блок
                   // «ВІДПРАВНИК» з наклейки — усе в одному вікні сканера.
                   senderStep={{
-                    needSender: async (ttn) => (await handleTtn(ttn)) === 'need-sender',
+                    needSender: async (ttn) => {
+                      setLabelScanActive(true);
+                      return (await handleTtn(ttn, null, { fromScanner: true })) === 'need-sender';
+                    },
                     onSender: (d) => { void applyLabelSender(d); },
+                    onFinish: () => setLabelScanActive(false),
                   }}
                   label="Сканувати"
                 />
@@ -919,7 +931,7 @@ export default function NewParcelPage() {
 
         {/* ТЗ docx 04.11.26 (п.6): форма Відправника, заповнена даними з Нової пошти. */}
         {/* ТЗ docx 27.11.26: відкривається, коли вже обрано Отримувача (курсор спершу — у його пошуку). */}
-        <Dialog open={!!npSenderPrefill && !!receiver && !sender} onOpenChange={(o) => { if (!o) setNpSenderPrefill(null); }}>
+        <Dialog open={!!npSenderPrefill && !!receiver && !sender && !labelScanActive} onOpenChange={(o) => { if (!o) setNpSenderPrefill(null); }}>
           <DialogContent
             className="max-h-[90vh] overflow-y-auto"
             // ТЗ docx 18.11.26: телефону немає — курсор у «Телефон», інакше — на «Зберегти».
@@ -938,9 +950,10 @@ export default function NewParcelPage() {
             </DialogHeader>
             {npSenderPrefill?.missing && (
               <div className="text-xs rounded border border-amber-200 bg-amber-50 text-amber-800 px-2 py-1.5">
-                Нова пошта не віддає ПІБ і телефон Відправника для цієї накладної (її оформлено з кабінету
-                ФОП), а блок «ВІДПРАВНИК» з наклейки прочитати не вдалось. Місто й відділення заповнено —
-                впишіть телефон і ПІБ з накладної.
+                {/* ТЗ docx 05.12.26: ПІБ з наклейки прочитано, а телефону немає — кажемо саме це. */}
+                {npSenderPrefill.lastName
+                  ? 'Телефону Відправника немає ні в даних Нової пошти, ні на прочитаній наклейці — впишіть його з накладної і перевірте ПІБ.'
+                  : 'Нова пошта не віддає ПІБ і телефон Відправника для цієї накладної (її оформлено з кабінету ФОП), а блок «ВІДПРАВНИК» з наклейки прочитати не вдалось. Місто й відділення заповнено — впишіть телефон і ПІБ з накладної.'}
               </div>
             )}
             {npSenderPrefill && (

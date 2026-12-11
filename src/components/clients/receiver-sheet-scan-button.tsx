@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ReceiverFromSheet } from '@/lib/utils/receiver-sheet-ocr';
@@ -21,6 +21,12 @@ export function ReceiverSheetScanButton({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Форму закрили, поки читався листок, — результат нікуди не передаємо.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -29,12 +35,13 @@ export function ReceiverSheetScanButton({
     try {
       const { recognizeReceiverSheet } = await import('@/lib/utils/receiver-sheet-ocr');
       const { data } = await recognizeReceiverSheet(file, side);
+      if (!mountedRef.current) return;
       if (data) onResult(data);
       else setError('Не вдалось прочитати листок. Сфотографуйте його рівно, при доброму світлі, щоб текст займав увесь кадр. Рукописні літери програма читає погано.');
     } catch {
-      setError('Не вдалось обробити фото. Спробуйте ще раз.');
+      if (mountedRef.current) setError('Не вдалось обробити фото. Спробуйте ще раз.');
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
     }
   }

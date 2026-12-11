@@ -50,14 +50,26 @@ export async function POST(request: NextRequest) {
     }, { status: 404 });
   }
 
+  // ТЗ: «коли посилці призначено статус Доставлено, ніяких статусів … вже призначати ніхто не може»
+  // (status-transitions: «Super_admin теж не обходить»). Тож «Доставлено» блокує і примусову
+  // зміну (?force=1) — інакше «Змінити все одно» на сторінці рейсу повертало б доставлені посилки.
+  const terminalBlocked = (parcelIds as string[])
+    .filter((pid) => isTerminal(currentMap.get(pid)))
+    .map((pid) => ({ id: pid, from: currentMap.get(pid)!, reason: 'terminal' }));
+  if (terminalBlocked.length > 0) {
+    return NextResponse.json({
+      error: `${terminalBlocked.length} посилок уже «Доставлено» — їх статус не змінюється. Зніміть з них вибір.`,
+      blocked: terminalBlocked.slice(0, 20),
+      terminal: true,
+    }, { status: 400 });
+  }
+
   if (!force) {
     const blocked: { id: string; from: ParcelStatusType; reason: string }[] = [];
     for (const id of parcelIds as string[]) {
       const from = currentMap.get(id);
       if (!from) continue;
-      if (isTerminal(from)) {
-        blocked.push({ id, from, reason: 'terminal' });
-      } else if (!isAllowedTransition(from, status as ParcelStatusType)) {
+      if (!isAllowedTransition(from, status as ParcelStatusType)) {
         blocked.push({ id, from, reason: 'not_allowed' });
       }
     }

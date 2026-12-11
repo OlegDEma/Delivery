@@ -122,29 +122,43 @@ export default function TripDetailPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkStatus, setBulkStatus] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
-  // Перехід, якого немає в правилах статусів, — Суперадмін може підтвердити примусово.
-  const [bulkForceOffer, setBulkForceOffer] = useState('');
+  // Перехід, якого немає в правилах статусів, — Суперадмін може підтвердити примусово
+  // (canForce). «Доставлено» не змінюється навіть так — тоді лише пояснення, без кнопки.
+  const [bulkBlock, setBulkBlock] = useState<{ message: string; canForce: boolean } | null>(null);
 
   async function handleBulkStatus(force = false) {
     if (!bulkStatus || selectedIds.size === 0) return;
     setBulkSaving(true);
-    const res = await fetch(`/api/parcels/bulk-status${force ? '?force=1' : ''}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ parcelIds: [...selectedIds], status: bulkStatus, notes: 'Зміна статусу вибраних посилок рейсу' }),
-    });
-    setBulkSaving(false);
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      toast.success(`Статус змінено: ${data.updated ?? selectedIds.size}`);
-      setSelectedIds(new Set());
-      setBulkStatus('');
-      setBulkForceOffer('');
-      await fetchTrip();
-    } else if (res.status === 400 && Array.isArray(data.blocked)) {
-      setBulkForceOffer(data.error || 'Для частини посилок такий перехід не передбачено правилами статусів.');
-    } else {
-      toast.error(data.error || 'Не вдалося змінити статус');
+    try {
+      const res = await fetch(`/api/parcels/bulk-status${force ? '?force=1' : ''}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          parcelIds: [...selectedIds],
+          status: bulkStatus,
+          // В історії видно, що зміну зроблено всупереч правилам статусів.
+          notes: force ? 'Зміна статусу вибраних посилок рейсу (всупереч правилам, Суперадмін)' : 'Зміна статусу вибраних посилок рейсу',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success(`Статус змінено: ${data.updated ?? selectedIds.size}`);
+        setSelectedIds(new Set());
+        setBulkStatus('');
+        setBulkBlock(null);
+        await fetchTrip();
+      } else if (res.status === 400 && Array.isArray(data.blocked)) {
+        setBulkBlock({
+          message: data.error || 'Для частини посилок такий перехід не передбачено правилами статусів.',
+          canForce: !data.terminal,
+        });
+      } else {
+        toast.error(data.error || 'Не вдалося змінити статус');
+      }
+    } catch {
+      toast.error('Не вдалося змінити статус — перевірте інтернет');
+    } finally {
+      setBulkSaving(false);
     }
   }
 
@@ -153,6 +167,12 @@ export default function TripDetailPage() {
     if (res.ok) {
       const data = await res.json();
       setTrip(data);
+      // Посилку прибрали з рейсу (чи перенесли) — з вибору її теж прибираємо.
+      const ids = new Set<string>((data.parcels ?? []).map((p: { id: string }) => p.id));
+      setSelectedIds((prev) => {
+        const next = new Set([...prev].filter((pid) => ids.has(pid)));
+        return next.size === prev.size ? prev : next;
+      });
       setDepDate(data.departureDate ? String(data.departureDate).slice(0, 10) : '');
       setArrDate(data.arrivalDate ? String(data.arrivalDate).slice(0, 10) : '');
     }
@@ -490,7 +510,7 @@ export default function TripDetailPage() {
               </label>
               {selectedIds.size > 0 && (<>
                 <span className="text-gray-500">Вибрано: {selectedIds.size}</span>
-                <Select value={bulkStatus} onValueChange={(v) => { setBulkStatus(v ?? ''); setBulkForceOffer(''); }}>
+                <Select value={bulkStatus} onValueChange={(v) => { setBulkStatus(v ?? ''); setBulkBlock(null); }}>
                   <SelectTrigger className="h-8 w-56">
                     <SelectValue>{bulkStatus ? STATUS_LABELS[bulkStatus as ParcelStatusType] : 'Новий статус…'}</SelectValue>
                   </SelectTrigger>
@@ -505,12 +525,14 @@ export default function TripDetailPage() {
                   {bulkSaving ? 'Зміна…' : 'Змінити статус'}
                 </Button>
               </>)}
-              {bulkForceOffer && (
+              {bulkBlock && (
                 <div className="basis-full text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5 flex flex-wrap items-center gap-2">
-                  <span>{bulkForceOffer}</span>
-                  <Button size="sm" variant="outline" onClick={() => handleBulkStatus(true)} disabled={bulkSaving}>
-                    Змінити все одно
-                  </Button>
+                  <span>{bulkBlock.message}</span>
+                  {bulkBlock.canForce && (
+                    <Button size="sm" variant="outline" onClick={() => handleBulkStatus(true)} disabled={bulkSaving}>
+                      Змінити все одно
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

@@ -113,6 +113,10 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
   // — форма створення перевідкривається вже заповненою (key — щоб підхопила нові значення).
   const [sheetData, setSheetData] = useState<ReceiverFromSheet | null>(null);
   const [sheetKey, setSheetKey] = useState(0);
+  // Розпізнавання листка триває до півхвилини: результат, що прийшов, коли форму вже закрили,
+  // не має заповнити наступну форму.
+  const createOpenRef = useRef(false);
+  useEffect(() => { createOpenRef.current = showCreateDialog; }, [showCreateDialog]);
   // Per ТЗ: при знаходженні клієнта в пошуку відкривається ТА САМА форма, що
   // й при «+», заповнена даними з останньої відправки. Кнопка «Зберегти»
   // підтверджує актуальність або зберігає правки.
@@ -509,7 +513,11 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
               {role === 'receiver' && (
                 <ReceiverSheetScanButton
                   side={side}
-                  onResult={(d) => { setSheetData(d); setSheetKey((k) => k + 1); }}
+                  onResult={(d) => {
+                    if (!createOpenRef.current) return;
+                    setSheetData(d);
+                    setSheetKey((k) => k + 1);
+                  }}
                 />
               )}
             </DialogTitle>
@@ -533,11 +541,18 @@ export function ClientSearch({ label, onSelect, onClear, selected, direction, ro
               lastName: sheetData.lastName ?? undefined,
               firstName: sheetData.firstName ?? undefined,
               middleName: sheetData.middleName ?? undefined,
-              country: sheetData.country ?? undefined,
+              // Країна з листка — лише якщо це країна цієї сторони посилки (Отримувач в Україні не
+              // стане «Нідерланди» через рядок Відправника на тому ж листку).
+              country: sheetData.country && (!side || (sheetData.country === 'UA') === (side === 'UA'))
+                ? sheetData.country : undefined,
               city: sheetData.city ?? undefined,
               street: sheetData.street ?? undefined,
               building: sheetData.building ?? undefined,
               postalCode: sheetData.postalCode ?? undefined,
+              // «Нова пошта, відділення № 25» — спосіб «Пошта» з номером відділення.
+              ...(sheetData.npWarehouseNum
+                ? { deliveryMethod: 'np_warehouse' as const, npWarehouseNum: sheetData.npWarehouseNum }
+                : {}),
             } : prefill || undefined}
           />
         </DialogContent>

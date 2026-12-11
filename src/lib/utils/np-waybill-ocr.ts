@@ -68,8 +68,15 @@ export function parseNpSenderBlock(text: string): NpSenderFromLabel | null {
       // «М.МИКОЛАЇВ, ВІДДІЛЕННЯ № 31» / «С. ЗАЛУЖЖЯ ПОШТОМАТ 1234».
       const cityM = line.match(/(?:^|\s|,)(?:М|С|СМТ)\.\s*([А-ЯҐЄІЇа-яґєії'’\- ]+?)(?=,|\s+В[ІI]ДД|\s+ПОШТ|\s+ПУНКТ|$)/i);
       if (cityM && !out.city) out.city = cityM[1].trim().split(/\s+/).map(titleCase).join(' ');
-      const whM = line.match(/(?:В[ІI]ДД[ІI]ЛЕННЯ|ПОШТОМАТ|ПУНКТ)\D*(\d+)/i);
-      if (whM && !out.warehouseNumber) out.warehouseNumber = whM[1];
+      // ТЗ docx 05.12.26: розпізнавання (українська мова) читає цифри номера як схожі літери
+      // («№ З» замість «№ 3», «О» замість «0») — після «№» / «відділення» це цифри.
+      // Знак номера теж читається по-різному («№», «No», «Ne», «N°») — спершу прибираємо його.
+      const afterKw = line.match(/(?:В[ІI]ДД[ІI]ЛЕННЯ|ПОШТОМАТ|ПУНКТ)(.*)$/i)?.[1] ?? '';
+      const tail = afterKw.replace(/№|N\s*[oо°º0eе]\.?/gi, ' ');
+      const whM = tail.match(/(?:^|[^А-Яа-яЇїІіЄєҐґA-Za-z\d])([\dЗзОоOo]{1,5})(?![А-Яа-яЇїІіЄєҐґA-Za-z\d])/);
+      const whNum = whM?.[1].replace(/[Зз]/g, '3').replace(/[ОоOo]/g, '0');
+      // Номер відділення — від 1 (окремий «О» / «0» — це не номер).
+      if (whNum && /^[1-9]\d*$/.test(whNum) && !out.warehouseNumber) out.warehouseNumber = whNum;
       continue;
     }
     if (PARTY_TYPE_RE.test(line)) continue;

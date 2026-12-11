@@ -12,6 +12,8 @@ import type { NpSenderFromLabel, LiveSenderOcr } from '@/lib/utils/np-waybill-oc
  * не прочитався за OCR_FALLBACK_AFTER_MS.
  */
 const OCR_FALLBACK_AFTER_MS = 3000;
+/** Коли починати вантажити рушій OCR цифр (раніше за OCR_FALLBACK_AFTER_MS, щоб встиг). */
+const OCR_WARMUP_DELAY_MS = 1500;
 
 /**
  * ТЗ docx 05.12.26: другий крок у тому ж вікні — дані Відправника з наклейки. `needSender` —
@@ -21,6 +23,8 @@ const OCR_FALLBACK_AFTER_MS = 3000;
 export interface SenderStep {
   needSender: (ttn: string) => Promise<boolean>;
   onSender: (data: NpSenderFromLabel) => void;
+  /** Вікно сканера закрилось (з будь-якої причини) — батько знову може показувати свої форми. */
+  onFinish?: () => void;
 }
 
 export { extractNpTtn };
@@ -132,11 +136,16 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
   // ТЗ docx 05.12.26: етапи — номер ТТН → перевірка в НП → блок «ВІДПРАВНИК» з наклейки.
   const [phase, setPhase] = useState<'ttn' | 'checking' | 'sender'>('ttn');
   const [foundTtn, setFoundTtn] = useState('');
+  // Номер сеансу сканування: відповідь перевірки, що прийшла після закриття вікна (або вже в
+  // наступному сеансі), ігноруємо — інакше вона «оживила» б закрите вікно чи закрила нове.
+  const sessionRef = useRef(0);
 
   function close() {
+    sessionRef.current++;
     setMode(null);
     setPhase('ttn');
     setFoundTtn('');
+    senderStep?.onFinish?.();
   }
 
   function accept(text: string, frame?: Blob | null): boolean {
@@ -150,9 +159,13 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
       // немає — у цьому ж вікні читаємо блок «ВІДПРАВНИК» з наклейки.
       setFoundTtn(ttn);
       setPhase('checking');
+      const session = sessionRef.current;
       senderStep.needSender(ttn)
-        .then((need) => { if (need) setPhase('sender'); else close(); })
-        .catch(() => close());
+        .then((need) => {
+          if (session !== sessionRef.current) return;
+          if (need) setPhase('sender'); else close();
+        })
+        .catch(() => { if (session === sessionRef.current) close(); });
       return true;
     }
     onResult(ttn, frame ?? null);
@@ -163,10 +176,13 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
   // ТЗ docx 05.12.26: другий крок — блок «ВІДПРАВНИК» з кадрів камери (поки не знайдено
   // телефон або ПІБ). Камера та сама — потік уже відкритий.
   useEffect(() => {
-    if (phase !== 'sender' || !senderStep) return;
+    if (phase !== 'sender' || !senderStep || mode !== 'live') return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ocr: LiveSenderOcr | null = null;
+    // Лише прізвище (без телефону) приймаємо, коли воно однакове на двох кадрах поспіль —
+    // один «шумний» кадр не має закрити вікно з вигаданим прізвищем.
+    let prevLastName = '';
     (async () => {
       try {
         const m = await import('@/lib/utils/np-waybill-ocr');
@@ -177,11 +193,13 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
           const video = videoRef.current;
           const res = video && video.readyState >= 2 ? await ocr!.recognize(video).catch(() => null) : null;
           if (stopped) return;
-          if (res && (res.phone || res.lastName)) {
+          const lastName = (res?.lastName ?? '').toLowerCase();
+          if (res && (res.phone || (lastName && lastName === prevLastName))) {
             senderStep.onSender(res);
             close();
             return;
           }
+          prevLastName = lastName;
           timer = setTimeout(tick, 800);
         };
         tick();
@@ -189,7 +207,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     })();
     return () => { stopped = true; if (timer) clearTimeout(timer); ocr?.terminate(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  }, [phase, mode]);
 
   // Повний кадр відео (для читання блоку «Відправник» з наклейки).
   function grabFrame(video: HTMLVideoElement): Promise<Blob | null> {
@@ -213,6 +231,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     let ocr: LiveTtnOcr | null = null;
     let ocrBusy = false;
     let lastOcrAt = 0;
+    let ocrTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function finish(text: string, video: HTMLVideoElement) {
       if (done || stopped) return;
@@ -277,10 +296,16 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
           video.srcObject = stream;
           await video.play().catch(() => {});
         }
-        // Рушій OCR вантажиться паралельно — штрихкод шукаємо одразу, не чекаючи на нього.
-        createLiveTtnOcr()
-          .then((o) => { if (stopped) o.terminate(); else ocr = o; })
-          .catch(() => {});
+        // Рушій OCR вантажиться у фоні — штрихкод шукаємо одразу, не чекаючи на нього.
+        // ТЗ docx 05.12.26: і не одразу, а через OCR_WARMUP_DELAY_MS — завантаження рушія забирає
+        // процесор телефону якраз тоді, коли штрихкод зазвичай і читається; прочитався — рушій
+        // не вантажимо зовсім.
+        ocrTimer = setTimeout(() => {
+          if (stopped || done) return;
+          createLiveTtnOcr()
+            .then((o) => { if (stopped || done) o.terminate(); else ocr = o; })
+            .catch(() => {});
+        }, OCR_WARMUP_DELAY_MS);
         lastOcrAt = Date.now() + OCR_FALLBACK_AFTER_MS - 2500;
         loop();
       } catch {
@@ -294,6 +319,7 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
+      if (ocrTimer) clearTimeout(ocrTimer);
       // ТЗ docx 26.11.26: не вимикаємо камеру — лишаємо «теплою» для наступного сканування.
       if (stream) releaseCamera(stream);
       ocr?.terminate();
@@ -323,6 +349,10 @@ export function BarcodeScanButton({ onResult, label = 'Сканувати ТТН
         type="button" size="sm" variant="outline"
         onClick={() => {
           setError(''); setHint(''); setPermHint('');
+          // Новий сеанс — з першого кроку (номер ТТН).
+          sessionRef.current++;
+          setPhase('ttn');
+          setFoundTtn('');
           // ТЗ docx 18.11.26: на будь-якому пристрої — камера наживо, номер читається сам.
           setMode('live');
         }}
