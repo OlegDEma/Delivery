@@ -21,6 +21,7 @@ import { handoverAnswerText, readHandedOver } from '@/lib/parcels/handover-note'
 import type { Country } from '@/generated/prisma/enums';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
 import { ukrainianNamesError } from '@/lib/utils/ukrainian-name';
+import { clientVisibleParcelsWhere, findProfileClient, resolveOrderSender } from '@/lib/client-portal/order-access';
 
 /**
  * GET /api/client-portal/orders/[id]
@@ -49,20 +50,19 @@ export async function GET(
 
   // Знаходимо Client за телефоном профілю. Клієнт не може існувати в БД,
   // якщо профіль ще не «склеєний» з Client-карткою — тоді 404.
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  if (!profile?.phone) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const client = await prisma.client.findUnique({ where: { phone: profile.phone } });
-  if (!client) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const { client } = await findProfileClient(user.id);
+  // ТЗ docx 10.12.26 (Різне, п.1): і замовлення, які Клієнт оформив для іншого Відправника.
+  const visible = clientVisibleParcelsWhere(client?.id ?? null, user.id);
 
   // ТЗ docx 12.10.26: номер у поїздці — з моменту прив'язки до рейсу.
-  await ensureJourneyNumbersWhere({ id, deletedAt: null, OR: [{ senderId: client.id }, { receiverId: client.id }] });
+  await ensureJourneyNumbersWhere({ id, deletedAt: null, ...visible });
 
-  // Доступ лише до власних посилок (sender/receiver = поточний клієнт).
+  // Доступ лише до власних посилок (sender/receiver = поточний клієнт, або автор).
   const parcel = await prisma.parcel.findFirst({
     where: {
       id,
       deletedAt: null,
-      OR: [{ senderId: client.id }, { receiverId: client.id }],
+      ...visible,
     },
     // ТЗ docx 12.10.26: службова примітка для списку рейсу Клієнту не віддається.
     omit: { listNote: true },
@@ -149,15 +149,14 @@ export async function PUT(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
+  const { profile, client } = await findProfileClient(user.id);
   if (!profile?.phone) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
-  const client = await prisma.client.findUnique({ where: { phone: profile.phone } });
-  if (!client) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
 
   const parcel = await prisma.parcel.findFirst({
-    where: { id, deletedAt: null, OR: [{ senderId: client.id }, { receiverId: client.id }] },
+    // ТЗ docx 10.12.26 (Різне, п.1): і замовлення, оформлені Клієнтом для іншого Відправника.
+    where: { id, deletedAt: null, ...clientVisibleParcelsWhere(client?.id ?? null, user.id) },
     include: {
-      sender: { select: { firstName: true, lastName: true, middleName: true } },
+      sender: { select: { phone: true, firstName: true, lastName: true, middleName: true } },
       receiver: { select: { id: true, phone: true, firstName: true, lastName: true, middleName: true } },
       senderAddress: true,
       receiverAddress: true,
@@ -168,7 +167,8 @@ export async function PUT(
   });
   if (!parcel) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
   // Редагує лише автор замовлення (Клієнт, що його оформив) і лише поки «Створена».
-  if (!canClientEditOrder(parcel, user.id) || parcel.senderId !== client.id) {
+  // ТЗ docx 10.12.26: автор — не обов'язково Відправник (див. resolveOrderSender).
+  if (!canClientEditOrder(parcel, user.id)) {
     return NextResponse.json({ error: CLIENT_EDIT_LOCKED_MESSAGE }, { status: 409 });
   }
 
@@ -232,15 +232,20 @@ export async function PUT(
   const warnings: string[] = [];
   const changed: string[] = [];
 
-  // ── Відправник — завжди сам Клієнт: правимо ПІБ його ж картки.
-  const senderNames = {
-    firstName: capitalize(body.senderFirstName || parcel.sender.firstName),
-    lastName: capitalize(body.senderLastName || parcel.sender.lastName),
-    middleName: body.senderMiddleName ? capitalize(body.senderMiddleName) : null,
-  };
-  const senderRenamed = senderNames.firstName !== parcel.sender.firstName
-    || senderNames.lastName !== parcel.sender.lastName
-    || (senderNames.middleName ?? null) !== (parcel.sender.middleName ?? null);
+  // ── Відправник — ТЗ docx 10.12.26 (Різне, п.1): за номером із форми (раніше — завжди сам
+  // Клієнт, і зміна ПІБ Відправника перейменовувала картку власника акаунта).
+  const senderResolved = await resolveOrderSender(
+    {
+      phone: body.senderPhone || parcel.sender.phone,
+      firstName: body.senderFirstName || parcel.sender.firstName,
+      lastName: body.senderLastName || parcel.sender.lastName,
+      middleName: body.senderMiddleName ?? null,
+      country: senderCountry,
+    },
+    { profilePhone: profile.phone, profileFullName: profile.fullName, userId: user.id, allowRename: true },
+  );
+  const sender = senderResolved.sender;
+  if (senderResolved.warning) warnings.push(senderResolved.warning);
 
   // ── Отримувач — як при створенні: за номером телефону знаходимо або створюємо картку.
   const receiverPhone = canonicalPhone(body.receiverPhone);
@@ -293,7 +298,7 @@ export async function PUT(
 
   // ── Адреси (не мутуємо спільні записи — знаходимо або створюємо).
   const courier = body.collectionMethod === 'courier_pickup';
-  const senderAddressId = await findOrCreateSenderAddress(client.id, {
+  const senderAddressId = await findOrCreateSenderAddress(sender.id, {
     country: senderCountry,
     city: body.senderCity,
     // Перевірка 22.09.26: адреса з блоку «Виклик курʼєра» — і в адресу відправника.
@@ -343,7 +348,7 @@ export async function PUT(
   // ТЗ docx 19.11.26: валюта оголошеної вартості — завжди країни, звідки йде посилка.
   const declaredValueCurrency = declaredCurrencyFor(direction);
   const isBothDirections = await detectBothDirections({
-    senderId: client.id,
+    senderId: sender.id,
     receiverId: receiver.id,
     direction,
     collectionPointId,
@@ -372,7 +377,8 @@ export async function PUT(
   });
 
   // Що змінилось — для журналу операцій посилки (Працівник бачить, що правив Клієнт).
-  if (senderRenamed) changed.push('ПІБ Відправника');
+  if (sender.id !== parcel.senderId) changed.push('Відправник');
+  else if (senderResolved.renamed) changed.push('ПІБ Відправника');
   if (receiver.id !== parcel.receiverId) changed.push('Отримувач');
   else if (receiverRename) changed.push('ПІБ Отримувача');
   if (senderAddressId !== parcel.senderAddressId) changed.push('адреса Відправника');
@@ -406,9 +412,6 @@ export async function PUT(
   const receiverCity = receiverAddress.city || 'Невідомо';
   const totalPlaces = placeBlueprints.length;
   await prisma.$transaction(async (tx) => {
-    if (senderRenamed) {
-      await tx.client.update({ where: { id: client.id }, data: senderNames });
-    }
     if (receiverRename) {
       await tx.client.update({ where: { id: receiver.id }, data: receiverRename });
     }
@@ -426,6 +429,8 @@ export async function PUT(
         // Старий внутрішній номер (місто Отримувача + кількість місць) — для пошуку;
         // порядковий номер і дата лишаються ті самі.
         internalNumber: generateInternalNumber(parcel.sequentialNumber, receiverCity, 1, totalPlaces, parcel.createdAt),
+        // ТЗ docx 10.12.26 (Різне, п.1): Відправник — за номером із форми.
+        sender: { connect: { id: sender.id } },
         receiver: { connect: { id: receiver.id } },
         senderAddress: { connect: { id: senderAddressId } },
         receiverAddress: { connect: { id: receiverAddressId } },
@@ -514,16 +519,14 @@ export async function PATCH(
     return NextResponse.json({ error: 'Невалідний номер ТТН' }, { status: 400 });
   }
 
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  if (!profile?.phone) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
-  const client = await prisma.client.findUnique({ where: { phone: profile.phone } });
-  if (!client) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
+  const { client } = await findProfileClient(user.id);
 
   const parcel = await prisma.parcel.findFirst({
     where: {
       id,
       deletedAt: null,
-      OR: [{ senderId: client.id }, { receiverId: client.id }],
+      // ТЗ docx 10.12.26 (Різне, п.1): і замовлення, оформлені Клієнтом для іншого Відправника.
+      ...clientVisibleParcelsWhere(client?.id ?? null, user.id),
     },
     select: { id: true },
   });

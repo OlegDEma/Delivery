@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatCurrency, formatDateTime } from '@/lib/utils/format';
+import { formatCurrency, formatDateTime, formatAmount } from '@/lib/utils/format';
 
 interface ParcelPaymentCardProps {
   parcel: {
@@ -156,7 +156,7 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
               ⚠️ Вартість послуг ще не розрахована. Перед прийняттям оплати
               вкажіть вагу та розміри у блоці «Місця» — вартість підрахується
               за вагою + пакування + адресна доставка. Оголошена вартість
-              ({parcel.declaredValue ? Number(parcel.declaredValue).toFixed(2) + ' ' + (parcel.declaredValueCurrency === 'UAH' ? 'грн' : 'EUR') : '—'}) —
+              ({parcel.declaredValue ? formatAmount(Number(parcel.declaredValue)) + ' ' + (parcel.declaredValueCurrency === 'UAH' ? 'грн' : 'EUR') : '—'}) —
               це заявлена вартість речей, а не плата за доставку.
             </div>
           )}
@@ -211,7 +211,7 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
                   <div key={h.id} className="flex items-start justify-between text-xs bg-gray-50 rounded p-1.5">
                     <div>
                       <div className="font-medium">
-                        {h.paymentType === 'income' ? '+' : '-'}{Number(h.amount).toFixed(2)} {h.currency}
+                        {h.paymentType === 'income' ? '+' : '-'}{formatAmount(Number(h.amount))} {h.currency}
                         <span className="text-gray-400 ml-1">({METHOD_LABELS[h.paymentMethod] || h.paymentMethod})</span>
                       </div>
                       {h.description && <div className="text-gray-500">{h.description}</div>}

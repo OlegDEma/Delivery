@@ -7,6 +7,7 @@ import { parseBody, acceptPaymentSchema } from '@/lib/validators';
 import { isUuid } from '@/lib/validators/common';
 import { logger } from '@/lib/logger';
 import { lockIfTripCompleted } from '@/lib/trips/completed-lock';
+import { formatAmount } from '@/lib/utils/format';
 
 // Payments within this tolerance (0.5 EUR / UAH) of totalCost are accepted
 // without warning. Larger deviations are blocked unless caller passes
@@ -62,7 +63,7 @@ export async function POST(
     if (Math.abs(body.amount - expected) > PAYMENT_TOLERANCE) {
       return NextResponse.json(
         {
-          error: `Сума оплати (${body.amount.toFixed(2)} EUR) не співпадає з вартістю посилки (${expected.toFixed(2)} EUR). Підтвердьте через allowDeviation, якщо це навмисно.`,
+          error: `Сума оплати (${formatAmount(body.amount)} EUR) не співпадає з вартістю посилки (${formatAmount(expected)} EUR). Підтвердьте через allowDeviation, якщо це навмисно.`,
           expected,
           mismatch: true,
         },

@@ -85,6 +85,8 @@ interface ParcelPlacesCardProps {
     weightType?: 'actual' | 'volumetric' | 'average' | 'custom';
     weightFraction?: number;
   } | null;
+  /** ТЗ docx 10.12.26 (п.7): «Перерахувати за чинним тарифом» (лише Працівник з правом редагування). */
+  onRecalculate?: () => Promise<void>;
   onUpdate: () => void;
 }
 
@@ -131,6 +133,7 @@ export function ParcelPlacesCard({
   readOnly = false,
   clientFacing = false,
   savedBreakdown = null,
+  onRecalculate,
   onUpdate,
 }: ParcelPlacesCardProps) {
   const [editing, setEditing] = useState(false);
@@ -295,7 +298,7 @@ export function ParcelPlacesCard({
                   if (vw > 0) {
                     return (
                       <div className="text-xs text-gray-500 mt-1">
-                        Об&apos;ємна вага: {vw.toFixed(2)} кг
+                        Об&apos;ємна вага: {formatWeight(vw)}
                       </div>
                     );
                   }
@@ -305,7 +308,7 @@ export function ParcelPlacesCard({
             ))}
             <div className="pt-2 border-t flex justify-between text-sm font-medium">
               <span>Загальна вага (нова)</span>
-              <span>{totalDraftWeight.toFixed(2)} кг</span>
+              <span>{formatWeight(totalDraftWeight)}</span>
             </div>
             {canCalculate && totalDraftWeight > 0 && (
               <CostCalculator
@@ -389,6 +392,7 @@ export function ParcelPlacesCard({
                   // ТЗ docx 12.07.26: клієнтський контекст + збережена розбивка.
                   clientFacing={clientFacing}
                   saved={savedBreakdown}
+                  onRecalculate={onRecalculate}
                 />
               </div>
             )}

@@ -17,7 +17,7 @@
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatAmount } from '@/lib/utils/format';
 import { formatItn } from '@/lib/utils/itn';
 import { parcelRouteLabel } from '@/lib/constants/countries';
 import { messageParcelLabel } from '@/lib/parcels/display-number';
@@ -61,7 +61,7 @@ export function buildConfirmationBody(parcel: {
     `Відправник: ${p.sender.lastName} ${p.sender.firstName}, ${p.sender.phone}`,
     `Місць: ${parcel.totalPlacesCount}`,
     '',
-    cost > 0 ? `Вартість: ${cost.toFixed(2)} EUR` : null,
+    cost > 0 ? `Вартість: ${formatAmount(cost)} EUR` : null,
     // ТЗ docx 09.10.26: конкретна країна («Україна → Нідерланди»).
     `Напрямок: ${parcelRouteLabel(parcel)}`,
     parcel.description ? `Опис: ${parcel.description}` : null,

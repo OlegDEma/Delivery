@@ -13,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { NO_TRIP_MESSAGE, OPERATOR_PHONE } from '@/lib/parcels/no-trip';
+import { clientTripLabel } from '@/lib/parcels/client-trip-label';
 import { CollectionBlock } from '@/components/parcels/collection-block';
 // ТЗ docx 21.09.26 (п.5): клієнт має бачити вартість ДО «Створити замовлення».
 import { CostCalculator } from '@/components/parcels/cost-calculator';
@@ -20,7 +21,7 @@ import { AddressInput } from '@/components/parcels/address-input';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { FieldHint } from '@/components/shared/field-hint';
 import { CapitalizeInput } from '@/components/shared/capitalize-input';
-import { getBillableWeight } from '@/lib/utils/volumetric';
+import { getPricingBillableWeight } from '@/lib/utils/volumetric';
 import { normalizeCityForMatch } from '@/lib/utils/transliterate';
 import { isCourierAllowed, isPostalAllowed, isPickupPointAllowed, type ServiceRule } from '@/lib/utils/logistics-availability';
 import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
@@ -33,6 +34,7 @@ import { OrderExtras } from '@/components/client-portal/order-extras';
 import { TTN_AFTER_SHIPPING_REMINDER, isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { PackingGuideLink } from '@/components/client-portal/packing-guide-link';
 import { ukrainianNamesError } from '@/lib/utils/ukrainian-name';
+import { formatWeight } from '@/lib/utils/format';
 
 /**
  * ТЗ docx 27.11.26: напис для Клієнта на початку блоку «Отримувач» (дослівно з ТЗ).
@@ -164,7 +166,8 @@ export function OrderForm({ editId }: { editId?: string }) {
   }, [error]);
   // ТЗ docx 26.10.26: після створення — номер, id (перехід у замовлення: фото, нотатка, ТТН)
   // і нагадування про ТТН, якщо посилка йде Новою поштою, а номера ще немає.
-  const [created, setCreated] = useState<{ id: string; number: string; ttnReminder: string | null } | null>(null);
+  // ТЗ docx 10.12.26: + рейс, до якого прив'язано посилку (у підсумковому повідомленні).
+  const [created, setCreated] = useState<{ id: string; number: string; ttnReminder: string | null; trip: { country: string; direction: string; departureDate: string } | null } | null>(null);
   const [successTtn, setSuccessTtn] = useState('');
   const [successTtnState, setSuccessTtnState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [successTtnError, setSuccessTtnError] = useState('');
@@ -254,7 +257,9 @@ export function OrderForm({ editId }: { editId?: string }) {
   const [paymentInUkraine, setPaymentInUkraine] = useState(false);
 
   // Collection (pickup_point | courier_pickup | external_shipping | direct_to_driver)
-  const [collectionMethod, setCollectionMethod] = useState<string>('pickup_point');
+  // ТЗ docx 10.12.26: без вибору за замовчуванням — «Пункт збору» обирає блок «Як Ви передасте»,
+  // лише коли пункт є в місті Відправника (autoPickupDefault).
+  const [collectionMethod, setCollectionMethod] = useState<string>('');
   const [collectionPointId, setCollectionPointId] = useState('');
   const [collectionDate, setCollectionDate] = useState('');
   const [collectionAddress, setCollectionAddress] = useState('');
@@ -295,10 +300,10 @@ export function OrderForm({ editId }: { editId?: string }) {
       // Відправник в Україні — код телефону +380 підставиться автоматично.
       setSenderCountry('UA');
     }
-    // ТЗ docx 27.11.26: Україна → Європа — лише Новою поштою (за номером ТТН); Європа →
-    // Україна — за замовчуванням пункт збору (блок «Як Ви передасте» сам скине його, якщо
-    // пункту в місті немає).
-    setCollectionMethod(next === 'ua_to_eu' ? 'external_shipping' : 'pickup_point');
+    // ТЗ docx 27.11.26: Україна → Європа — лише Новою поштою (за номером ТТН). Європа → Україна —
+    // ТЗ docx 10.12.26: «Пункт збору» блок «Як Ви передасте» обирає сам, якщо він є в місті
+    // Відправника; інакше Клієнт обирає спосіб сам.
+    setCollectionMethod(next === 'ua_to_eu' ? 'external_shipping' : '');
     setCollectionPointId('');
   }
 
@@ -633,6 +638,9 @@ export function OrderForm({ editId }: { editId?: string }) {
     if (!collectionMethod) {
       setError("Оберіть, як Ви передасте нам посилку (розділ «Як Ви передасте нам посилку?»)"); return;
     }
+    if (collectionMethod === 'pickup_point' && !collectionPointId) {
+      setError('Оберіть пункт збору (розділ «Як Ви передасте нам посилку?») або інший спосіб передачі'); return;
+    }
     // ТЗ docx 26.10.26: номер ТТН більше не обовʼязковий (якщо його немає — нагадаємо після
     // оформлення), але введений номер має бути справжнім номером НП.
     if (direction === 'ua_to_eu' && collectionMethod === 'external_shipping' && npTtn.trim() && !isValidNpTtn(npTtn)) {
@@ -722,6 +730,7 @@ export function OrderForm({ editId }: { editId?: string }) {
           id: parcel.id,
           number: displayParcelNumber(parcel.internalNumber, parcel.journeyNumber),
           ttnReminder: ttnMissing ? TTN_AFTER_SHIPPING_REMINDER : null,
+          trip: parcel.trip ?? null,
         });
       } else {
         const data = await res.json().catch(() => null);
@@ -767,12 +776,11 @@ export function OrderForm({ editId }: { editId?: string }) {
   const totalVolWeight = places.reduce((s, p) => s + volWeight(p), 0);
   const billedCountry = direction === 'eu_to_ua' ? senderCountry : receiverCountry;
   const weightCfg = pricingConfigs.find(c => c.country === billedCountry && c.direction === direction);
-  const billableWeight = getBillableWeight(
-    totalWeight,
-    totalVolWeight,
-    weightCfg?.weightType || 'custom',
-    weightCfg?.weightCustomFactualFraction ?? 0.5,
-  );
+  // ТЗ docx 10.12.26 (п.5–6): правило — лише з тарифу (без підстановки 50/50), значення ціле —
+  // той самий розрахунок, що й на сервері.
+  const billableWeight = weightCfg?.weightType
+    ? getPricingBillableWeight(totalWeight, totalVolWeight, weightCfg.weightType, weightCfg.weightCustomFactualFraction)
+    : null;
 
   const DIRECTION_LABELS: Record<string, string> = { eu_to_ua: 'З Європи в Україну', ua_to_eu: 'З України в Європу' };
   const COUNTRY_LABELS: Record<string, string> = { NL: 'Нідерланди', AT: 'Австрія', DE: 'Німеччина', UA: 'Україна' };
@@ -883,6 +891,15 @@ export function OrderForm({ editId }: { editId?: string }) {
                 («NUtrecht 1») — знак номера лише перед самим номером. */}
             Попереднє відправлення {/^\d/.test(created.number) ? `№${created.number}` : created.number}{' '}сформовано. Кур&apos;єр перевірить Ваші дані.
           </p>
+          {/* ТЗ docx 10.12.26: «у підсумковому повідомленні обов'язково має відображатись до якого
+              рейсу прив'язана посилка». Рейсу немає — пояснення, що робити. */}
+          {created.trip ? (
+            <p className="mt-3 text-base font-semibold text-green-900" data-testid="created-trip">
+              🚐 Рейс: {clientTripLabel(created.trip)}
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-amber-800">{NO_TRIP_MESSAGE}</p>
+          )}
         </div>
         {/* ТЗ docx 26.10.26: «Ні» + «Відправка поштою» — після «Створити відправлення» одна фраза
             «Після відправки посилки Новою поштою… введіть номер ТТН…»; «Так» + «Поштою» без ТТН —
@@ -1185,25 +1202,19 @@ export function OrderForm({ editId }: { editId?: string }) {
         {/* Sender — ТЗ §b: після «Отримувач», перед «Як ви передасте». */}
         <Card>
           <CardHeader className="py-3 px-4">
-            <CardTitle className="text-base text-green-600">Відправник (Ваші дані)</CardTitle>
+            {/* ТЗ docx 10.12.26 (Різне, п.1): Відправником може бути й інша людина (напр.
+                Отримувач у Європі оформлює посилку для Відправника в Україні) — сервер бере
+                саме цей номер. За замовчуванням підставлено Ваш номер. */}
+            <CardTitle className="text-base text-green-600">Відправник</CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-0 space-y-2">
-            {/* Відправник — завжди сам Клієнт (сервер бере номер з профілю), тож при
-                редагуванні номер лише показуємо. */}
-            {isEdit ? (
-              <div>
-                <Label>Телефон</Label>
-                <Input value={senderPhone} disabled />
-              </div>
-            ) : (
-              <PhoneInput
-                label="Телефон"
-                required
-                value={senderPhone}
-                onChange={setSenderPhone}
-                defaultCountry={(senderCountry as 'UA' | 'NL' | 'AT' | 'DE') || 'UA'}
-              />
-            )}
+            <PhoneInput
+              label="Телефон"
+              required
+              value={senderPhone}
+              onChange={setSenderPhone}
+              defaultCountry={(senderCountry as 'UA' | 'NL' | 'AT' | 'DE') || 'UA'}
+            />
             <div className="grid grid-cols-2 gap-2">
               {/* ТЗ docx 27.11.26: прізвище та ім'я — лише українською. */}
               <div><Label>Прізвище *</Label><CapitalizeInput value={senderLastName} onChange={setSenderLastName} required ukrainianOnly /></div>
@@ -1291,6 +1302,8 @@ export function OrderForm({ editId }: { editId?: string }) {
                 clientFacing
                 // ТЗ docx 26.10.26: ТТН у цьому блоці — лише при редагуванні (посилку вже відправлено).
                 showUaTtn={isEdit}
+                // ТЗ docx 10.12.26: пункт збору в місті Відправника — за замовчуванням (нове замовлення).
+                autoPickupDefault={!isEdit}
               />
               {collectionDayWarning && (
                 <p className="text-xs text-amber-600 mt-2">{collectionDayWarning}</p>
@@ -1375,11 +1388,13 @@ export function OrderForm({ editId }: { editId?: string }) {
             </Button>
             {/* ТЗ docx 02.07.26 (D7): Фактична / Об'ємна / Розрахункова вага. */}
             <div className="text-sm space-y-0.5 border-t pt-2 mt-1">
-              <div className="flex justify-between"><span className="text-gray-500">Фактична вага</span><span>{totalWeight.toFixed(2)} кг</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Фактична вага</span><span>{formatWeight(totalWeight)}</span></div>
               {totalVolWeight > 0 && (
-                <div className="flex justify-between"><span className="text-gray-500">Об&apos;ємна вага</span><span>{totalVolWeight.toFixed(2)} кг</span></div>
+                <div className="flex justify-between"><span className="text-gray-500">Об&apos;ємна вага</span><span>{formatWeight(totalVolWeight)}</span></div>
               )}
-              <div className="flex justify-between font-medium"><span>Розрахункова вага</span><span>{billableWeight.toFixed(2)} кг</span></div>
+              {billableWeight !== null && (
+                <div className="flex justify-between font-medium"><span>Розрахункова вага</span><span>{formatWeight(billableWeight)}</span></div>
+              )}
             </div>
           </CardContent>
         </Card>

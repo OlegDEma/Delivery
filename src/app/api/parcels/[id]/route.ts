@@ -197,6 +197,8 @@ export async function PATCH(
     'parcelMoneyAmount', 'payer', 'paymentMethod', 'paymentInUkraine', 'shipmentType',
     'collectionMethod', 'collectionPointId', 'collectionDate', 'collectionAddress', 'isMultiParcelPickup',
     'places', 'npSurcharge',
+    // ТЗ docx 10.12.26 (п.7): перерахунок вартості — зміна даних посилки (ті самі права).
+    'recalculate',
   ] as const;
   // ТЗ docx 25.08.26: дані Отримувача/Відправника (сторона + її адреса) редаговні
   // у ВСІХ посилках, незалежно від статусу — тож виносимо їх з-під заморозки.
@@ -205,6 +207,10 @@ export async function PATCH(
   const touchesData = DATA_FIELDS.some((f) => body[f as keyof typeof body] !== undefined);
   if (touchesData && !canEditParcelData(parcel, guard.user)) {
     return NextResponse.json({ error: editLockReason() }, { status: 403 });
+  }
+  // ТЗ docx 10.12.26 (п.7): сплачену посилку не перераховуємо — сума вже прийнята в касу.
+  if (body.recalculate === true && parcel.isPaid) {
+    return NextResponse.json({ error: 'Посилку вже сплачено — перерахунок вартості неможливий' }, { status: 409 });
   }
   const touchesParties = PARTY_FIELDS.some((f) => body[f as keyof typeof body] !== undefined);
   if (touchesParties) {
@@ -544,6 +550,8 @@ export async function PATCH(
   // `insuranceCost` тощо — клієнт бачив один live-розрахунок, інший —
   // у блоці «Оплата». Це і був баг.
   const costAffectingTouched =
+    // ТЗ docx 10.12.26 (п.7): явний перерахунок за чинним тарифом (кнопка в «Розрахунку вартості»).
+    body.recalculate === true ||
     Array.isArray(body.places) ||
     body.declaredValue !== undefined ||
     body.insuranceApplied !== undefined ||

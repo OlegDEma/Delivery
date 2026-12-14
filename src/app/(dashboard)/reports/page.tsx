@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
-import { formatCurrency } from '@/lib/utils/format';
+import { formatCurrency, formatAmount, formatWeight } from '@/lib/utils/format';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 import { TRIP_STATUS_LABELS } from '@/lib/trips/schedule';
@@ -242,7 +242,7 @@ export default function ReportsPage() {
                 </Card>
                 <Card>
                   <CardContent className="p-4">
-                    <div className="text-2xl font-bold">{warehouseTotalWeight.toFixed(1)} кг</div>
+                    <div className="text-2xl font-bold">{formatWeight(warehouseTotalWeight)}</div>
                     <div className="text-sm text-gray-500">Загальна вага</div>
                   </CardContent>
                 </Card>
@@ -263,7 +263,7 @@ export default function ReportsPage() {
                       )}
                     </div>
                     <div className="text-sm text-gray-600">
-                      {p.totalWeight ? `${Number(p.totalWeight).toFixed(1)} кг` : '—'} | {p.totalPlacesCount} м.
+                      {p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'} | {p.totalPlacesCount} м.
                     </div>
                   </div>
                   );
@@ -298,7 +298,7 @@ export default function ReportsPage() {
                         <div className="text-xs text-gray-500">Вага (кг)</div>
                       </div>
                       <div>
-                        <div className="text-xl font-bold">{r.totalCost.toFixed(2)}</div>
+                        <div className="text-xl font-bold">{formatAmount(r.totalCost)}</div>
                         <div className="text-xs text-gray-500">Вартість (EUR)</div>
                       </div>
                     </div>
@@ -450,7 +450,7 @@ export default function ReportsPage() {
                         <div key={d.direction} className="py-2 flex items-center justify-between text-sm">
                           <span>{DIRECTION_LABELS[d.direction] || d.direction}</span>
                           <span className="text-gray-600">
-                            {d.count} шт · {d.totalWeight.toFixed(1)} кг · <span className="font-medium text-gray-900">{formatCurrency(d.revenue)}</span>
+                            {d.count} шт · {formatWeight(d.totalWeight)} · <span className="font-medium text-gray-900">{formatCurrency(d.revenue)}</span>
                           </span>
                         </div>
                       ))}

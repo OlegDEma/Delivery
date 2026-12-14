@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatWeight } from '@/lib/utils/format';
 import { ListSkeleton } from '@/components/shared/skeleton';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { statusLabel } from '@/lib/parcels/status-label';
@@ -138,7 +138,7 @@ export default function AvailableParcelsPage() {
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-xs text-gray-400">{formatDate(p.createdAt)}</div>
-                  <div className="text-sm font-medium">{p.totalWeight ? `${Number(p.totalWeight).toFixed(1)} кг` : '—'}</div>
+                  <div className="text-sm font-medium">{p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'}</div>
                 </div>
               </div>
             </Link>

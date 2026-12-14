@@ -286,7 +286,7 @@ export default function MyParcelsPage() {
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-xs text-gray-400">{formatDate(p.createdAt)}</div>
-                  <div className="text-sm font-medium">{p.totalWeight ? `${Number(p.totalWeight).toFixed(1)} кг` : '—'}</div>
+                  <div className="text-sm font-medium">{p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'}</div>
                   {p.totalCost && <div className="text-xs text-gray-500">{formatCurrency(Number(p.totalCost), 'EUR')}</div>}
                 </div>
               </div>

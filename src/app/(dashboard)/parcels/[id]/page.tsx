@@ -16,7 +16,7 @@ import { canEditParcelData, canEditParcelParties } from '@/lib/parcels/edit-lock
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { Camera, StickyNote, Lock, Pencil } from 'lucide-react';
-import { formatDateTime, formatDate } from '@/lib/utils/format';
+import { formatDateTime, formatDate, formatAmount } from '@/lib/utils/format';
 import { summarizePartyAddress } from '@/lib/utils/address-summary';
 import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
@@ -97,6 +97,8 @@ interface ParcelDetail {
   /** ТЗ docx 04.11.26 (п.5): «Доплата за НП» (EUR). */
   npSurcharge: number | null;
   pickupPointCost: number | null;
+  /** ТЗ docx 29.06.26: «Доставка до порога будинку». */
+  doorstepCost?: number | null;
   createdAt: string;
   createdSource: string | null;
   sender: {
@@ -288,6 +290,22 @@ export default function ParcelDetailPage() {
 
   useEffect(() => { fetchParcel(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ТЗ docx 10.12.26 (п.7): перерахунок вартості за чинним тарифом (явна дія Працівника).
+  async function recalculateCost() {
+    const res = await fetch(`/api/parcels/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recalculate: true }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      toast.error(d.error || 'Не вдалося перерахувати вартість');
+      throw new Error('recalc failed');
+    }
+    toast.success('Вартість перераховано за чинним тарифом');
+    await fetchParcel();
+  }
+
   async function handleStatusChange() {
     if (!newStatus) return;
     setSaving(true);
@@ -373,7 +391,7 @@ export default function ParcelDetailPage() {
     `Відправник: ${parties.sender.lastName} ${parties.sender.firstName}, ${parties.sender.phone}`,
     `Місць: ${parcel.totalPlacesCount}`,
     '', // порожній рядок за ТЗ
-    parcel.totalCost ? `Вартість: ${Number(parcel.totalCost).toFixed(2)} EUR` : null,
+    parcel.totalCost ? `Вартість: ${formatAmount(Number(parcel.totalCost))} EUR` : null,
     `Напрямок: ${parcelRouteLabel(parcel)}`,
     parcel.description ? `Опис: ${parcel.description}` : null,
     trackingUrl ? `Відстежити: ${trackingUrl}` : null,
@@ -873,6 +891,19 @@ export default function ParcelDetailPage() {
         isPickupPoint={isPickupPointPricing({ direction: parcel.direction, collectionMethod: parcel.collectionMethod, receiverDeliveryMethod: parcel.receiverAddress?.deliveryMethod })}
         isCourierPickup={parcel.direction === 'eu_to_ua' && parcel.collectionMethod === 'courier_pickup'}
         isMultiParcelPickup={!!parcel.isMultiParcelPickup}
+        // ТЗ docx 10.12.26 (п.7, «Чому різні цифри?»): «Розрахунок вартості» показує ЗБЕРЕЖЕНУ
+        // вартість — ту саму, що «До оплати». Раніше тут ішов живий перерахунок за чинним
+        // тарифом: після зміни тарифу 11.12 посилка від 10.12 показувала 55,20 €, а до оплати 51 €.
+        savedBreakdown={{
+          deliveryCost: parcel.deliveryCost,
+          insuranceCost: parcel.insuranceCost,
+          packagingCost: parcel.packagingCost,
+          doorstepCost: parcel.doorstepCost ?? null,
+          parcelMoneyCost: parcel.parcelMoneyCost,
+          npSurcharge: parcel.npSurcharge,
+          totalCost: parcel.totalCost,
+        }}
+        onRecalculate={!isEditLocked && !parcel.isPaid ? recalculateCost : undefined}
         onUpdate={fetchParcel}
         readOnly={isEditLocked}
       />

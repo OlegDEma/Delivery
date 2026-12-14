@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
-import { statusLabel } from '@/lib/parcels/status-label';
+// ТЗ docx 10.12.26 (Різне, п.3): для Клієнта — статуси без напрямку («В дорозі», «Доставлено»).
+import { clientStatusLabel } from '@/lib/parcels/status-label';
 import { formatDateTime, formatDate, formatCurrency } from '@/lib/utils/format';
 import { displayParcelNumber } from '@/lib/parcels/display-number';
 import { formatItn } from '@/lib/utils/itn';
@@ -156,6 +157,14 @@ export default function MyOrderDetailPage() {
   }, [id]);
 
   useEffect(() => { fetchParcel(); }, [fetchParcel]);
+  // ТЗ docx 10.12.26: перенесення на інший рейс (Працівником теж) видно «в реальному часі» —
+  // перечитуємо замовлення кожні 30 с, поки вкладка відкрита, і при поверненні на неї.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') fetchParcel(); };
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [fetchParcel]);
 
   // ТЗ docx 03.10.26 (п.2, п.4): зберегти ТТН і одразу показати його Клієнту
   // (Працівник бачить те саме поле у своїй детальній).
@@ -226,7 +235,7 @@ export default function MyOrderDetailPage() {
             {parcel.trip && <>, Рейс: {formatDate(parcel.trip.departureDate)}({parcel.trip.country})</>}
           </h1>
           <Badge className={STATUS_COLORS[parcel.status]}>
-            {statusLabel(parcel.status, {
+            {clientStatusLabel(parcel.status, {
               tripCountry: parcel.trip?.country, destCountry: parcel.receiverAddress?.country, direction: parcel.direction,
               createdSource: parcel.createdSource, createdByRole: parcel.createdBy?.role,
             })}
@@ -494,7 +503,7 @@ export default function MyOrderDetailPage() {
               <div key={i} className="text-sm">
                 <div className="font-medium">
                   {/* ТЗ docx 26.10.26: нотатка — окремий запис, статус вона не змінює. */}
-                  {h.isNote ? '📝 Нотатка' : statusLabel(h.status, { tripCountry: parcel.trip?.country, destCountry: parcel.receiverAddress?.country, direction: parcel.direction, createdSource: parcel.createdSource, createdByRole: parcel.createdBy?.role })}
+                  {h.isNote ? '📝 Нотатка' : clientStatusLabel(h.status, { tripCountry: parcel.trip?.country, destCountry: parcel.receiverAddress?.country, direction: parcel.direction, createdSource: parcel.createdSource, createdByRole: parcel.createdBy?.role })}
                 </div>
                 <div className="text-xs text-gray-400">{formatDateTime(h.changedAt)}</div>
                 {h.notes && <div className="text-xs text-gray-500 mt-0.5"><NoteText text={h.notes} /></div>}

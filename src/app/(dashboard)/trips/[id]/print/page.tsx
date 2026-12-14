@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { TripParcelListSheets, type TripListRow } from '@/components/trips/trip-parcel-list-sheets';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { tripRouteLabel } from '@/lib/constants/countries';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatAmount } from '@/lib/utils/format';
 import { formatJourneyNumber, formatLocalNumber } from '@/lib/utils/journey-number';
 import { withCountryCode } from '@/lib/utils/phone';
 import { originalCityName } from '@/lib/utils/transliterate';
@@ -67,7 +67,8 @@ function costToPay(p: PrintParcel): string {
   if (p.isPaid) return 'оплачено';
   const n = Number(p.totalCost);
   if (!Number.isFinite(n) || n <= 0) return '';
-  return `${n.toFixed(2).replace('.', ',')} €`;
+  // ТЗ docx 10.12.26 (п.5): ціла сума — без копійок.
+  return `${formatAmount(n).replace('.', ',')} €`;
 }
 
 /** ТЗ docx 19.11.26: опис кожного місця з «Опису місця»; одне місце — без номера. */

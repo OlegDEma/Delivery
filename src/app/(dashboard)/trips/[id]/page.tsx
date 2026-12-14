@@ -431,12 +431,17 @@ export default function TripDetailPage() {
                   <div className="space-y-1">
                     {courierPickups.map(p => {
                       const pt = parcelParties(p);
+                      // ТЗ docx 10.12.26 (Різне, п.4): «в адресах має бути присутнє і місто виклику.
+                      // Тобто повна адреса як у вікні Посилки рейсу» — «індекс, місто, вулиця
+                      // будинок» з адреси Відправника (euAddressLine); текст з блоку «Виклик
+                      // кур'єра» (лише вулиця/будинок) — запасний варіант для старих посилок.
+                      const fullAddress = euAddressLine(euSideParty(p).address) || p.collectionAddress;
                       return (
                       <Link key={p.id} href={`/parcels/${p.id}`} className="block text-xs hover:bg-gray-50 rounded px-1">
                         <span className="font-mono">{displayParcelNumber(p.internalNumber, p.journeyNumber)}</span>
                         <span className="text-gray-500"> — {pt.sender.lastName} {pt.sender.firstName}</span>
-                        {p.collectionAddress && (
-                          <span className="text-gray-400"> · {p.collectionAddress}</span>
+                        {fullAddress && (
+                          <span className="text-gray-700"> · {fullAddress}</span>
                         )}
                       </Link>
                       );

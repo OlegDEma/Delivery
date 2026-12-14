@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,6 +23,8 @@ import { isCourierAllowed, isPostalAllowed, isPickupPointAllowed } from '@/lib/u
 import { transliterateCity, normalizeCityForMatch } from '@/lib/utils/transliterate';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import { TTN_AFTER_SHIPPING_REMINDER } from '@/lib/parcels/ttn-reminder';
+import { COURIER_PICKUP_CONTACTS } from '@/lib/constants/courier-pickup-contacts';
+import { SiteOverlayLink } from '@/components/client-portal/packing-guide-link';
 
 export interface CollectionPointOption {
   id: string;
@@ -84,6 +86,14 @@ interface CollectionBlockProps {
    * відправки. Показуємо лише при редагуванні замовлення (необовʼязкове).
    */
   showUaTtn?: boolean;
+  /**
+   * ТЗ docx 10.12.26 (Створення посилки Клієнтом): «при наявності у місті … Відправника пункту
+   * збору та видачі — по замовчуванню пропонувати його». Якщо в місті Відправника є пункт
+   * збору (і Клієнт сам ще нічого не обрав) — обираємо «Пункт збору» і перший пункт міста.
+   * Немає пункту в місті — нічого не нав'язуємо (раніше «Пункт збору» стояв за замовчуванням
+   * і там, де пунктів немає). Лише для нового замовлення (не для редагування).
+   */
+  autoPickupDefault?: boolean;
 }
 
 interface ServiceCity {
@@ -103,8 +113,13 @@ const METHODS: CollectionMethod[] = [
   COLLECTION_METHODS.EXTERNAL_SHIPPING,
 ];
 
-export function CollectionBlock({ senderCountry, senderCity, value, onChange, clientFacing = false, showUaTtn = false }: CollectionBlockProps) {
+export function CollectionBlock({ senderCountry, senderCity, value, onChange, clientFacing = false, showUaTtn = false, autoPickupDefault = false }: CollectionBlockProps) {
   const [points, setPoints] = useState<CollectionPointOption[]>([]);
+  // ТЗ docx 10.12.26: Клієнт сам обрав/очистив спосіб — автовибір пункту більше не втручається.
+  const methodTouchedRef = useRef(false);
+  // Спосіб обрано автоматично (пункт збору або єдиний доступний), а не Клієнтом — його можна
+  // замінити пунктом збору / зняти, якщо в новому місті пунктів немає.
+  const autoPickedRef = useRef(false);
   const [loadingPoints, setLoadingPoints] = useState(true);
   const [serviceCities, setServiceCities] = useState<ServiceCity[]>([]);
 
@@ -145,6 +160,7 @@ export function CollectionBlock({ senderCountry, senderCity, value, onChange, cl
   }, []);
 
   function setMethod(m: CollectionMethod | '') {
+    methodTouchedRef.current = true;
     onChange({
       ...value,
       method: m,
@@ -222,9 +238,36 @@ export function CollectionBlock({ senderCountry, senderCity, value, onChange, cl
   const onlyMethod = clientFacing && !value.method && !loadingPoints && visibleMethods.length === 1
     ? visibleMethods[0]
     : null;
+  // ТЗ docx 10.12.26: «Пункт збору» за замовчуванням — лише коли він є в місті Відправника.
+  // Похідна умова + ефект (стан живе у батька): місто з пунктом → «Пункт збору» і перший пункт
+  // міста; місто змінилось на інше з пунктами → перший пункт нового міста; без пунктів → знімаємо
+  // лише автоматичний вибір (вибір Клієнта не чіпаємо). Курʼєра/пошту, обрані раніше (чернетка),
+  // не перебиваємо.
+  const autoPickupPoint = clientFacing && autoPickupDefault && !methodTouchedRef.current && !loadingPoints
+    && !!senderCityNorm && pickupPointAvailableForClient && pointsForCountry.length > 0
+    // Перевірка 14.12.26: поки місто порожнє, єдиним способом лишається «Виклик курʼєра» і його
+    // обирає onlyMethod — це теж автоматичний вибір, а не Клієнта, тож пункт його замінює.
+    && (value.method === '' || value.method === 'pickup_point' || autoPickedRef.current)
+    ? pointsForCountry[0]
+    : null;
+  const autoPickupStale = clientFacing && autoPickupDefault && !methodTouchedRef.current && !loadingPoints
+    && autoPickedRef.current && value.method === 'pickup_point' && pointsForCountry.length === 0;
+  useEffect(() => {
+    if (autoPickupPoint) {
+      if (value.method === 'pickup_point' && pointsForCountry.some((p) => p.id === value.pointId)) return;
+      autoPickedRef.current = true;
+      onChange({ ...value, method: 'pickup_point', pointId: autoPickupPoint.id, postalCode: autoPickupPoint.postalCode ?? '' });
+    } else if (autoPickupStale) {
+      autoPickedRef.current = false;
+      onChange({ ...value, method: '', pointId: '' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPickupPoint?.id, autoPickupStale, value.method, value.pointId]);
+
   useEffect(() => {
     if (!onlyMethod) return;
     // Стейт живе у батька (new-order) — оновлюємо через onChange, як і при кліку.
+    autoPickedRef.current = true;
     onChange({ ...value, method: onlyMethod });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onlyMethod]);
@@ -323,7 +366,7 @@ export function CollectionBlock({ senderCountry, senderCity, value, onChange, cl
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => onChange({ ...value, pointId: p.id, postalCode: p.postalCode ?? '' })}
+                    onClick={() => { methodTouchedRef.current = true; onChange({ ...value, pointId: p.id, postalCode: p.postalCode ?? '' }); }}
                     className={cn(
                       'w-full text-left border rounded-lg p-3 transition-all',
                       isSelected
@@ -447,6 +490,28 @@ export function CollectionBlock({ senderCountry, senderCity, value, onChange, cl
               віконця Вулиця / Будинок / Орієнтир (замість одного «Адреса
               забору»). Населений пункт та Індекс беруться з картки «Відправник»
               вище. */}
+          {/* ТЗ docx 10.12.26: «Обов'язково надішліть на номер кур'єра … вашу адресу з поштовим
+              кодом до 09:00 у день збору у Вашому місті» + «Ознайомитись з розкладом збору
+              посилок» (сторінка відкривається поверх форми, з кнопкою «← Повернутись»). */}
+          {clientFacing && senderCountry && COURIER_PICKUP_CONTACTS[senderCountry] && (() => {
+            const contact = COURIER_PICKUP_CONTACTS[senderCountry]!;
+            return (
+              <div className="rounded-lg border-2 border-red-300 bg-red-50 px-3 py-2 text-left" data-testid="courier-pickup-notice">
+                <p className="text-sm font-bold text-gray-900 leading-snug">
+                  «Обовʼязково надішліть на номер курʼєра{' '}
+                  <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="whitespace-nowrap text-blue-700 underline">{contact.phone}</a>
+                  {' '}(Viber, WhatsApp) вашу адресу з поштовим кодом до 09:00 у день збору у Вашому місті»
+                </p>
+                <SiteOverlayLink
+                  url={contact.scheduleUrl}
+                  title="Розклад збору посилок"
+                  className="mt-1 inline-block text-sm font-semibold text-blue-700 underline"
+                >
+                  Ознайомитись з розкладом збору посилок
+                </SiteOverlayLink>
+              </div>
+            );
+          })()}
           {clientFacing && (
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">

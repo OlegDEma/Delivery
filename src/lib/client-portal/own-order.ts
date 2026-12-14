@@ -25,10 +25,14 @@ export async function findOwnOpenOrder(id: string): Promise<
 
   const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { phone: true } });
   const client = profile?.phone ? await prisma.client.findUnique({ where: { phone: profile.phone }, select: { id: true } }) : null;
-  if (!client) return fail('Посилку не знайдено', 404);
 
+  // ТЗ docx 10.12.26 (Різне, п.1): «своє» замовлення — де Клієнт Відправник АБО автор
+  // (оформив його для іншого Відправника).
   const parcel = await prisma.parcel.findFirst({
-    where: { id, deletedAt: null, senderId: client.id },
+    where: {
+      id, deletedAt: null,
+      OR: [...(client ? [{ senderId: client.id }] : []), { createdById: user.id }],
+    },
     select: { id: true, status: true },
   });
   if (!parcel) return fail('Посилку не знайдено', 404);

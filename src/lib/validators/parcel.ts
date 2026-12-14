@@ -139,6 +139,8 @@ export const clientOrderSchema = z.object({
   /** Індекс (поштовий код) відправника — ТЗ §5b. */
   senderPostalCode: z.string().trim().max(20).optional().nullable(),
   senderCountry: countrySchema.optional().nullable(),
+  /** ТЗ docx 10.12.26 (Різне, п.1): номер Відправника з форми Клієнта (раніше відкидався). */
+  senderPhone: z.string().trim().max(32).optional(),
   senderFirstName: z.string().trim().max(100).optional(),
   senderLastName: z.string().trim().max(100).optional(),
   /** По батькові відправника — уніфікація форми зі staff (ТЗ §4). */
@@ -193,6 +195,11 @@ export const updateParcelSchema = z.object({
   parcelMoneyAmount: moneySchema.optional().nullable(),
   /** ТЗ docx 04.11.26 (п.5): «Доплата за НП» (EUR); 0/null — без доплати. */
   npSurcharge: moneySchema.optional().nullable(),
+  /**
+   * ТЗ docx 10.12.26 (п.7): «Перерахувати за чинним тарифом» — вартість посилки фіксується
+   * на момент оформлення; після зміни тарифу Працівник може перерахувати її явно.
+   */
+  recalculate: z.boolean().optional(),
   payer: payerSchema.optional(),
   paymentMethod: paymentMethodSchema.optional(),
   paymentInUkraine: z.boolean().optional(),

@@ -8,7 +8,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatAmount } from '@/lib/utils/format';
 
 export type PassengerMessageKind = 'confirmation' | 'invoice';
 
@@ -45,7 +45,7 @@ export function buildPassengerConfirmation(p: PassengerForMessage): string {
     p.seatNumber != null ? `Місце: ${p.seatNumber}` : null,
     p.pickupAddress ? `Посадка: ${p.pickupAddress}` : null,
     p.dropoffAddress ? `Висадка: ${p.dropoffAddress}` : null,
-    price != null ? `Вартість: ${price.toFixed(2)} ${p.currency}` : null,
+    price != null ? `Вартість: ${formatAmount(price)} ${p.currency}` : null,
     `Оплата: ${p.isPaid ? 'оплачено' : 'не оплачено'}`,
   ].filter((l) => l !== null).join('\n');
 }
@@ -58,7 +58,7 @@ export function buildPassengerInvoice(p: PassengerForMessage): string {
     p.trip ? `Рейс: ${routeLabel(p.trip)}, ${formatDate(p.trip.departureDate)}` : null,
     `Пасажир: ${p.lastName} ${p.firstName}`,
     p.seatNumber != null ? `Місце: ${p.seatNumber}` : null,
-    price != null ? `До сплати: ${price.toFixed(2)} ${p.currency}` : 'До сплати: уточнюється',
+    price != null ? `До сплати: ${formatAmount(price)} ${p.currency}` : 'До сплати: уточнюється',
     p.isPaid ? 'Статус: оплачено, дякуємо!' : 'Статус: очікує оплати',
   ].filter((l) => l !== null).join('\n');
 }

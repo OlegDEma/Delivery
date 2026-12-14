@@ -422,7 +422,14 @@ export default function EditParcelPage() {
   const PAYMENT_LABELS: Record<string, string> = { cash: 'Готівка', cashless: 'Безготівка' };
 
   // Правило тарифу для «Розрахункової ваги» (Bug 5) — у PlacesEditor.
-  const weightRule = pricingConfigs.find(c => c.country === senderCountry && c.direction === direction) ?? null;
+  // ТЗ docx 10.12.26 (п.6): країна тарифу — як на сервері (рейс → сторона в Європі); для
+  // Україна → Європа раніше шукалась за Відправником («UA») і правило частки не застосовувалось.
+  const editTrip = trips.find(tr => tr.id === selectedTripId);
+  const pricingEuCountry = (editTrip?.country && editTrip.country !== 'UA' ? editTrip.country : null)
+    || (direction === 'eu_to_ua'
+      ? (senderCountry && senderCountry !== 'UA' ? senderCountry : null)
+      : (parcel.receiverAddress?.country && parcel.receiverAddress.country !== 'UA' ? parcel.receiverAddress.country : null));
+  const weightRule = pricingConfigs.find(c => c.country === pricingEuCountry && c.direction === direction) ?? null;
 
   return (
     <div className="max-w-2xl">

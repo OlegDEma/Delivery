@@ -8,7 +8,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FieldHint } from '@/components/shared/field-hint';
 import { PlaceVolumeInputs } from '@/components/parcels/place-volume-inputs';
 import { draftVolumetricWeight, draftVolumePayload, placeHasVolumeSource } from '@/lib/parcels/place-volume';
-import { getBillableWeight } from '@/lib/utils/volumetric';
+import { getPricingBillableWeight } from '@/lib/utils/volumetric';
+import { formatWeight } from '@/lib/utils/format';
 
 /**
  * ТЗ docx 04.11.26 (п.8): «При відкритті посилки для редагування повинна відкриватись
@@ -152,12 +153,19 @@ export function PlacesEditor({
     setPlaces((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
   }
 
-  const billable = getBillableWeight(
-    draft.totalWeight,
-    draft.totalVolWeight,
-    weightRule?.weightType || 'custom',
-    weightRule?.weightCustomFactualFraction ?? 0.5,
-  );
+  // ТЗ docx 10.12.26 (п.6): правило — з тарифу напрямку (форма шукає його за тією ж
+  // європейською країною, що й сервер). Раніше, коли тариф не знаходився (напр. Україна →
+  // Європа шукалась за країною Відправника «UA»), підставлялось 50/50 — і після зміни
+  // правила на частки 0,4/0,6 тут лишалась «середня» (55 замість 64). Тепер без тарифу
+  // рядок не показуємо, а значення — ціле, як у розрахунку вартості (ТЗ 10.12.26, п.5).
+  const billable = weightRule?.weightType
+    ? getPricingBillableWeight(
+        draft.totalWeight,
+        draft.totalVolWeight,
+        weightRule.weightType,
+        weightRule.weightCustomFactualFraction,
+      )
+    : null;
 
   return (
     <div className="space-y-3">
@@ -206,7 +214,7 @@ export function PlacesEditor({
           </div>
           {Number(draft.generalVolume) > 0 && (
             <div className="text-xs text-gray-500">
-              Об&apos;ємна вага: <span className="font-medium">{(Number(draft.generalVolume) * 250).toFixed(2)} кг</span> (об&apos;єм &times; 250)
+              Об&apos;ємна вага: <span className="font-medium">{formatWeight(Number(draft.generalVolume) * 250)}</span> (об&apos;єм &times; 250)
             </div>
           )}
         </div>
@@ -290,18 +298,20 @@ export function PlacesEditor({
       <div className="bg-gray-50 rounded-lg p-3 text-sm">
         <div className="flex justify-between">
           <span>Фактична вага:</span>
-          <span className="font-medium">{draft.totalWeight.toFixed(2)} кг</span>
+          <span className="font-medium">{formatWeight(draft.totalWeight)}</span>
         </div>
         {draft.totalVolWeight > 0 && (
           <div className="flex justify-between">
             <span>Об&apos;ємна вага:</span>
-            <span className="font-medium">{draft.totalVolWeight.toFixed(2)} кг</span>
+            <span className="font-medium">{formatWeight(draft.totalVolWeight)}</span>
           </div>
         )}
-        <div className="flex justify-between font-medium border-t mt-1 pt-1">
-          <span>Розрахункова вага:</span>
-          <span>{billable.toFixed(2)} кг</span>
-        </div>
+        {billable !== null && (
+          <div className="flex justify-between font-medium border-t mt-1 pt-1">
+            <span>Розрахункова вага:</span>
+            <span>{formatWeight(billable)}</span>
+          </div>
+        )}
       </div>
     </div>
   );

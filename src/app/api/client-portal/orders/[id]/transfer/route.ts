@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { isUuid } from '@/lib/validators/common';
 import { transferParcel, CLIENT_TRANSFER_STATUSES } from '@/lib/services/parcel-transfer';
 import { logger } from '@/lib/logger';
+import { clientVisibleParcelsWhere, findProfileClient } from '@/lib/client-portal/order-access';
 
 /**
  * ТЗ docx 09.10.26 (п.2): Клієнт може перенести своє замовлення на інший рейс,
@@ -16,11 +17,10 @@ async function loadOwnParcel(id: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  const client = profile?.phone ? await prisma.client.findUnique({ where: { phone: profile.phone } }) : null;
-  if (!client) return { error: NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 }) };
+  const { client } = await findProfileClient(user.id);
   const parcel = await prisma.parcel.findFirst({
-    where: { id, deletedAt: null, OR: [{ senderId: client.id }, { receiverId: client.id }] },
+    // ТЗ docx 10.12.26 (Різне, п.1): і замовлення, оформлені Клієнтом для іншого Відправника.
+    where: { id, deletedAt: null, ...clientVisibleParcelsWhere(client?.id ?? null, user.id) },
     select: {
       id: true, status: true, direction: true, tripId: true,
       trip: { select: { country: true } },

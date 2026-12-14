@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import QRCode from 'qrcode';
 import { Button } from '@/components/ui/button';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatAmount, formatWeight } from '@/lib/utils/format';
 import { formatItn, formatPlaceItn } from '@/lib/utils/itn';
 import { Code128 } from '@/components/shared/code128';
 import { formatJourneyNumber } from '@/lib/utils/journey-number';
@@ -201,8 +201,8 @@ export default function PrintLabelPage() {
           <div className="font-bold">ВІДПРАВЛЕННЯ:</div>
           {data.description && <div>{data.description}</div>}
           <div>Місць: {data.totalPlacesCount}</div>
-          <div>Вага: {data.totalWeight ? `${Number(data.totalWeight).toFixed(2)} кг` : '—'}</div>
-          {data.declaredValue && <div>Оголошена вартість: {Number(data.declaredValue).toFixed(2)} {data.declaredValueCurrency === 'UAH' ? 'грн' : 'EUR'}</div>}
+          <div>Вага: {data.totalWeight ? formatWeight(Number(data.totalWeight)) : '—'}</div>
+          {data.declaredValue && <div>Оголошена вартість: {formatAmount(Number(data.declaredValue))} {data.declaredValueCurrency === 'UAH' ? 'грн' : 'EUR'}</div>}
           {data.parcelMoneyAmount && Number(data.parcelMoneyAmount) > 0 && (
             // ТЗ: «у підтвердженні для Відправника сума, відображена у віконечку,
             // додається як окреме місце у вигляді числа в круглих дужках».
@@ -210,7 +210,7 @@ export default function PrintLabelPage() {
           )}
           <div>Платник: {data.payer === 'sender' ? 'Відправник' : 'Отримувач'}</div>
           <div>Оплата: {data.paymentMethod === 'cash' ? 'Готівка' : 'Безготівка'}{data.paymentInUkraine ? ' (в Україні)' : ''}</div>
-          {data.totalCost && <div className="font-bold mt-0.5">Вартість: {Number(data.totalCost).toFixed(2)} EUR</div>}
+          {data.totalCost && <div className="font-bold mt-0.5">Вартість: {formatAmount(Number(data.totalCost))} EUR</div>}
         </div>
 
         <div className="border-t border-black pt-1 text-[8px] text-center">

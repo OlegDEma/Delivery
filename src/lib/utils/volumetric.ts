@@ -123,6 +123,31 @@ export function getBillableWeight(
   }
 }
 
+/**
+ * ТЗ docx 10.12.26 (п.5): «ваги та оплати — до цілих величин» за математичним правилом
+ * (97,89 → 98 кг; від ,5 — вгору). Розрахункова вага, від якої рахується вартість, — ціле
+ * число кг, тож «98 кг × 1,5 € = 147 €» видно і перевіряється на око. Ненульова вага до
+ * 0,5 кг (документи) — 1 кг, інакше вартість перевезення вийшла б нульовою.
+ */
+export function roundBillableWeight(weightKg: number): number {
+  if (!Number.isFinite(weightKg) || weightKg <= 0) return 0;
+  return Math.max(1, Math.round(weightKg + 1e-9));
+}
+
+/**
+ * Розрахункова вага для тарифу (ТЗ §8 + ТЗ 10.12.26): правило тарифу (getBillableWeight) і
+ * округлення до цілих кг. ЄДИНЕ джерело для сервера (calculateParcelCost) і всіх форм —
+ * щоб «Розрахункова вага» в будь-якому блоці збігалась із тією, з якої рахується сума.
+ */
+export function getPricingBillableWeight(
+  actualWeight: number,
+  volumetricWeight: number,
+  weightType: 'actual' | 'volumetric' | 'average' | 'custom' = 'actual',
+  customFactualFraction?: number,
+): number {
+  return roundBillableWeight(getBillableWeight(actualWeight, volumetricWeight, weightType, customFactualFraction));
+}
+
 /** Round a weight value to 3 decimal places for storage/display. */
 export function roundWeight(weightKg: number): number {
   if (!Number.isFinite(weightKg)) return 0;

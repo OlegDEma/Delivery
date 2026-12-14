@@ -469,6 +469,7 @@ export function ClientCreateForm({
         // введену адресу. resolvedToOwner → адресу додаємо (не оновлюємо стару).
         let targetId = initialData.id;
         let resolvedToOwner = false;
+        let createdSeparate = false;
 
         // ТЗ docx 05.12.26: службову примітку можна ввести/змінити і тут (лише Суперадмін).
         const notesChanged = canEditNote && notesKnown && notes.trim() !== (initialData.notes ?? '').trim();
@@ -480,10 +481,14 @@ export function ClientCreateForm({
             body: JSON.stringify({
               action: 'update',
               ...(phoneChanged ? { phone } : {}),
-              ...(nameChanged ? { firstName, lastName, middleName: middleName || null } : {}),
+              // ТЗ docx 10.12.26: при зміні номера — і ПІБ (для окремої картки, див. keepRegisteredPhone).
+              ...(nameChanged || (phoneChanged && role) ? { firstName, lastName, middleName: middleName || null } : {}),
               // ТЗ docx 21.07.26 (п.1): синхронізуємо Client.country при зміні.
               ...(countryChanged ? { country } : {}),
               ...(notesChanged ? { notes: notes.trim() } : {}),
+              // ТЗ docx 10.12.26 (Різне, п.1): у формі сторони посилки номер картки
+              // зареєстрованого користувача не перезаписуємо — сервер дасть окрему картку.
+              ...(phoneChanged && role ? { keepRegisteredPhone: true } : {}),
             }),
           });
           if (!r.ok) {
@@ -491,6 +496,7 @@ export function ClientCreateForm({
             if (r.status === 409 && d.conflictClientId) {
               targetId = d.conflictClientId as string;
               resolvedToOwner = true;
+              createdSeparate = d.createdSeparate === true;
             } else {
               throw new Error(d.error || 'Помилка оновлення клієнта');
             }
@@ -556,7 +562,9 @@ export function ClientCreateForm({
           ];
         }
         toast.success(
-          resolvedToOwner
+          createdSeparate
+            ? 'Попередній номер належить користувачу кабінету — для цього номера створено окрему картку клієнта'
+            : resolvedToOwner
             ? `Використано наявного клієнта з цим номером${fresh ? `: ${fresh.lastName} ${fresh.firstName}` : ''}`
             : 'Дані підтверджено'
         );
@@ -784,9 +792,13 @@ export function ClientCreateForm({
           <div>
             {/* ТЗ docx 20.06.26: Відправник «Пошта» → «Номер складу» (§10);
                 Отримувач «Пошта» → «Номер складу/поштомату» (§20). */}
-            <Label>{role === 'sender' ? 'Номер складу' : 'Номер складу/поштомату'} *</Label>
+            {/* ТЗ docx 10.12.26 (Різне, п.1): «Номер складу» обов'язковий лише для Отримувача в
+                Україні (як і перевірка при збереженні, strict). Раніше атрибут required стояв
+                завжди — браузер не давав зберегти Відправника (напр. Львів, «Пошта»), якого
+                Клієнт оформив без номера складу (у формі Клієнта Україна → Європа його не питають). */}
+            <Label>{role === 'sender' ? 'Номер складу' : 'Номер складу/поштомату'}{role === 'receiver' && country === 'UA' ? ' *' : ''}</Label>
             {/* ТЗ docx 09.10.26 (п.7): «Номер складу» — цифрова клавіатура. */}
-            <Input value={npWarehouseNum} onChange={(e) => setNpWarehouseNum(e.target.value)} inputMode="numeric" required data-flow="" enterKeyHint="next" />
+            <Input value={npWarehouseNum} onChange={(e) => setNpWarehouseNum(e.target.value)} inputMode="numeric" required={role === 'receiver' && country === 'UA'} data-flow="" enterKeyHint="next" />
           </div>
         )}
 

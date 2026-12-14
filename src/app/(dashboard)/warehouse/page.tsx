@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatWeight } from '@/lib/utils/format';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { statusLabel } from '@/lib/parcels/status-label';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
@@ -270,7 +270,7 @@ export default function WarehousePage() {
                   )}
                 </div>
                 <div className="text-right text-sm shrink-0">
-                  <div>{p.totalWeight ? `${Number(p.totalWeight).toFixed(1)} кг` : '—'}</div>
+                  <div>{p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'}</div>
                   <div className="text-xs text-gray-400">{p.totalPlacesCount} м.</div>
                   <div className="text-xs text-gray-400">{formatDate(p.createdAt)}</div>
                   {typeof p.daysAtWarehouse === 'number' && (

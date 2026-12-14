@@ -51,21 +51,41 @@ export function formatDateTime(date: Date | string): string {
 }
 
 /**
- * Format currency amount
+ * Format currency amount.
+ * ТЗ docx 10.12.26 (п.5): оплати — цілими величинами («147 €», а не «146,83»). Ціла сума
+ * показується без копійок; старі суми з копійками (розраховані до 10.12.26) — як є.
  */
 export function formatCurrency(amount: number, currency: string = 'EUR'): string {
+  const value = Number.isFinite(amount) ? amount : 0;
+  const whole = Math.abs(value - Math.round(value)) < 0.005;
   return new Intl.NumberFormat('uk-UA', {
     style: 'currency',
     currency,
-    minimumFractionDigits: 2,
-  }).format(amount);
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(value);
 }
 
 /**
- * Format weight in kg
+ * ТЗ docx 10.12.26 (п.5): сума числом для текстів (SMS/месенджери/друк) — ціла без копійок
+ * («147»), дробова (старі суми, курс у гривнях) — з двома знаками («32.72»).
+ */
+export function formatAmount(amount: number): string {
+  const value = Number.isFinite(amount) ? amount : 0;
+  return Math.abs(value - Math.round(value)) < 0.005 ? String(Math.round(value)) : value.toFixed(2);
+}
+
+/**
+ * Format weight in kg.
+ * ТЗ docx 27.11.26 (друк рейсу) і 10.12.26 (п.5): ваги — цілими числами за математичним
+ * округленням (82,40 → 82; 113,37 → 113; 97,89 → 98). Ненульова вага до 0,5 кг (документи)
+ * округлилась би до «0 кг» — її показуємо як є (до сотих), щоб не вводити в оману.
  */
 export function formatWeight(kg: number): string {
-  return `${kg.toFixed(2)} кг`;
+  const value = Number.isFinite(kg) ? kg : 0;
+  const rounded = Math.round(value + 1e-9);
+  if (value > 0 && rounded === 0) return `${Number(value.toFixed(2))} кг`;
+  return `${rounded} кг`;
 }
 
 /**

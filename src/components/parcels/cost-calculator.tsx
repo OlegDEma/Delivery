@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { formatCurrency } from '@/lib/utils/format';
+import { formatCurrency, formatWeight } from '@/lib/utils/format';
 import { tripRouteLabel } from '@/lib/constants/countries';
-import { getBillableWeight } from '@/lib/utils/volumetric';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 interface CostCalculatorProps {
   direction: string;
@@ -62,6 +62,12 @@ interface CostCalculatorProps {
    * розрахунком, коли адмін змінить поріг.
    */
   onInsuranceThreshold?: (thresholdEur: number) => void;
+  /**
+   * ТЗ docx 10.12.26 (п.7, «Чому різні цифри?»): вартість посилки фіксується на момент
+   * оформлення. Якщо тариф відтоді змінився, блок показує збережену суму (= «До оплати») і
+   * пояснення; Працівнику з правом редагування — кнопка «Перерахувати за чинним тарифом».
+   */
+  onRecalculate?: () => Promise<void> | void;
   saved?: {
     deliveryCost: number | string | null;
     insuranceCost: number | string | null;
@@ -114,6 +120,8 @@ const WEIGHT_TYPE_LABELS: Record<string, string> = {
   actual: 'max(факт., об\'ємна)',
   volumetric: 'об\'ємна',
   average: 'середня',
+  // ТЗ docx 10.12.26: у Клієнта на смартфоні було видно англійське «(custom)».
+  custom: 'за частками',
 };
 
 export function CostCalculator(props: CostCalculatorProps) {
@@ -133,7 +141,11 @@ export function CostCalculator(props: CostCalculatorProps) {
   // is now flagged by react-hooks/set-state-in-effect. Instead we derive
   // those branches at render time below; the effect only handles the
   // network fetch when it's actually needed.
-  const shouldFetch = !useSaved && !!country && country !== 'UA' && props.actualWeight > 0;
+  // ТЗ docx 10.12.26 (п.7): і для збереженої розбивки запитуємо живий розрахунок — з нього
+  // «Розрахункова вага» (якщо сума збігається) або сума за чинним тарифом (якщо ні).
+  const canFetch = !!country && country !== 'UA' && props.actualWeight > 0;
+  const shouldFetch = !useSaved && canFetch;
+  const [recalcState, setRecalcState] = useState<'idle' | 'saving' | 'error'>('idle');
   // ТЗ docx 12.07.26: для Клієнта — нейтральні тексти без staff-інструкцій.
   const inlineErrorMessage = !useSaved && country === 'UA'
     ? (props.clientFacing
@@ -144,7 +156,7 @@ export function CostCalculator(props: CostCalculatorProps) {
     : '';
 
   useEffect(() => {
-    if (!shouldFetch) return;
+    if (!canFetch) return;
 
     // AbortController pairs with the debounce timer so in-flight requests are
     // cancelled when the user keeps typing or the component unmounts.
@@ -209,7 +221,7 @@ export function CostCalculator(props: CostCalculatorProps) {
       controller.abort();
     };
   }, [
-    shouldFetch,
+    canFetch,
     country, props.direction,
     props.actualWeight, props.volumetricWeight, props.declaredValue,
     props.declaredValueCurrency,
@@ -223,32 +235,32 @@ export function CostCalculator(props: CostCalculatorProps) {
   if (useSaved && props.saved) {
     const s = props.saved;
     const n = (v: number | string | null) => Number(v) || 0;
+    // ТЗ docx 10.12.26 (п.7): живий розрахунок за ЧИННИМ тарифом. Збігся зі збереженою сумою —
+    // показуємо його «Розрахункову вагу»; не збігся (тариф змінився після оформлення) — рядок
+    // ваги не показуємо (інакше вага одна, а сума з іншого правила) і пояснюємо різницю.
+    const live = canFetch && cost && !error ? cost : null;
+    const liveMatches = !!live && Math.abs(live.totalCost - n(s.totalCost)) < 0.005;
+    const liveDiffers = !!live && !liveMatches;
     return (
       <div className="bg-blue-50 rounded-lg p-3 text-sm space-y-1">
         <div className="font-medium text-blue-800 mb-1">Розрахунок вартості</div>
         <div className="flex justify-between">
           <span className="text-gray-600">Фактична вага:</span>
-          <span>{props.actualWeight.toFixed(2)} кг</span>
+          <span>{formatWeight(props.actualWeight)}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-gray-600">Об&apos;ємна вага:</span>
-          <span>{props.volumetricWeight.toFixed(2)} кг</span>
+          <span>{formatWeight(props.volumetricWeight)}</span>
         </div>
-        {/* ТЗ docx 15.07.26 (п.3): «Розрахункова вага» — така сама, як у staff.
-            weightType з тарифу → getBillableWeight дає ідентичне значення
-            (напр. 'average' → (факт.+об'ємна)/2). Показуємо лише коли тариф
-            відомий (weightType переданий); інакше — без рядка, суми з БД точні. */}
-        {s.weightType && (
+        {liveMatches && live && (
           <div className="flex justify-between border-t border-blue-200 pt-1">
             <span className="text-gray-600">
-              Розрахункова вага ({WEIGHT_TYPE_LABELS[s.weightType] || s.weightType}):
+              Розрахункова вага ({WEIGHT_TYPE_LABELS[live.weightType] || live.weightType}):
             </span>
-            <span className="font-medium">
-              {getBillableWeight(props.actualWeight, props.volumetricWeight, s.weightType, s.weightFraction).toFixed(2)} кг
-            </span>
+            <span className="font-medium">{formatWeight(live.billableWeight)}</span>
           </div>
         )}
-        <div className={cn('flex justify-between', !s.weightType && 'border-t border-blue-200 pt-1')}>
+        <div className={cn('flex justify-between', !liveMatches && 'border-t border-blue-200 pt-1')}>
           <span className="text-gray-600">Вартість доставки:</span>
           <span>{formatCurrency(n(s.deliveryCost), 'EUR')}</span>
         </div>
@@ -286,6 +298,36 @@ export function CostCalculator(props: CostCalculatorProps) {
           <span>Всього:</span>
           <span className="text-blue-800">{formatCurrency(n(s.totalCost), 'EUR')}</span>
         </div>
+        {liveDiffers && live && !props.clientFacing && (
+          <div className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 space-y-1.5">
+            <div>
+              Сума розрахована за тарифом, що діяв на момент оформлення посилки. За чинним тарифом
+              було б <b>{formatCurrency(live.totalCost, 'EUR')}</b> (розрахункова вага{' '}
+              {formatWeight(live.billableWeight)}).
+            </div>
+            {props.onRecalculate && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8"
+                disabled={recalcState === 'saving'}
+                onClick={async () => {
+                  setRecalcState('saving');
+                  try {
+                    await props.onRecalculate?.();
+                    setRecalcState('idle');
+                  } catch {
+                    setRecalcState('error');
+                  }
+                }}
+              >
+                {recalcState === 'saving' ? 'Перерахунок…' : 'Перерахувати за чинним тарифом'}
+              </Button>
+            )}
+            {recalcState === 'error' && <div className="text-red-600">Не вдалося перерахувати. Спробуйте ще раз.</div>}
+          </div>
+        )}
       </div>
     );
   }
@@ -319,15 +361,15 @@ export function CostCalculator(props: CostCalculatorProps) {
       {/* ТЗ §E4: фактична / об'ємна / розрахункова — окремими рядками. */}
       <div className="flex justify-between">
         <span className="text-gray-600">Фактична вага:</span>
-        <span>{props.actualWeight.toFixed(2)} кг</span>
+        <span>{formatWeight(props.actualWeight)}</span>
       </div>
       <div className="flex justify-between">
         <span className="text-gray-600">Об&apos;ємна вага:</span>
-        <span>{props.volumetricWeight.toFixed(2)} кг</span>
+        <span>{formatWeight(props.volumetricWeight)}</span>
       </div>
       <div className="flex justify-between border-t border-blue-200 pt-1">
         <span className="text-gray-600">Розрахункова вага ({WEIGHT_TYPE_LABELS[cost.weightType] || cost.weightType}):</span>
-        <span className="font-medium">{cost.billableWeight.toFixed(2)} кг</span>
+        <span className="font-medium">{formatWeight(cost.billableWeight)}</span>
       </div>
       {/* ТЗ §E4/§E14: «вартість доставки (слова в дужках забрати)» —
           лейбл і значення без жодних дужкових приміток. */}

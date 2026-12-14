@@ -209,6 +209,35 @@ export async function PATCH(
           },
           select: { id: true, firstName: true, lastName: true },
         });
+        // ТЗ docx 10.12.26 (Різне, п.1): картка зареєстрованого користувача кабінету (номер =
+        // його логін) не змінює номер з форми сторони посилки — інакше власник акаунта втратив
+        // би доступ до своїх замовлень (кабінет шукає клієнта за номером профілю). Посилку
+        // прив'язуємо до окремої картки з новим номером (наявної або нової).
+        if (!conflict && body.keepRegisteredPhone === true) {
+          const registered = await prisma.profile.findFirst({ where: { phone: exists.phone }, select: { id: true } });
+          if (registered) {
+            const separate = await prisma.client.create({
+              data: {
+                phone,
+                phoneNormalized: normalized,
+                firstName: capitalize(firstName || ''),
+                lastName: capitalize(lastName || ''),
+                middleName: middleName ? capitalize(middleName) : null,
+                country: country || exists.country || null,
+              },
+              select: { id: true, firstName: true, lastName: true },
+            });
+            return NextResponse.json(
+              {
+                error: 'Номер належить зареєстрованому користувачу — для посилки створено окрему картку',
+                conflictClientId: separate.id,
+                conflictName: `${separate.lastName} ${separate.firstName}`,
+                createdSeparate: true,
+              },
+              { status: 409 },
+            );
+          }
+        }
         if (conflict) {
           // ТЗ docx 15.07.26 (п.1): один номер = один запис Client (телефон
           // @unique — портал ідентифікує клієнта по ньому). Тож не мутуємо

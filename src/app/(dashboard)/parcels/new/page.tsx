@@ -346,6 +346,15 @@ export default function NewParcelPage() {
           })()
         : null);
 
+  // ТЗ docx 10.12.26 (п.6): європейська країна тарифу — як на сервері (рейс → сторона в Європі).
+  // Раніше «Розрахункова вага» в «Параметрах відправлення» шукала тариф за країною Відправника,
+  // і для Україна → Європа («UA») тариф не знаходився — рахувалось 50/50 замість правила тарифу.
+  const pricingEuCountry =
+    tripEuCountry
+    || (direction === 'eu_to_ua'
+      ? (calcSenderCountry && calcSenderCountry !== 'UA' ? calcSenderCountry : null)
+      : (receiverEuCountry && receiverEuCountry !== 'UA' ? receiverEuCountry : null));
+
   // Auto-select last-used address (sorted by API by role+date) and fill editable fields
   function handleReceiverSelect(client: SelectedClient) {
     setReceiver(client);
@@ -1060,7 +1069,7 @@ export default function NewParcelPage() {
             <PlacesEditor
               draft={placesDraft}
               // Розрахункова вага — за правилом тарифу (Bug 5 docx).
-              weightRule={pricingConfigs.find(c => c.country === calcSenderCountry && c.direction === direction) ?? null}
+              weightRule={pricingConfigs.find(c => c.country === pricingEuCountry && c.direction === direction) ?? null}
             />
           </CardContent>
         </Card>

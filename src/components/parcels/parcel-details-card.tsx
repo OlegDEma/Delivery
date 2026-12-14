@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { formatAmount } from '@/lib/utils/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { parcelRouteLabel } from '@/lib/constants/countries';
@@ -228,7 +229,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
           ) : parcel.declaredValue ? (
             <div className="flex justify-between">
               <span className="text-gray-500">Оголошена вартість</span>
-              <span>{Number(parcel.declaredValue).toFixed(2)} {curLabel}</span>
+              <span>{formatAmount(Number(parcel.declaredValue))} {curLabel}</span>
             </div>
           ) : null;
         })()}

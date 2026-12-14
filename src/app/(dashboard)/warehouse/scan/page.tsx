@@ -9,6 +9,7 @@ import { STATUS_LABELS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
+import { formatWeight } from '@/lib/utils/format';
 
 interface ScanResult {
   id: string;
@@ -181,7 +182,7 @@ export default function WarehouseScanPage() {
                 </div>
               </div>
               <div className="text-right text-sm">
-                {p.totalWeight ? `${Number(p.totalWeight).toFixed(1)} кг` : '—'}
+                {p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'}
                 <div className="text-xs text-gray-400">{p.totalPlacesCount} м.</div>
               </div>
             </div>

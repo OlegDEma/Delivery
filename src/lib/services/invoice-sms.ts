@@ -22,6 +22,7 @@ import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { formatItn } from '@/lib/utils/itn';
+import { formatAmount } from '@/lib/utils/format';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 import { dispatch, isChannelConfigured, type MessageChannel } from '@/lib/services/messaging';
 import { invoiceUahPerEur } from '@/lib/utils/cash-rate';
@@ -76,7 +77,8 @@ export function renderInvoiceTemplate(
     .replace(/\{\{amount\}\}(\s*)(?:EUR|€|євро)/gi, '{{amount}}$1{{currency}}');
   const data: Record<string, string> = {
     name: ctx.name,
-    amount: ctx.amount.toFixed(2),
+    // ТЗ docx 10.12.26 (п.5): сума — ціла, якщо ціла (147, а не 147.00).
+    amount: formatAmount(ctx.amount),
     currency: ctx.currency === 'UAH' ? 'грн' : 'EUR',
     // ТЗ docx 07.10.26: ІТН у тексті — у вигляді X-XX-XXXXXX-X.
     itn: formatItn(ctx.itn),
@@ -223,7 +225,8 @@ export async function sendInvoice(args: SendInvoiceArgs): Promise<{
       toParty: args.toParty,
       name: `${target.firstName} ${target.lastName}`.trim(),
       phone,
-      amount: inUah ? Math.round(totalCost * uahRate * 100) / 100 : totalCost,
+      // ТЗ docx 10.12.26 (п.5): оплати — цілими: гривнева сума округлюється до гривні.
+      amount: inUah ? Math.round(totalCost * uahRate) : totalCost,
       currency: inUah ? 'UAH' : 'EUR',
       itn: parcel.itn,
       // ТЗ docx 12.10.26: у повідомленні — без старого порядкового номера.

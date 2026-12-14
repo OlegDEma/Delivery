@@ -3,7 +3,7 @@ import { PrismaClient } from '../generated/prisma/client';
 import pg from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { normalizePhone } from '../lib/utils/phone';
-import { formatDate, formatWeight, formatCurrency } from '../lib/utils/format';
+import { formatDate, formatWeight, formatCurrency, formatAmount } from '../lib/utils/format';
 import { purgeParcelPhotos } from '../lib/services/parcel-photos';
 
 // ============================================================
@@ -433,7 +433,7 @@ bot.callbackQuery('admin_debts', async (ctx) => {
   let text = `🔴 *Борги (${unpaid.length} посилок, ${formatCurrency(total, 'EUR')}):*\n\n`;
 
   for (const p of unpaid) {
-    text += `\`${p.internalNumber}\` — *${Number(p.totalCost || 0).toFixed(2)} EUR*\n`;
+    text += `\`${p.internalNumber}\` — *${formatAmount(Number(p.totalCost || 0))} EUR*\n`;
     text += `   ${p.receiver.lastName} ${p.receiver.phone}\n\n`;
   }
 
@@ -532,12 +532,15 @@ bot.on('message:text', async (ctx) => {
       return ctx.reply('❌ Посилку не знайдено. Спробуйте ще раз або натисніть /start');
     }
 
+    // ТЗ docx 10.12.26 (Різне, п.3): Клієнту — статуси без напрямку.
     const STATUS_LABELS: Record<string, string> = {
-      draft: '📝 Створена', accepted_for_transport_to_ua: '📦 Прийнято (→UA)',
-      in_transit_to_ua: '🚛 В дорозі (→UA)', at_lviv_warehouse: '🏭 На складі Львів',
-      at_nova_poshta: '📮 На Новій пошті', delivered_ua: '✅ Доставлено (UA)',
-      accepted_for_transport_to_eu: '📦 Прийнято (→EU)', in_transit_to_eu: '🚛 В дорозі (→EU)',
-      delivered_eu: '✅ Доставлено (EU)', not_received: '❌ Не отримано', refused: '🚫 Відмова',
+      draft: '📝 Створена', accepted_for_transport_to_ua: '📦 Прийнято до перевезення',
+      in_transit_to_ua: '🚛 В дорозі', at_lviv_warehouse: '🏭 На складі у Львові',
+      at_nova_poshta: '📮 На Новій пошті', delivered_ua: '✅ Доставлено',
+      accepted_for_transport_to_eu: '📦 Прийнято до перевезення', in_transit_to_eu: '🚛 В дорозі',
+      at_eu_warehouse: '🏭 На складі в Європі',
+      delivered_eu: '✅ Доставлено', not_received: '❌ Не отримано', refused: '🚫 Відмова від отримання',
+      returned: '↩️ Повернено',
     };
 
     let msg = `📦 *Посилка ${parcel.internalNumber}*\n`;
@@ -618,7 +621,7 @@ bot.on('message:text', async (ctx) => {
     let msg = `💶 *Розрахунок для ${weight} кг:*\n\n`;
     for (const c of configs) {
       const cost = weight * Number(c.pricePerKg);
-      msg += `${c.country} ${c.direction === 'eu_to_ua' ? '→UA' : '←UA'}: *${cost.toFixed(2)} EUR*\n`;
+      msg += `${c.country} ${c.direction === 'eu_to_ua' ? '→UA' : '←UA'}: *${formatAmount(cost)} EUR*\n`;
     }
     await ctx.reply(msg, { parse_mode: 'Markdown' });
     return;

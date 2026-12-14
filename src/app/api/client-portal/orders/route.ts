@@ -16,6 +16,7 @@ import type { Country } from '@/generated/prisma/enums';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
 import { ukrainianNamesError } from '@/lib/utils/ukrainian-name';
 import { isUuid } from '@/lib/validators/common';
+import { clientVisibleParcelsWhere, findProfileClient, resolveOrderSender } from '@/lib/client-portal/order-access';
 
 // GET /api/client-portal/orders — get client's orders
 export async function GET() {
@@ -26,19 +27,17 @@ export async function GET() {
   await autoAdvanceTrips();
 
   // Find client by profile phone
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  if (!profile?.phone) return NextResponse.json([]);
-
-  const client = await prisma.client.findUnique({ where: { phone: profile.phone } });
-  if (!client) return NextResponse.json([]);
+  const { client } = await findProfileClient(user.id);
+  // ТЗ docx 10.12.26 (Різне, п.1): і замовлення, оформлені Клієнтом для іншого Відправника.
+  const visible = clientVisibleParcelsWhere(client?.id ?? null, user.id);
 
   // ТЗ docx 12.10.26: номер у поїздці — замість старого порядкового.
-  await ensureJourneyNumbersWhere({ deletedAt: null, OR: [{ senderId: client.id }, { receiverId: client.id }] });
+  await ensureJourneyNumbersWhere({ deletedAt: null, ...visible });
 
   const parcels = await prisma.parcel.findMany({
     where: {
       deletedAt: null,
-      OR: [{ senderId: client.id }, { receiverId: client.id }],
+      ...visible,
     },
     // ТЗ docx 12.10.26: службова примітка для списку рейсу Клієнту не віддається.
     omit: { listNote: true },
@@ -50,7 +49,8 @@ export async function GET() {
       // ТЗ docx 04.10.26: «Створена клієнтом/водієм/…» — лише роль автора.
       createdBy: { select: { role: true } },
       // ТЗ docx 03.11.26 (п.5): країна рейсу — «Прийнято до перевезення в Нідерланди».
-      trip: { select: { country: true } },
+      // ТЗ docx 10.12.26: + напрямок і дата — «NL → UA · 12.12.2026» у списку замовлень.
+      trip: { select: { country: true, direction: true, departureDate: true } },
       statusHistory: {
         orderBy: { changedAt: 'desc' },
         take: 1,
@@ -123,24 +123,20 @@ export async function POST(request: NextRequest) {
   const nameError = ukrainianNamesError(body);
   if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
 
-  // SECURITY: Sender must always be the authenticated client themselves.
-  // Ignore any senderPhone in the body to prevent spoofing.
-  let sender = await prisma.client.findUnique({
-    where: { phone: profile.phone },
-  });
-  if (!sender) {
-    const profileNameParts = profile.fullName.split(/\s+/).filter(Boolean);
-    sender = await prisma.client.create({
-      data: {
-        phone: profile.phone,
-        phoneNormalized: normalizePhone(profile.phone),
-        firstName: capitalize(body.senderFirstName || profileNameParts[1] || profileNameParts[0] || 'Клієнт'),
-        lastName: capitalize(body.senderLastName || profileNameParts[0] || 'Клієнт'),
-        middleName: body.senderMiddleName ? capitalize(body.senderMiddleName) : null,
-        country: (body.senderCountry ?? null) as Country | null,
-      },
-    });
-  }
+  // ТЗ docx 10.12.26 (Різне, п.1): Відправник — за номером, введеним у формі (форма підставляє
+  // номер власника акаунта, але його можна змінити: напр. Отримувач у Європі оформлює посилку
+  // для Відправника в Україні). Раніше номер з форми відкидався і Відправником ставав власник
+  // акаунта. Чужу наявну картку не перейменовуємо (allowRename: false).
+  const { sender } = await resolveOrderSender(
+    {
+      phone: body.senderPhone,
+      firstName: body.senderFirstName,
+      lastName: body.senderLastName,
+      middleName: body.senderMiddleName,
+      country: (body.senderCountry ?? null) as Country | null,
+    },
+    { profilePhone: profile.phone, profileFullName: profile.fullName, userId: user.id, allowRename: false },
+  );
 
   // Sender address: dedupe per client (див. findOrCreateSenderAddress).
   // Перевірка 22.09.26 (перші замовлення клієнта на проді): вулиця/будинок/орієнтир,
@@ -262,7 +258,13 @@ export async function POST(request: NextRequest) {
       await prisma.clientOrderDraft.deleteMany({ where: { id: raw.draftId, profileId: user.id } }).catch(() => {});
     }
 
-    return NextResponse.json(created, { status: 201 });
+    // ТЗ docx 10.12.26: «у підсумковому повідомленні обов'язково має відображатись до якого рейсу
+    // прив'язана посилка» — віддаємо рейс (напрямок, країна, дата) для екрана «Замовлення створено».
+    const tripInfo = (await prisma.parcel.findUnique({
+      where: { id: created.id },
+      select: { trip: { select: { country: true, direction: true, departureDate: true } } },
+    }))?.trip ?? null;
+    return NextResponse.json({ ...created, trip: tripInfo }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.startsWith('TRIP_NOT_ACCEPTING:')) {

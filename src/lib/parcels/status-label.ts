@@ -88,3 +88,24 @@ export function statusLabel(status: ParcelStatusType | string, ctx: StatusContex
   }
   return base;
 }
+
+/**
+ * ТЗ docx 10.12.26 (Різне, п.3): «Треба змінити формулювання статусів які відображаються для
+ * Клієнта… Для Працівників все залишається як було». У кабінеті Клієнта, відстеженні,
+ * квитанції і Telegram-боті напрямок/країну зі статусу прибираємо:
+ *   «Прийнято до перевезення в Україну / в Європу» → «Прийнято до перевезення»,
+ *   «В дорозі до України / до Європи» → «В дорозі», «Доставлено (Україна / Європа)» → «Доставлено».
+ * Решта статусів — як у Працівника (statusLabel).
+ */
+const CLIENT_STATUS_LABELS: Partial<Record<ParcelStatusType, string>> = {
+  accepted_for_transport_to_ua: 'Прийнято до перевезення',
+  accepted_for_transport_to_eu: 'Прийнято до перевезення',
+  in_transit_to_ua: 'В дорозі',
+  in_transit_to_eu: 'В дорозі',
+  delivered_ua: 'Доставлено',
+  delivered_eu: 'Доставлено',
+};
+
+export function clientStatusLabel(status: ParcelStatusType | string, ctx: StatusContext = {}): string {
+  return CLIENT_STATUS_LABELS[status as ParcelStatusType] ?? statusLabel(status, ctx);
+}

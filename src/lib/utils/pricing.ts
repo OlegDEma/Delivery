@@ -1,4 +1,4 @@
-import { getBillableWeight } from './volumetric';
+import { getPricingBillableWeight } from './volumetric';
 import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 
 /**
@@ -188,6 +188,15 @@ export function roundMoney(value: number): number {
 }
 
 /**
+ * ТЗ docx 10.12.26 (п.5): «оплати — до цілих величин» за математичним правилом
+ * (146,83 → 147; від ,5 — вгору). Кожна складова вартості — ціла, тож і «Всього» ціле.
+ */
+export function roundMoneyWhole(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value + 1e-9);
+}
+
+/**
  * Calculate total parcel cost. Each component is computed independently and
  * the total is rounded once at the end. Callers convert Prisma Decimal to
  * plain numbers before passing them in.
@@ -197,7 +206,8 @@ export function calculateParcelCost(
   parcel: ParcelCostInput
 ): CostBreakdown {
   // 1. Базова вартість перевезення = вага × ціна/кг.
-  const billableWeight = getBillableWeight(
+  // ТЗ docx 10.12.26 (п.5): розрахункова вага — цілі кг (див. getPricingBillableWeight).
+  const billableWeight = getPricingBillableWeight(
     parcel.actualWeight,
     parcel.volumetricWeight,
     config.weightType,
@@ -206,7 +216,7 @@ export function calculateParcelCost(
   // Per ТЗ §49/§50: Отримувач у Львові → знижена ціна за кг (якщо задана).
   const lvivException = isLvivCity(parcel.receiverCity) && !!config.lvivPricePerKg && config.lvivPricePerKg > 0;
   const effectivePricePerKg = lvivException ? config.lvivPricePerKg! : config.pricePerKg;
-  const baseDeliveryCost = roundMoney(billableWeight * effectivePricePerKg);
+  const baseDeliveryCost = roundMoneyWhole(billableWeight * effectivePricePerKg);
 
   // 2. Визначаємо релевантний мінімум-поріг. ТЗ — пріоритети:
   //    1) «Туди-сюди» (одночасний UA→EU + EU→UA з однієї локації)
@@ -242,7 +252,7 @@ export function calculateParcelCost(
     minimumApplied = 0;
     minimumLabel = null;
   }
-  const deliveryCost = roundMoney(Math.max(baseDeliveryCost, minimumApplied));
+  const deliveryCost = roundMoneyWhole(Math.max(baseDeliveryCost, minimumApplied));
 
   // 3. Страхування — opt-in via checkbox, % from declaredValue.
   // ТЗ docx 08.10.26: оголошена вартість до порогу ВКЛЮЧНО (за замовчуванням 20 €,
@@ -256,7 +266,7 @@ export function calculateParcelCost(
   const insuranceOn = parcel.insurance || insuranceAutoApplied;
   let insuranceCost = 0;
   if (insuranceOn && config.insuranceEnabled && parcel.declaredValue > 0) {
-    insuranceCost = roundMoney(parcel.declaredValue * (config.insurancePercent / 100));
+    insuranceCost = roundMoneyWhole(parcel.declaredValue * (config.insurancePercent / 100));
   }
 
   // 4. Пакування — opt-in. € per (full or partial) 10 kg block.
@@ -267,9 +277,9 @@ export function calculateParcelCost(
   if (parcel.needsPackaging && config.packagingEnabled) {
     if (config.packagingPer10kg > 0) {
       const blocks = Math.max(1, Math.ceil(billableWeight / 10));
-      packagingCost = roundMoney(blocks * config.packagingPer10kg);
+      packagingCost = roundMoneyWhole(blocks * config.packagingPer10kg);
     } else if (config.packagingPrices) {
-      packagingCost = roundMoney(getLegacyPackagingPrice(config.packagingPrices, billableWeight));
+      packagingCost = roundMoneyWhole(getLegacyPackagingPrice(config.packagingPrices, billableWeight));
     }
   }
 
@@ -288,7 +298,7 @@ export function calculateParcelCost(
       ? highPercent
       : config.parcelMoneyPercent;
     if (appliedPercent > 0) {
-      parcelMoneyCost = roundMoney(parcel.parcelMoneyAmount * (appliedPercent / 100));
+      parcelMoneyCost = roundMoneyWhole(parcel.parcelMoneyAmount * (appliedPercent / 100));
     }
   }
 
@@ -300,13 +310,13 @@ export function calculateParcelCost(
   // (isDoorstepDelivery), а не автоматично за адресною доставкою.
   let doorstepCost = 0;
   if (parcel.isDoorstepDelivery && config.doorstepEnabled && (config.doorstepPrice ?? 0) > 0) {
-    doorstepCost = roundMoney(config.doorstepPrice!);
+    doorstepCost = roundMoneyWhole(config.doorstepPrice!);
   }
 
   // 7. ТЗ docx 04.11.26 (п.5): «Доплата за НП» — фіксована сума в євро, додається зверху.
-  const npSurchargeCost = parcel.npSurcharge && parcel.npSurcharge > 0 ? roundMoney(parcel.npSurcharge) : 0;
+  const npSurchargeCost = parcel.npSurcharge && parcel.npSurcharge > 0 ? roundMoneyWhole(parcel.npSurcharge) : 0;
 
-  const totalCost = roundMoney(
+  const totalCost = roundMoneyWhole(
     deliveryCost + insuranceCost + packagingCost + parcelMoneyCost + doorstepCost + npSurchargeCost
   );
 

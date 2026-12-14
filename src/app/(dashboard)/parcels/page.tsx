@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { statusLabel } from '@/lib/parcels/status-label';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
-import { formatDate } from '@/lib/utils/format';
+import { formatDate, formatWeight } from '@/lib/utils/format';
 import { tripRouteLabel } from '@/lib/constants/countries';
 import { formatItn } from '@/lib/utils/itn';
 import { formatJourneyNumber } from '@/lib/utils/journey-number';
@@ -523,7 +523,7 @@ function ParcelsContent() {
                       <div className="text-right shrink-0">
                         <div className="text-xs text-gray-400">{formatDate(p.createdAt)}</div>
                         <div className="text-sm font-medium mt-0.5">
-                          {p.totalWeight ? `${Number(p.totalWeight).toFixed(1)} кг` : '—'}
+                          {p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'}
                         </div>
                         <div className="text-xs text-gray-500">
                           {p.totalPlacesCount} {p.totalPlacesCount === 1 ? 'місце' : p.totalPlacesCount < 5 ? 'місця' : 'місць'}

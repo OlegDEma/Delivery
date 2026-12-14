@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { formatDateTime, formatCurrency } from '@/lib/utils/format';
+import { formatDateTime, formatCurrency, formatAmount } from '@/lib/utils/format';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 
 interface CashEntry {
@@ -191,7 +191,7 @@ export default function CashRegisterPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className={`font-medium ${e.paymentType === 'income' ? 'text-green-600' : e.paymentType === 'expense' ? 'text-red-600' : 'text-yellow-600'}`}>
-                    {e.paymentType === 'income' ? '+' : '-'}{Number(e.amount).toFixed(2)} {e.currency}
+                    {e.paymentType === 'income' ? '+' : '-'}{formatAmount(Number(e.amount))} {e.currency}
                   </span>
                   <Badge variant="secondary" className="text-xs">
                     {e.paymentMethod === 'cash' ? 'Готівка' : 'Безготівка'}
