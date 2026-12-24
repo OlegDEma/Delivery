@@ -10,6 +10,7 @@ import { formatDateTime } from '@/lib/utils/format';
 // ТЗ docx 10.12.26 (Різне, п.3): для Клієнта — статуси без напрямку («В дорозі», «Доставлено»).
 import { clientStatusLabel } from '@/lib/parcels/status-label';
 import { NoteText } from '@/components/shared/note-text';
+import { NpTrackingLink } from '@/components/shared/np-tracking-link';
 
 interface TrackingResult {
   internalNumber: string;
@@ -123,7 +124,9 @@ export default function TrackingPage() {
               </div>
               {result.npTtn && (
                 <div className="mt-2 bg-orange-50 border border-orange-200 rounded px-3 py-1.5 text-sm font-medium text-orange-800">
-                  ТТН Нової Пошти: {result.npTtn}
+                  <div>ТТН Нової Пошти: {result.npTtn}</div>
+                  {/* ТЗ docx 23.12.26 (п.5): далі посилку відстежують на сайті Нової пошти. */}
+                  <NpTrackingLink ttn={result.npTtn} />
                 </div>
               )}
             </CardHeader>

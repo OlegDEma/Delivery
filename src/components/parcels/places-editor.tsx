@@ -223,7 +223,8 @@ export function PlacesEditor({
           {places.map((place, i) => (
             <div key={place.id || `new-${i}`} className="border rounded-lg p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Місце {i + 1}</span>
+                {/* ТЗ docx 23.12.26 (п.4): нумерація «1/3» — як у формі Клієнта. */}
+                <span className="text-sm font-medium">Місце {i + 1}/{places.length}</span>
                 <div className="flex gap-1">
                   <Button type="button" variant="ghost" size="sm" onClick={() => copyPlace(i)} title="Копіювати місце" disabled={places.length >= MAX_PLACES}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

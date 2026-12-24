@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import type { Country, TripStatus } from '@/generated/prisma/client';
+import type { Country, Prisma, TripStatus } from '@/generated/prisma/client';
 import { requireRole, requireStaff } from '@/lib/auth/guards';
 import { JOURNEY_TRIP_MUTATION_ROLES } from '@/lib/constants/roles';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
@@ -30,9 +30,10 @@ export async function GET() {
       }
     : {};
 
-  const journeys = await prisma.journey.findMany({
-    where: driverWhere,
-    include: {
+  // ТЗ docx 23.12.26 (п.2): найближчі заплановані поїздки мають бути у списку завжди (раніше
+  // бралися 50 найпізніших) — усі від «два тижні тому» і далі + 50 останніх старіших.
+  const recentFrom = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const include = {
       assignedCourier: { select: { id: true, fullName: true } },
       secondCourier: { select: { id: true, fullName: true } },
       trips: {
@@ -44,12 +45,22 @@ export async function GET() {
         },
       },
       _count: { select: { trips: true } },
-    },
-    orderBy: { departureDate: 'desc' },
-    take: 50,
-  });
+  } satisfies Prisma.JourneyInclude;
+  const [upcoming, past] = await Promise.all([
+    prisma.journey.findMany({
+      where: { AND: [driverWhere, { departureDate: { gte: recentFrom } }] },
+      include,
+      orderBy: { departureDate: 'desc' },
+    }),
+    prisma.journey.findMany({
+      where: { AND: [driverWhere, { departureDate: { lt: recentFrom } }] },
+      include,
+      orderBy: { departureDate: 'desc' },
+      take: 50,
+    }),
+  ]);
 
-  return NextResponse.json(journeys);
+  return NextResponse.json([...upcoming, ...past]);
 }
 
 // ТЗ docx 14.05.26: створення поїздки по датах АБО по днях тижня + циклічність.
@@ -72,6 +83,8 @@ function addDays(d: Date, days: number): Date {
 }
 
 const CYCLIC_WEEKS: Record<string, number> = { '3m': 13, '6m': 26, '1y': 52 };
+/** ТЗ docx 23.12.26 (п.1): повторення щотижня (1) або через тиждень (2). */
+const CYCLIC_INTERVALS = [1, 2];
 
 // POST /api/journeys — create journey(s) + auto-create 2 trips each (logistics roles)
 export async function POST(request: NextRequest) {
@@ -90,7 +103,7 @@ export async function POST(request: NextRequest) {
     country, scheduleMode,
     departureDate, euArrivalDate, euReturnDate, endDate,
     weekdays, weekdayStart,
-    cyclic, cyclicPeriod,
+    cyclic, cyclicPeriod, cyclicEveryWeeks,
   } = body;
 
   if (!country || !['UA', 'NL', 'AT', 'DE'].includes(country)) {
@@ -141,15 +154,20 @@ export async function POST(request: NextRequest) {
     baseEnd = endDate ? new Date(endDate) : null;
   }
 
-  // ── Кількість тижнів: 1 (без циклічності) або N тижнів за періодом ──
-  const weeks = cyclic ? (CYCLIC_WEEKS[cyclicPeriod as string] ?? 13) : 1;
+  // ── Кількість поїздок: 1 (без циклічності) або N за періодом ──
+  // ТЗ docx 23.12.26 (п.1): «Повторювати через тиждень» — той самий період, крок два тижні.
+  const everyWeeks = cyclicEveryWeeks === undefined ? 1 : Number(cyclicEveryWeeks);
+  if (cyclic && !CYCLIC_INTERVALS.includes(everyWeeks)) {
+    return NextResponse.json({ error: 'Циклічність: щотижня або через тиждень' }, { status: 400 });
+  }
+  const repeats = cyclic ? Math.ceil((CYCLIC_WEEKS[cyclicPeriod as string] ?? 13) / everyWeeks) : 1;
 
-  // Створюємо поїздки тиждень за тижнем (дати зсуваються на 7×k днів).
+  // Створюємо поїздки одну за одною (дати зсуваються на 7×крок×k днів).
   // Водії/транспорт/примітки тут НЕ заповнюються (ТЗ L3d: «друга частина» —
   // вноситься при відкритті вже створеної поїздки).
   const created = [];
-  for (let k = 0; k < weeks; k++) {
-    const shift = k * 7;
+  for (let k = 0; k < repeats; k++) {
+    const shift = k * 7 * everyWeeks;
     const dep = addDays(baseDeparture, shift);
     const euArr = baseEuArrival ? addDays(baseEuArrival, shift) : null;
     const euRet = baseEuReturn ? addDays(baseEuReturn, shift) : null;

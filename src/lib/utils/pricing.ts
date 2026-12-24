@@ -91,6 +91,11 @@ export interface ParcelCostInput {
 
   /** User opted in for insurance via checkbox. */
   insurance: boolean;
+  /**
+   * ТЗ docx 23.12.26 (п.3): Клієнт зняв галочку «Страхування», що ввімкнулась автоматично
+   * (оголошена вартість понад поріг) — страхування не нараховуємо.
+   */
+  insuranceDeclined?: boolean;
   /** User opted in for packaging via checkbox. */
   needsPackaging: boolean;
   /** Receiver chose address delivery (vs NP warehouse / poshtomat). */
@@ -163,7 +168,9 @@ export interface CostBreakdown {
    */
   deliveryCost: number;
   insuranceCost: number;
-  /** ТЗ docx 21.09.26 (п.4): страхування ввімкнулось автоматично (понад 50 €). */
+  /** ТЗ docx 23.12.26 (п.3): оголошена вартість понад поріг автострахування. */
+  insuranceAboveThreshold: boolean;
+  /** ТЗ docx 21.09.26 (п.4): страхування ввімкнулось автоматично (понад поріг і без відмови). */
   insuranceAutoApplied: boolean;
   packagingCost: number;
   /** ТЗ docx 29.06.26 «Тарифи»: надбавка «Доставка до порога будинку» (адитивна). */
@@ -261,8 +268,10 @@ export function calculateParcelCost(
   // береться завжди. declaredValue тут уже в EUR (toEur за курсом НБУ), тож для
   // UA→EU це гривневий еквівалент.
   const insuranceThresholdEur = config.insuranceAutoThresholdEur ?? INSURANCE_AUTO_THRESHOLD_EUR;
-  const insuranceAutoApplied =
+  const insuranceAboveThreshold =
     config.insuranceEnabled && parcel.declaredValue > insuranceThresholdEur;
+  // ТЗ docx 23.12.26 (п.3): понад поріг страхування вмикається саме, але галочку можна зняти.
+  const insuranceAutoApplied = insuranceAboveThreshold && !parcel.insuranceDeclined;
   const insuranceOn = parcel.insurance || insuranceAutoApplied;
   let insuranceCost = 0;
   if (insuranceOn && config.insuranceEnabled && parcel.declaredValue > 0) {
@@ -328,6 +337,7 @@ export function calculateParcelCost(
     minimumLabel,
     deliveryCost,
     insuranceCost,
+    insuranceAboveThreshold,
     insuranceAutoApplied,
     packagingCost,
     doorstepCost,

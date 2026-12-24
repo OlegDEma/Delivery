@@ -19,6 +19,14 @@ export const TTN_AFTER_SHIPPING_REMINDER =
 export const TTN_MISSING_REMINDER =
   'Ви не ввели номер ТТН. Обовʼязково введіть номер ТТН з Вашої накладної Нової пошти (14 цифр) — за ним ми знайдемо Вашу посилку.';
 
+/**
+ * ТЗ docx 23.12.26 (п.5): посилка в Україну вже «На Новій пошті» (або доставлена) — ТТН наша,
+ * Клієнт її відстежує, але не змінює.
+ */
+export function isTtnLockedForClient(p: { direction: string; status: string }): boolean {
+  return p.direction === 'eu_to_ua' && (p.status === 'at_nova_poshta' || p.status === 'delivered_ua');
+}
+
 /** Номер ТТН Нової пошти — рівно 14 цифр (пробіли між групами цифр допускаються). */
 export function isValidNpTtn(raw: string | null | undefined): boolean {
   return /^\d{14}$/.test((raw ?? '').replace(/\s/g, ''));

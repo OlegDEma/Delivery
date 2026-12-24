@@ -13,9 +13,38 @@ import { formatJourneyNumber } from '@/lib/utils/journey-number';
  * («001 Rosmalen 1»).
  */
 export function displayParcelNumber(internalNumber: string, journeyNumber?: number | null): string {
-  const label = withoutOrdinal(internalNumber).replace(/,\s*\d{2}\.\d{2}\.\d{4}\s*$/, '');
+  const label = totalPlacesSuffix(withoutOrdinal(internalNumber).replace(/,\s*\d{2}\.\d{2}\.\d{4}\s*$/, ''));
   return journeyNumber != null ? `${formatJourneyNumber(journeyNumber)} ${label}` : label;
 }
+
+/**
+ * ТЗ docx 23.12.26 (п.4): номер ВСІЄЇ посилки закінчується «3/3» (три місця з трьох), а для
+ * одного місця — «1/1». У БД суфікс — «1/3» або «1» (номер першого місця, див.
+ * generateInternalNumber): він на старих етикетках і в пошуку, тож змінюємо лише показ.
+ * Місто може саме закінчуватись числом («Wien 10 1» → «Wien 10 1/1»).
+ */
+function totalPlacesSuffix(label: string): string {
+  return label.replace(/\s+\d+(?:\/(\d+))?(?=\s*(?:,\s*\d{2}\.\d{2}\.\d{4}\s*)?$)/, (_, total?: string) => {
+    const n = total ?? '1';
+    return ` ${n}/${n}`;
+  });
+}
+
+/** Скільки місць у посилці за її номером («502 Львів 1/3, …» → 3). */
+export function placesInNumber(internalNumber: string): number {
+  const m = /\s\d+\/(\d+)(?:,|\s*$)/.exec(internalNumber);
+  return m ? Number(m[1]) : 1;
+}
+
+/** ТЗ docx 23.12.26 (п.4): напис фломастером на конкретному місці — «502 Львів 1/3». */
+export function placeMarkingLabel(internalNumber: string, journeyNumber: number | null | undefined, placeNumber: number, totalPlaces: number): string {
+  const label = `${parcelCityLabel(internalNumber)} ${placeNumber}/${totalPlaces}`;
+  return journeyNumber != null ? `${formatJourneyNumber(journeyNumber)} ${label}` : label;
+}
+
+/** ТЗ docx 23.12.26 (п.4): текст біля кожного місця у формі Клієнта — дослівно з ТЗ. */
+export const PLACE_MARKING_TEXT =
+  'Нанесіть даний порядковий номер місця на відповідний пакунок, а також номер посилки та місто отримання.';
 
 /**
  * ТЗ docx 03.11.26 (Посилка, п.4): у шапці посилки з «Wien 1, Рейс: 05.11.2026(AT)»
@@ -50,7 +79,7 @@ export function messageParcelLabel(internalNumber: string, journeyNumber?: numbe
  * попереду, якщо він є («001 Rosmalen 1, 03.10.2026»).
  */
 export function parcelNumberWithJourney(internalNumber: string, journeyNumber?: number | null): string {
-  const label = withoutOrdinal(internalNumber);
+  const label = totalPlacesSuffix(withoutOrdinal(internalNumber));
   return journeyNumber != null ? `${formatJourneyNumber(journeyNumber)} ${label}` : label;
 }
 

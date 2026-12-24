@@ -177,3 +177,8 @@ export type AuditLog = Prisma.AuditLogModel
  * 
  */
 export type Claim = Prisma.ClaimModel
+/**
+ * Model NovaPoshtaSettings
+ * ТЗ docx 23.12.26 (п.5): кабінет Нової пошти, з якого програма створює ТТН. Один рядок.
+ */
+export type NovaPoshtaSettings = Prisma.NovaPoshtaSettingsModel

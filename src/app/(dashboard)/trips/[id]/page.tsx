@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { rememberTripReturn, trackOpenTrip } from '@/lib/trips/list-focus';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { tripRouteLabel } from '@/lib/constants/countries';
 import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
@@ -202,6 +203,10 @@ export default function TripDetailPage() {
 
   useEffect(() => { fetchTrip(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ТЗ docx 23.08.26 + 23.12.26 (п.2): повернулись зі сторінки рейсу НАЗАД (кнопка браузера чи
+  // «Рейси» вгорі сторінки) — курсор на цей рейс. Відкрили «Рейси» з меню — два найближчі.
+  useEffect(() => trackOpenTrip(id), [id]);
+
   async function handleRemoveParcel(parcelId: string) {
     setRemoving(true);
     const res = await fetch(`/api/trips/${id}`, {
@@ -249,7 +254,10 @@ export default function TripDetailPage() {
       {/* ТЗ docx 03.11.26 (Рейси, п.1): рядок «Відправлення … | Прибуття … | водій» прибрано —
           щоб рейс не лишився зовсім без дати, вона стоїть у шляху замість «Деталі рейсу»
           (той самий підпис «05.11.2026(AT)», що й у шляху сторінки посилки). */}
-      <Breadcrumbs items={[{label: 'Рейси', href: '/trips'}, {label: `${formatDate(trip.departureDate)}(${trip.country})`}]} />
+      {/* ТЗ docx 23.12.26 (п.2): вихід через шлях — теж повернення саме до цього рейсу (ТЗ 23.08.26). */}
+      <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) rememberTripReturn(id); }}>
+        <Breadcrumbs items={[{label: 'Рейси', href: '/trips'}, {label: `${formatDate(trip.departureDate)}(${trip.country})`}]} />
+      </div>
       {/* Header */}
       <div>
         <div className="flex items-center gap-3 mb-1">

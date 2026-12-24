@@ -76,7 +76,8 @@ export const ModelName = {
   ServiceCity: 'ServiceCity',
   DescriptionSuggestion: 'DescriptionSuggestion',
   AuditLog: 'AuditLog',
-  Claim: 'Claim'
+  Claim: 'Claim',
+  NovaPoshtaSettings: 'NovaPoshtaSettings'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -630,6 +631,28 @@ export const ClaimScalarFieldEnum = {
 } as const
 
 export type ClaimScalarFieldEnum = (typeof ClaimScalarFieldEnum)[keyof typeof ClaimScalarFieldEnum]
+
+
+export const NovaPoshtaSettingsScalarFieldEnum = {
+  id: 'id',
+  isSingleton: 'isSingleton',
+  apiKeyEncrypted: 'apiKeyEncrypted',
+  apiKeyLast4: 'apiKeyLast4',
+  senderRef: 'senderRef',
+  senderName: 'senderName',
+  contactRef: 'contactRef',
+  contactName: 'contactName',
+  contactPhone: 'contactPhone',
+  cityRef: 'cityRef',
+  cityName: 'cityName',
+  warehouseRef: 'warehouseRef',
+  warehouseName: 'warehouseName',
+  payerType: 'payerType',
+  paymentMethod: 'paymentMethod',
+  updatedAt: 'updatedAt'
+} as const
+
+export type NovaPoshtaSettingsScalarFieldEnum = (typeof NovaPoshtaSettingsScalarFieldEnum)[keyof typeof NovaPoshtaSettingsScalarFieldEnum]
 
 
 export const SortOrder = {

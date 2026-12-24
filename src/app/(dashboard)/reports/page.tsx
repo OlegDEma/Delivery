@@ -196,7 +196,14 @@ export default function ReportsPage() {
     const trips: TripData[] = await tripsRes.json();
 
     const reports: TripReport[] = [];
-    for (const trip of trips.slice(0, 20)) {
+    // ТЗ docx 23.12.26 (п.2): список рейсів тепер містить усі майбутні — для звіту беремо 20
+    // найближчих до сьогодні (а не 20 найдальших у майбутньому).
+    const now = Date.now();
+    const nearestTrips = [...trips]
+      .sort((a, b) => Math.abs(new Date(a.departureDate).getTime() - now) - Math.abs(new Date(b.departureDate).getTime() - now))
+      .slice(0, 20)
+      .sort((a, b) => new Date(b.departureDate).getTime() - new Date(a.departureDate).getTime());
+    for (const trip of nearestTrips) {
       const parcelsRes = await fetch(`/api/parcels?tripId=${trip.id}&limit=100`);
       if (parcelsRes.ok) {
         const data = await parcelsRes.json();

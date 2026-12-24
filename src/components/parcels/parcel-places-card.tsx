@@ -238,7 +238,7 @@ export function ParcelPlacesCard({
             {drafts.map((d, i) => (
               <div key={d.id} className="border rounded-md p-2 bg-gray-50">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">Місце #{d.placeNumber}</span>
+                  <span className="text-sm font-medium">Місце {d.placeNumber}/{drafts.length}</span>
                   {/* ТЗ docx 07.10.26: код місця (ІТН + «-N/M») знову показуємо —
                       правила формування ІТН затверджено (ховали за ТЗ 03.10.26). */}
                   {d.itnPlace && <span className="text-[10px] font-mono text-gray-400">{formatPlaceItn(d.itnPlace)}</span>}
@@ -323,6 +323,7 @@ export function ParcelPlacesCard({
                 isDoorstepDelivery={!!doorstepDelivery}
                 isAddressDelivery={receiverDeliveryMethod === 'address'}
                 insurance={insuranceEnabled}
+                insuranceDeclined={!insuranceEnabled}
                 isPickupPoint={!!isPickupPoint}
                 isCourierPickup={!!isCourierPickup}
                 isMultiParcelPickup={!!isMultiParcelPickup}
@@ -338,7 +339,8 @@ export function ParcelPlacesCard({
               {places.map(place => (
                 <div key={place.placeNumber} className="flex items-center justify-between text-sm border-b pb-1 last:border-0">
                   <div>
-                    <span className="font-medium">#{place.placeNumber}</span>
+                    {/* ТЗ docx 23.12.26 (п.4): «#1/3» — перше місце з трьох. */}
+                    <span className="font-medium">#{place.placeNumber}/{places.length}</span>
                     {/* ТЗ docx 07.10.26: код місця (ІТН + «-N/M») знову показуємо
                         обом сторонам — правила формування ІТН затверджено. */}
                     {place.itnPlace && (
@@ -383,6 +385,7 @@ export function ParcelPlacesCard({
                   isDoorstepDelivery={!!doorstepDelivery}
                   isAddressDelivery={receiverDeliveryMethod === 'address'}
                   insurance={insuranceEnabled}
+                  insuranceDeclined={!insuranceEnabled}
                   isPickupPoint={!!isPickupPoint}
                   isCourierPickup={!!isCourierPickup}
                   isMultiParcelPickup={!!isMultiParcelPickup}

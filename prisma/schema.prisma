@@ -1024,3 +1024,28 @@ model Claim {
   @@index([status])
   @@map("claims")
 }
+
+/// ТЗ docx 23.12.26 (п.5): кабінет Нової пошти, з якого програма створює ТТН. Один рядок.
+model NovaPoshtaSettings {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  isSingleton     Boolean  @unique @default(true) @map("is_singleton")
+  /// Ключ API — лише зашифрований (lib/crypto/secret.ts); у відповіді API його немає.
+  apiKeyEncrypted String?  @map("api_key_encrypted")
+  apiKeyLast4     String?  @map("api_key_last4")
+  senderRef       String?  @map("sender_ref")
+  senderName      String?  @map("sender_name")
+  contactRef      String?  @map("contact_ref")
+  contactName     String?  @map("contact_name")
+  contactPhone    String?  @map("contact_phone")
+  cityRef         String?  @map("city_ref")
+  cityName        String?  @map("city_name")
+  warehouseRef    String?  @map("warehouse_ref")
+  warehouseName   String?  @map("warehouse_name")
+  /// Sender | Recipient
+  payerType       String   @default("Sender") @map("payer_type")
+  /// Cash | NonCash
+  paymentMethod   String   @default("Cash") @map("payment_method")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("nova_poshta_settings")
+}

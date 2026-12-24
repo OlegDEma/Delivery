@@ -224,6 +224,8 @@ export async function POST(request: NextRequest) {
       declaredValueCurrency: declaredCurrencyFor(body.direction ?? 'eu_to_ua'),
       // Per ТЗ: opt-in послуги. Тариф для напрямку визначає % і суми.
       insurance: body.insurance ?? false,
+      // ТЗ docx 23.12.26 (п.3): Клієнт може зняти і автоматичну галочку.
+      insuranceDeclined: body.insurance !== true && body.insuranceDeclined === true,
       needsPackaging: body.needsPackaging ?? false,
       doorstepDelivery: body.doorstepDelivery ?? false,
       parcelMoneyAmount: body.parcelMoneyAmount ?? null,

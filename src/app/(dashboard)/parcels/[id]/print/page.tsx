@@ -9,7 +9,7 @@ import { formatDate, formatAmount, formatWeight } from '@/lib/utils/format';
 import { formatItn, formatPlaceItn } from '@/lib/utils/itn';
 import { Code128 } from '@/components/shared/code128';
 import { formatJourneyNumber } from '@/lib/utils/journey-number';
-import { parcelNumberWithJourney, withoutOrdinal } from '@/lib/parcels/display-number';
+import { parcelNumberWithJourney, placeMarkingLabel } from '@/lib/parcels/display-number';
 
 interface PrintData {
   itn: string;
@@ -119,7 +119,8 @@ export default function PrintLabelPage() {
             {/* Internal number - BIG. ТЗ docx 12.10.26: старий порядковий номер прибрано —
                 номер у поїздці вже надруковано великим «№001» вище. */}
             <div className="text-center font-bold text-[14px] border-b border-dashed pb-1 mb-1">
-              {withoutOrdinal(data.internalNumber)}
+              {/* ТЗ docx 23.12.26 (п.4): на етикетці кожного місця — його власний номер («Львів 2/3»). */}
+              {placeMarkingLabel(data.internalNumber, null, place.placeNumber, data.places.length)}
             </div>
 
             {/* From */}

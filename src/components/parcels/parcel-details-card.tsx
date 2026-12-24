@@ -91,7 +91,15 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
   })();
   // ТЗ docx 08.10.26: поріг — з Тарифів (як і в розрахунку на сервері).
   const insuranceThresholdEur = parcel.insuranceThresholdEur ?? INSURANCE_AUTO_THRESHOLD_EUR;
-  const insuranceAutoApplied = declaredEur > insuranceThresholdEur;
+  // ТЗ docx 23.12.26 (п.3): Клієнт зняв автоматичну галочку (вартість понад поріг, а страхування
+  // в посилці немає) — його вибір поважаємо: не вмикаємо самі і не блокуємо галочку.
+  const storedDeclaredEur = (() => {
+    const raw = Number(parcel.declaredValue) || 0;
+    if (!declaredIsUah) return raw;
+    return uahPerEur ? raw / uahPerEur : 0;
+  })();
+  const insuranceDeclined = !parcel.insuranceApplied && storedDeclaredEur > insuranceThresholdEur;
+  const insuranceAutoApplied = !insuranceDeclined && declaredEur > insuranceThresholdEur;
   // Stored as string so user can clear the field while editing (per fix
   // applied to admin tariffs editor — `Number('')` would snap back to 0).
   const [parcelMoneyAmount, setParcelMoneyAmount] = useState(
@@ -319,7 +327,16 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
                 (обовʼязкове: оголошена вартість понад {insuranceThresholdEur} €)
               </span>
             )}
+            {insuranceDeclined && !insuranceApplied && (
+              <span className="text-xs text-gray-500">(оформлено без страхування)</span>
+            )}
           </label>
+        ) : insuranceDeclined ? (
+          // ТЗ docx 23.12.26 (п.3): вартість понад поріг, а страхування немає — показуємо явно.
+          <div className="flex justify-between">
+            <span className="text-gray-500">Страхування</span>
+            <span>Ні</span>
+          </div>
         ) : parcel.insuranceApplied && (
           <div className="flex justify-between">
             <span className="text-gray-500">Страхування</span>

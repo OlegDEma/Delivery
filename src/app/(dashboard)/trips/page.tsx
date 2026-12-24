@@ -15,6 +15,7 @@ import { COUNTRY_LABELS, tripRouteLabel, type CountryCode } from '@/lib/constant
 import { formatDateWithWeekday } from '@/lib/utils/format';
 // ТЗ docx 27.11.26: початок/завершення і статус рейсу — автоматично за розкладом.
 import { effectiveTripStatus, formatSchedulePoint, tripWindow, TRIP_STATUS_LABELS, TRIP_STATUS_COLORS } from '@/lib/trips/schedule';
+import { openingFocusId, settleRowUnderHeader, takeTripReturn } from '@/lib/trips/list-focus';
 import { TripStatusRules } from '@/components/trips/trip-status-rules';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
@@ -106,7 +107,6 @@ export default function TripsPage() {
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   // ТЗ docx 15.10.26: липка шапка (заголовок + фільтри) — її висоту враховує автоскрол.
   const headerRef = useRef<HTMLDivElement>(null);
-  const didInitialFocus = useRef(false);
   const pendingFocusId = useRef<string | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
 
@@ -166,66 +166,6 @@ export default function TripsPage() {
     return ids;
   }
 
-  // ── ТЗ docx 09.07.26: авто-фокус на найближчий рейс ─────────────
-  // Рейс, найближчий до сьогодні за датою виїзду (серед переданого списку).
-  function nearestTripId(list: Trip[]): string | null {
-    if (list.length === 0) return null;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    let bestId: string | null = null;
-    let bestDiff = Infinity;
-    for (const t of list) {
-      if (!t.departureDate) continue;
-      const d = new Date(t.departureDate); d.setHours(0, 0, 0, 0);
-      const diff = Math.abs(d.getTime() - today.getTime());
-      if (diff < bestDiff) { bestDiff = diff; bestId = t.id; }
-    }
-    return bestId;
-  }
-
-  // Прокрутити рядок рейсу в центр екрана + короткий підсвіт («курсор»).
-  // behavior:'auto' (миттєво) — надійно спрацьовує навіть коли вкладку ще не
-  // видно (smooth-скрол у прихованій вкладці браузер не виконує).
-  function focusRow(id: string | null) {
-    if (!id) return;
-    const el = rowRefs.current.get(id);
-    if (!el) return;
-    // ТЗ docx 20.08.26: рядок — угору екрана. ТЗ docx 15.10.26: шапка тепер липка, тож
-    // ставимо рядок одразу ПІД неї (scrollIntoView сховав би його під шапкою).
-    const header = headerRef.current;
-    const headerBottom = header
-      ? (parseFloat(getComputedStyle(header).top) || 0) + header.offsetHeight
-      : 0;
-    window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerBottom - 8), behavior: 'auto' });
-    el.classList.add('ring-2', 'ring-blue-400', 'ring-offset-1');
-    setTimeout(() => el.classList.remove('ring-2', 'ring-blue-400', 'ring-offset-1'), 2200);
-  }
-
-  // Один раз після першого завантаження — фокус на рейс поточної дати.
-  // setTimeout (а не requestAnimationFrame): rAF призупиняється у прихованій/
-  // фоновій вкладці, тож автофокус би не спрацював при відкритті в новій вкладці.
-  useEffect(() => {
-    if (loading || trips.length === 0 || didInitialFocus.current) return;
-    didInitialFocus.current = true;
-    // ТЗ docx 23.08.26: якщо повернулись зі сторінки конкретного рейсу — курсор
-    // саме на нього (а не на найближчий за датою).
-    let target: string | null = null;
-    try {
-      const last = window.sessionStorage.getItem('trips:lastVisited');
-      if (last && trips.some(t => t.id === last)) target = last;
-      window.sessionStorage.removeItem('trips:lastVisited');
-    } catch { /* sessionStorage недоступний — не критично */ }
-    setTimeout(() => focusRow(target ?? nearestTripId(trips)), 60);
-  }, [loading, trips]);
-
-  // Після редагування дат рейсу список перезавантажується — повертаємо
-  // «курсор» на той самий рейс (ТЗ docx 09.07.26).
-  useEffect(() => {
-    const id = pendingFocusId.current;
-    if (id && trips.some(t => t.id === id)) {
-      pendingFocusId.current = null;
-      setTimeout(() => focusRow(id), 60);
-    }
-  }, [trips]);
 
   function openEditTrip(trip: Trip) {
     setEditTrip(trip);
@@ -357,6 +297,30 @@ export default function TripsPage() {
   const allSelected = filteredTrips.length > 0 && filteredTrips.every(t => selectedIds.has(t.id));
   // ТЗ docx 23.08.26: підсвітка поточного/найближчого рейсу по кожній країні.
   const focusTripIds = pickFocusTripIds(filteredTrips);
+
+  // ТЗ docx 23.12.26 (п.2): при відкритті «Рейсів» (і щоразу, коли список перемальовується —
+  // фільтр, групування, створення, видалення) на екрані стоять два найближчі ЗАПЛАНОВАНІ рейси.
+  // Винятки з попередніх ТЗ: після редагування дат (09.07.26) і після повернення зі сторінки
+  // рейсу назад (23.08.26) — той самий рейс.
+  const openingId = openingFocusId(groups.flatMap((g) => g.items).map((t) => ({
+    id: t.id, status: effectiveTripStatus(t), startMs: tripWindow(t)?.start.at.getTime() ?? Infinity,
+  })));
+  useEffect(() => {
+    if (loading || !openingId) return;
+    const returned = pendingFocusId.current ?? takeTripReturn();
+    pendingFocusId.current = null;
+    const target = returned && rowRefs.current.has(returned) ? returned : openingId;
+    const cancel = settleRowUnderHeader(() => rowRefs.current.get(target), () => headerRef.current);
+    // Короткий підсвіт («курсор») — лише для рейсу, до якого повернулись.
+    const el = target === returned ? rowRefs.current.get(target) : null;
+    el?.classList.add('ring-2', 'ring-blue-400', 'ring-offset-1');
+    const t = window.setTimeout(() => el?.classList.remove('ring-2', 'ring-blue-400', 'ring-offset-1'), 2200);
+    return () => {
+      cancel();
+      window.clearTimeout(t);
+      el?.classList.remove('ring-2', 'ring-blue-400', 'ring-offset-1');
+    };
+  }, [loading, trips, openingId, groupBy, filterCountry, filterDirection]);
 
   return (
     <div>
@@ -530,11 +494,9 @@ export default function TripsPage() {
                       <Checkbox checked={selectedIds.has(trip.id)} onCheckedChange={() => toggleSelect(trip.id)} />
                     </div>
                     {/* Клікабельна частина — деталі рейсу. */}
-                    {/* ТЗ docx 23.08.26: памʼятаємо рейс, щоб повернутись саме до нього. */}
                     <Link
                       href={`/trips/${trip.id}`}
                       className="min-w-0 flex-1"
-                      onClick={() => { try { window.sessionStorage.setItem('trips:lastVisited', trip.id); } catch { /* noop */ } }}
                     >
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className="font-medium">

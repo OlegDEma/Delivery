@@ -11,11 +11,13 @@ import { STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { clientStatusLabel } from '@/lib/parcels/status-label';
 import { formatDateTime, formatDate, formatCurrency } from '@/lib/utils/format';
 import { displayParcelNumber } from '@/lib/parcels/display-number';
+import { PlaceMarkingNotice } from '@/components/parcels/place-marking-notice';
 import { formatItn } from '@/lib/utils/itn';
 import { NO_TRIP_MESSAGE, OPERATOR_PHONE } from '@/lib/parcels/no-trip';
 import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
 import { summarizePartyAddress } from '@/lib/utils/address-summary';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
+import { NpTrackingLink } from '@/components/shared/np-tracking-link';
 import { CopyButton } from '@/components/shared/copy-button';
 import { PhoneLink } from '@/components/shared/phone-link';
 import { AddressLink } from '@/components/shared/address-link';
@@ -26,7 +28,7 @@ import { ClientTripTransfer } from '@/components/parcels/client-trip-transfer';
 import { CLIENT_TRANSFER_STATUSES } from '@/lib/parcels/transfer-rules';
 import { isTerminal } from '@/lib/parcels/status-transitions';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
-import { TTN_AFTER_SHIPPING_REMINDER } from '@/lib/parcels/ttn-reminder';
+import { TTN_AFTER_SHIPPING_REMINDER, isTtnLockedForClient } from '@/lib/parcels/ttn-reminder';
 import { OrderExtras } from '@/components/client-portal/order-extras';
 import { NoteText } from '@/components/shared/note-text';
 
@@ -250,6 +252,11 @@ export default function MyOrderDetailPage() {
             </Link>
           </div>
         )}
+        {/* ТЗ docx 23.12.26 (п.4): що написати фломастером на кожному місці — поки посилка ще у
+            Відправника (до «Прийнято до перевезення»). */}
+        {parcel.status === 'draft' && (
+          <PlaceMarkingNotice internalNumber={parcel.internalNumber} journeyNumber={parcel.journeyNumber ?? null} className="my-2" />
+        )}
         {/* ТЗ docx 04.10.26: рейсу до вибраної країни в базі немає взагалі.
             Якщо рейс є, але посилку ще не прив'язано, — нейтральний рядок. */}
         {!parcel.trip && !parcel.noTripForCountry && (
@@ -302,13 +309,17 @@ export default function MyOrderDetailPage() {
             <>
               <span>ТТН: <span className="font-mono">{parcel.npTtn}</span></span>
               <CopyButton text={parcel.npTtn} />
-              <button
-                type="button"
-                onClick={() => { setTtnDraft(parcel.npTtn || ''); setEditTtn(true); }}
-                className="text-blue-600 hover:underline"
-              >
-                змінити
-              </button>
+              {/* ТЗ docx 23.12.26 (п.5): посилка на Новій пошті — далі Клієнт стежить за нею там. */}
+              <NpTrackingLink ttn={parcel.npTtn} />
+              {!isTtnLockedForClient(parcel) && (
+                <button
+                  type="button"
+                  onClick={() => { setTtnDraft(parcel.npTtn || ''); setEditTtn(true); }}
+                  className="text-blue-600 hover:underline"
+                >
+                  змінити
+                </button>
+              )}
               <span className="text-gray-300">|</span>
             </>
           ) : (

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import type { ParcelStatus } from '@/generated/prisma/enums';
 import type { Prisma } from '@/generated/prisma/client';
 import { calculateParcelCost } from '@/lib/utils/pricing';
+import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { placeVolumetricWeight, roundWeight } from '@/lib/utils/volumetric';
 import { requireRole, requireStaff } from '@/lib/auth/guards';
 import { ADMIN_ROLES } from '@/lib/constants/roles';
@@ -21,6 +22,7 @@ import { isNoTripForCountry } from '@/lib/parcels/nearest-trip';
 import { ensureJourneyNumbersForTrip } from '@/lib/services/journey-numbering';
 import { purgeParcelPhotos, PHOTO_PURGE_STATUSES } from '@/lib/services/parcel-photos';
 import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
+import { isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { lockIfTripCompleted, isTripJourneyCompleted } from '@/lib/trips/completed-lock';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
 
@@ -185,7 +187,11 @@ export async function PATCH(
   }
   // ТЗ docx 27.11.26: після завершення ПОЇЗДКИ (не рейсу) її дані заблоковано для всіх, крім
   // Суперадміна. Будь-яке поле — дані, статус, нотатка, ТТН, оплата, перенесення на інший рейс.
-  const lockedTrip = await lockIfTripCompleted(parcel.tripId, guard.user.role);
+  // ТЗ docx 23.12.26 (п.5): виняток — номер ТТН посилки в Україну: його отримують уже ПІСЛЯ
+  // завершення рейсу, коли посилка «На складі у Львові».
+  const changedKeys = Object.entries(body).filter(([, v]) => v !== undefined).map(([k]) => k);
+  const onlyTtn = parcel.direction === 'eu_to_ua' && changedKeys.length === 1 && changedKeys[0] === 'npTtn';
+  const lockedTrip = onlyTtn ? null : await lockIfTripCompleted(parcel.tripId, guard.user.role);
   if (lockedTrip) return lockedTrip;
 
   // ТЗ docx 26.07.26 (п.1): ДАНІ посилки (сторони/адреси/спосіб/послуги/місця/
@@ -342,7 +348,9 @@ export async function PATCH(
     // ТТН НП. Виконуємо тільки коли TTN щойно додали (раніше не було) і
     // поточний статус — у фазі eu_to_ua до НП.
     const autoEligible: ParcelStatus[] = ['in_transit_to_ua', 'at_lviv_warehouse'];
-    if (body.npTtn && !parcel.npTtn && autoEligible.includes(parcel.status)) {
+    // ТЗ docx 23.12.26 (п.5): трек Клієнта (не ТТН Нової пошти) заміну на справжню ТТН не заважає.
+    const ttnAppeared = !!body.npTtn && (!parcel.npTtn || (!isValidNpTtn(parcel.npTtn) && isValidNpTtn(body.npTtn)));
+    if (ttnAppeared && autoEligible.includes(parcel.status)) {
       updateData.status = 'at_nova_poshta';
       updateData.statusHistory = {
         create: {
@@ -641,13 +649,21 @@ export async function PATCH(
             ? declaredCurrencyFor(parcel.direction)
             : (parcel.declaredValueCurrency || 'EUR');
           const declaredValueEur = await toEur(Number(declaredValue) || 0, declaredCurrency);
+          const pricingInput = buildPricingInput(pricing);
+          // ТЗ docx 23.12.26 (п.3): Клієнт зняв автоматичну галочку «Страхування» — у посилці
+          // лишається «без страхування» при вартості понад поріг. Перерахунок (вага, адреса,
+          // правка Працівника) не вмикає його знову; увімкнути можна лише галочкою.
+          const storedDeclaredEur = await toEur(Number(parcel.declaredValue) || 0, parcel.declaredValueCurrency || 'EUR');
+          const insuranceDeclined = !insuranceApplied && !parcel.insuranceApplied
+            && storedDeclaredEur > (pricingInput.insuranceAutoThresholdEur ?? INSURANCE_AUTO_THRESHOLD_EUR);
           const breakdown = calculateParcelCost(
-            buildPricingInput(pricing),
+            pricingInput,
             {
               actualWeight: totalWeight,
               volumetricWeight: totalVolWeight,
               declaredValue: declaredValueEur,
               insurance: !!insuranceApplied,
+              insuranceDeclined,
               needsPackaging: !!needsPackaging,
               isDoorstepDelivery: !!doorstepDelivery,
               isAddressDelivery,
@@ -675,6 +691,8 @@ export async function PATCH(
           );
           updateData.deliveryCost = breakdown.deliveryCost;
           updateData.insuranceCost = breakdown.insuranceCost;
+          // Вартість стала понад поріг — страхування ввімкнулось саме; прапорець має це показувати.
+          if (breakdown.insuranceAutoApplied) updateData.insuranceApplied = true;
           updateData.packagingCost = breakdown.packagingCost;
           updateData.doorstepCost = breakdown.doorstepCost;
           updateData.addressDeliveryCost = breakdown.addressDeliveryCost;

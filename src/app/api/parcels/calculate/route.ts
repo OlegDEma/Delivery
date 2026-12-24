@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
       volumetricWeight: body.volumetricWeight ?? 0,
       declaredValue: declaredValueEur,
       insurance: body.insurance ?? false,
+      insuranceDeclined: body.insuranceDeclined ?? false,
       needsPackaging: body.needsPackaging ?? false,
       isDoorstepDelivery: body.isDoorstepDelivery ?? false,
       // ТЗ docx 09.10.26 (п.2 загальних): у UA→EU все, що не «Пункт видачі», —

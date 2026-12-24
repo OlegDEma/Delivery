@@ -3,7 +3,7 @@ import {
   Route, Calendar, Map, Warehouse, Bus,
   Wallet, AlertCircle, BarChart3, FileText,
   UserCog, Tags, MapPin,
-  Users2, ListChecks, Receipt,
+  Users2, ListChecks, Receipt, Send,
   type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '@/lib/constants/roles';
@@ -85,6 +85,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Тарифи', href: '/admin/pricing', icon: Tags },
       { label: 'Міста обслуговування', href: '/admin/service-cities', icon: MapPin, roles: ['super_admin', 'admin'] },
       { label: 'Реквізити рахунка', href: '/admin/invoice-settings', icon: Receipt, roles: ['super_admin', 'admin'] },
+      // ТЗ docx 23.12.26 (п.5): кабінет, з якого створюються ТТН. Ключ API — лише Суперадмін.
+      { label: 'Нова пошта', href: '/admin/nova-poshta', icon: Send, roles: ['super_admin'] },
       { label: 'Статуси', href: '/admin/statuses', icon: ListChecks, roles: ['super_admin', 'admin'] },
     ],
   },

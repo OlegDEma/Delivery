@@ -45,6 +45,9 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { STAFF_TRANSFER_STATUSES } from '@/lib/parcels/transfer-rules';
 import { formatLocalNumber } from '@/lib/utils/journey-number';
 import { tripRouteLabel, parcelRouteLabel } from '@/lib/constants/countries';
+import { NpTtnCreate } from '@/components/parcels/np-ttn-create';
+import { NpTrackingLink } from '@/components/shared/np-tracking-link';
+import { isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { TtnFoundBanner } from '@/components/parcels/ttn-found-banner';
 import { ClientServiceNote } from '@/components/clients/client-service-note';
 
@@ -321,11 +324,16 @@ export default function ParcelDetailPage() {
 
   async function handleSaveNpTtn() {
     setSaving(true);
-    await fetch(`/api/parcels/${id}`, {
+    const res = await fetch(`/api/parcels/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ npTtn }),
     });
+    // Відмову сервера показуємо — раніше поле просто закривалось.
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      toast.error(d.error || 'Не вдалося зберегти ТТН');
+    }
     await fetchParcel();
     setSaving(false);
   }
@@ -355,6 +363,9 @@ export default function ParcelDetailPage() {
   // Завершений РЕЙС більше не блокує: до кінця поїздки з посилками працюють усі.
   const tripCompleted = !!parcel.journeyLocked;
   const isEditLocked = !canEdit || tripCompleted;
+  // ТЗ docx 23.12.26 (п.5): ТТН посилці в Україну дають саме ПІСЛЯ завершення рейсу («На складі у
+  // Львові»), тож сам номер ТТН Працівник вписує і в завершеній поїздці.
+  const canEditTtn = !tripCompleted || parcel.direction === 'eu_to_ua';
   // ТЗ docx 25.08.26: сторони (Отримувач/Відправник) редаговні у всіх посилках,
   // незалежно від статусу — заморозка 26.07 на них більше не поширюється.
   const canEditParties = canEditParcelParties({ role: role ?? '' });
@@ -524,7 +535,7 @@ export default function ParcelDetailPage() {
             <>
               <span>ТТН <span className="font-mono">{parcel.npTtn}</span></span>
               <CopyButton text={parcel.npTtn} />
-              {!tripCompleted && (
+              {canEditTtn && (
               <button
                 type="button"
                 onClick={() => setEditTtn((v) => !v)}
@@ -534,8 +545,9 @@ export default function ParcelDetailPage() {
                 <Pencil className="w-3 h-3" />
               </button>
               )}
+              <NpTrackingLink ttn={parcel.npTtn} className="text-xs" />
             </>
-          ) : tripCompleted ? null : (
+          ) : !canEditTtn ? null : (
             <button
               type="button"
               onClick={() => setEditTtn((v) => !v)}
@@ -645,6 +657,16 @@ export default function ParcelDetailPage() {
               Скасувати
             </Button>
           </div>
+        )}
+
+        {/* ТЗ docx 23.12.26 (п.5): ТТН однією кнопкою — «На складі у Львові», ТТН ще немає. */}
+        {parcel.direction === 'eu_to_ua' && parcel.status === 'at_lviv_warehouse' && !isValidNpTtn(parcel.npTtn)
+          && parties.receiver.address?.deliveryMethod !== 'pickup_point' && (
+          <NpTtnCreate
+            parcelId={parcel.id}
+            version={JSON.stringify([parties.receiver, parcel.totalWeight, parcel.totalPlacesCount, parcel.declaredValue, parcel.description])}
+            onCreated={fetchParcel}
+          />
         )}
 
         <div className="flex gap-2 mt-2 flex-wrap">

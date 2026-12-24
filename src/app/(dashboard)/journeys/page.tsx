@@ -20,6 +20,7 @@ import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
 import { ListSkeleton } from '@/components/shared/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
+import { openingFocusId, settleRowUnderHeader } from '@/lib/trips/list-focus';
 import { TripStatusRules } from '@/components/trips/trip-status-rules';
 // ТЗ docx 27.11.26: початок/завершення і статуси Поїздок і Рейсів — автоматично за розкладом.
 import {
@@ -143,8 +144,10 @@ export default function JourneysPage() {
   const [wdEuArrival, setWdEuArrival] = useState('');
   const [wdEuReturn, setWdEuReturn] = useState('');
   const [wdEnd, setWdEnd] = useState('');
-  // ТЗ L3c: циклічність — щотижневе повторення протягом періоду.
-  const [cyclic, setCyclic] = useState(false);
+  // ТЗ L3c: циклічність — повторення протягом періоду. ТЗ docx 23.12.26 (п.1): щотижня або
+  // через тиждень (0 — без повторення).
+  const [cyclicEveryWeeks, setCyclicEveryWeeks] = useState<0 | 1 | 2>(0);
+  const cyclic = cyclicEveryWeeks > 0;
   const [cyclicPeriod, setCyclicPeriod] = useState<'3m' | '6m' | '1y'>('3m');
   // ТЗ docx 21.08.26: пасажирські (посадкові) місця — на поїздку.
   const [passengerCapacity, setPassengerCapacity] = useState('');
@@ -172,7 +175,8 @@ export default function JourneysPage() {
 
   // ТЗ docx 26.07.26 (п.2): авто-фокус + підсвітка поточної/найближчої поїздки.
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const didInitialFocus = useRef(false);
+  // Липка шапка — рядок ставимо одразу під неї.
+  const headerRef = useRef<HTMLDivElement>(null);
   // ТЗ docx 23.08.26: після виходу з форми редагування повертаємось саме до тієї
   // поїздки, яку редагували (а не до найближчої за датою).
   const pendingFocusId = useRef<string | null>(null);
@@ -219,6 +223,7 @@ export default function JourneysPage() {
         // циклічність
         cyclic,
         cyclicPeriod: cyclic ? cyclicPeriod : undefined,
+        cyclicEveryWeeks: cyclic ? cyclicEveryWeeks : undefined,
         // ТЗ docx 21.08.26: пасажирські місця — на поїздку.
         passengerCapacity: passengerCapacity ? Number(passengerCapacity) : 0,
       }),
@@ -229,7 +234,7 @@ export default function JourneysPage() {
       setDialogOpen(false);
       setDepartureDate(''); setEuArrivalDate(''); setEuReturnDate(''); setEndDate('');
       setWeekdayStart(''); setWdDeparture(''); setWdEuArrival(''); setWdEuReturn(''); setWdEnd('');
-      setCyclic(false); setScheduleMode('dates'); setPassengerCapacity('');
+      setCyclicEveryWeeks(0); setScheduleMode('dates'); setPassengerCapacity('');
       toast.success(
         data.count > 1
           ? `Створено ${data.count} поїздок (по 2 рейси кожна)`
@@ -374,43 +379,8 @@ export default function JourneysPage() {
     .slice()
     .sort((a, b) => new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime());
   // ТЗ docx 08.08.26: набір id поїздок для підсвітки — поточна/найближча ОКРЕМО
-  // для кожної країни. Скрол — до однієї найрелевантнішої (по всьому списку).
+  // для кожної країни.
   const focusIds = useMemo(() => pickFocusJourneyIds(filteredJourneys), [filteredJourneys]);
-  const scrollFocusId = useMemo(() => pickOneFocusId(filteredJourneys), [filteredJourneys]);
-  // Одноразовий авто-скрол у центр на поточну/найближчу поїздку при відкритті.
-  // setTimeout (не rAF — призупинений у прихованій вкладці) + behavior:'auto'.
-  useEffect(() => {
-    if (loading || filteredJourneys.length === 0 || didInitialFocus.current || !scrollFocusId) return;
-    didInitialFocus.current = true;
-    setTimeout(() => {
-      const el = rowRefs.current.get(scrollFocusId);
-      // ТЗ docx 20.08.26: поточна/найближча — вгорі екрана (не в центрі).
-      if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }, 60);
-  }, [loading, filteredJourneys, scrollFocusId]);
-
-  // ТЗ docx 23.08.26: після збереження змін список перезавантажується — повертаємо
-  // «курсор» саме на відредаговану поїздку (щоб вона була на екрані).
-  useEffect(() => {
-    const id = pendingFocusId.current;
-    if (!id || !journeys.some(j => j.id === id)) return;
-    pendingFocusId.current = null;
-    const scrollToRow = () => {
-      const el = rowRefs.current.get(id);
-      if (!el) return;
-      el.scrollIntoView({ behavior: 'auto', block: 'start' });
-    };
-    setTimeout(() => {
-      scrollToRow();
-      const el = rowRefs.current.get(id);
-      if (!el) return;
-      el.classList.add('ring-2', 'ring-blue-400', 'ring-offset-1');
-      // Список дорендерюється після першого скролу (висоти рядків міняються) —
-      // повторюємо, щоб поїздка стала саме вгорі екрана.
-      setTimeout(scrollToRow, 350);
-      setTimeout(() => el.classList.remove('ring-2', 'ring-blue-400', 'ring-offset-1'), 2200);
-    }, 60);
-  }, [journeys]);
   // Групування за країною (ТЗ D10: у Поїздок немає напрямку → групуємо за країною).
   const journeyGroups: { key: string; label: string; items: Journey[] }[] = groupByCountry
     ? (() => {
@@ -426,16 +396,40 @@ export default function JourneysPage() {
     : [{ key: '', label: '', items: filteredJourneys }];
   const allSelected = filteredJourneys.length > 0 && filteredJourneys.every(j => selectedIds.has(j.id));
 
+  // ТЗ docx 23.12.26 (п.2): при відкритті «Поїздок» (і щоразу, коли список перемальовується —
+  // фільтр, групування, створення, видалення) на екрані стоять дві найближчі ЗАПЛАНОВАНІ
+  // поїздки. Виняток з ТЗ 23.08.26: після редагування — та сама поїздка.
+  const openingId = openingFocusId(journeyGroups.flatMap((g) => g.items).map((j) => {
+    const withTrips = { ...j, trips: j.trips.map((t) => ({ ...t, country: j.country })) };
+    return { id: j.id, status: effectiveJourneyStatus(withTrips), startMs: journeyWindow(withTrips)?.start.at.getTime() ?? Infinity };
+  }));
+  useEffect(() => {
+    if (loading || !openingId) return;
+    const edited = pendingFocusId.current;
+    pendingFocusId.current = null;
+    const target = edited && rowRefs.current.has(edited) ? edited : openingId;
+    const cancel = settleRowUnderHeader(() => rowRefs.current.get(target), () => headerRef.current);
+    const el = target === edited ? rowRefs.current.get(target) : null;
+    el?.classList.add('ring-2', 'ring-blue-400', 'ring-offset-1');
+    const t = window.setTimeout(() => el?.classList.remove('ring-2', 'ring-blue-400', 'ring-offset-1'), 2200);
+    return () => {
+      cancel();
+      window.clearTimeout(t);
+      el?.classList.remove('ring-2', 'ring-blue-400', 'ring-offset-1');
+    };
+  }, [loading, journeys, openingId, groupByCountry, filterCountry]);
+
   return (
     <div>
       {/* ТЗ docx 27.11.26 (Поїздки): «Шапку закріпити. При прокрутці вона не повинна рухатися» —
           заголовок, «+ Нова поїздка» і рядок вибору/групування/фільтра лишаються вгорі екрана.
           top-14 — під мобільною панеллю, на десктопі — top-0 (як шапка рейсу). */}
-      <div className="sticky top-14 md:top-0 z-20 bg-gray-50 -mx-4 px-4 md:-mx-6 md:px-6 pt-2 pb-2 mb-3 border-b">
+      <div ref={headerRef} className="sticky top-14 md:top-0 z-20 bg-gray-50 -mx-4 px-4 md:-mx-6 md:px-6 pt-2 pb-2 mb-3 border-b">
       <div className="flex items-center justify-between mb-2">
         <div>
           <h1 className="text-2xl font-bold">Поїздки</h1>
-          <p className="text-sm text-gray-500">Повний цикл: UA → країна → UA</p>
+          {/* ТЗ docx 23.12.26 (п.2): на телефоні без підзаголовка — щоб на екрані стояли дві поїздки. */}
+          <p className="hidden md:block text-sm text-gray-500">Повний цикл: UA → країна → UA</p>
           {/* ТЗ docx 27.11.26: розділ «Статуси поїздок» / «Статуси рейсів». */}
           <Dialog>
             <DialogTrigger render={<button type="button" className="text-xs text-blue-600 hover:underline mt-0.5">ℹ️ Статуси поїздок і рейсів</button>} />
@@ -529,8 +523,13 @@ export default function JourneysPage() {
               {/* ТЗ L3c: циклічність. */}
               <div className="border-t pt-3 space-y-2">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <Checkbox checked={cyclic} onCheckedChange={(c) => setCyclic(c === true)} />
+                  <Checkbox checked={cyclicEveryWeeks === 1} onCheckedChange={(c) => setCyclicEveryWeeks(c === true ? 1 : 0)} />
                   Циклічність (повторювати щотижня)
+                </label>
+                {/* ТЗ docx 23.12.26 (п.1). */}
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox checked={cyclicEveryWeeks === 2} onCheckedChange={(c) => setCyclicEveryWeeks(c === true ? 2 : 0)} />
+                  Повторювати через тиждень
                 </label>
                 {cyclic && (
                   <div>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import type { Prisma } from '@/generated/prisma/client';
 import { requireRole, requireStaff } from '@/lib/auth/guards';
 import { JOURNEY_TRIP_MUTATION_ROLES } from '@/lib/constants/roles';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
@@ -38,9 +39,11 @@ export async function GET(request: NextRequest) {
     ];
   }
 
-  const trips = await prisma.trip.findMany({
-    where,
-    include: {
+  // ТЗ docx 23.12.26 (п.2): найближчі заплановані рейси мають бути у списку завжди. Раніше
+  // бралися 50 НАЙПІЗНІШИХ — при циклічних поїздках на рік уперед найближчі не потрапляли.
+  // Тепер: усі від «два тижні тому» і далі + 50 останніх старіших.
+  const recentFrom = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const include = {
       assignedCourier: { select: { id: true, fullName: true } },
       secondCourier: { select: { id: true, fullName: true } },
       // ТЗ docx 02.07.26 (D11): passengers — щоб попереджати при заниженні місць.
@@ -59,12 +62,22 @@ export async function GET(request: NextRequest) {
           },
         },
       },
-    },
-    orderBy: { departureDate: 'desc' },
-    take: 50,
-  });
+  } satisfies Prisma.TripInclude;
+  const [upcoming, past] = await Promise.all([
+    prisma.trip.findMany({
+      where: { AND: [where, { departureDate: { gte: recentFrom } }] },
+      include,
+      orderBy: { departureDate: 'desc' },
+    }),
+    prisma.trip.findMany({
+      where: { AND: [where, { departureDate: { lt: recentFrom } }] },
+      include,
+      orderBy: { departureDate: 'desc' },
+      take: 50,
+    }),
+  ]);
 
-  return NextResponse.json(trips);
+  return NextResponse.json([...upcoming, ...past]);
 }
 
 // POST /api/trips — admins and drivers (logistics roles)

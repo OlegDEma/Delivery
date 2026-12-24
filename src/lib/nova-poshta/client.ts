@@ -1,4 +1,5 @@
-const NP_API_URL = 'https://api.novaposhta.ua/v2.0/json/';
+// NP_API_URL у середовищі — лише для перевірок на підставному сервері (без реальних накладних).
+const NP_API_URL = process.env.NP_API_URL || 'https://api.novaposhta.ua/v2.0/json/';
 
 interface NPRequest {
   apiKey: string;
@@ -11,6 +12,7 @@ interface NPResponse<T = unknown> {
   success: boolean;
   data: T[];
   errors: string[];
+  errorCodes?: string[];
   warnings: string[];
   info: { totalCount: number };
 }
@@ -26,10 +28,10 @@ export async function npCall<T = unknown>(
   calledMethod: string,
   methodProperties: Record<string, unknown> = {},
   /** Трекінг ТТН НП віддає і без ключа API — тоді ключ необовʼязковий. */
-  options: { keyOptional?: boolean } = {},
+  options: { keyOptional?: boolean; apiKey?: string } = {},
 ): Promise<NPResponse<T>> {
   const body: NPRequest = {
-    apiKey: options.keyOptional ? (process.env.NP_API_KEY || '') : getApiKey(),
+    apiKey: options.apiKey ?? (options.keyOptional ? (process.env.NP_API_KEY || '') : getApiKey()),
     modelName,
     calledMethod,
     methodProperties,
@@ -39,6 +41,7 @@ export async function npCall<T = unknown>(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(25_000),
   });
 
   if (!res.ok) {
@@ -90,7 +93,7 @@ export async function searchCities(query: string, limit = 20) {
     CityName: query,
     Limit: String(limit),
     Page: '1',
-  });
+  }, { keyOptional: true });
 }
 
 /** Get cities (full list or filtered) */
@@ -100,28 +103,28 @@ export async function getCities(findByString?: string, ref?: string) {
     ...(ref && { Ref: ref }),
     Limit: '20',
     Page: '1',
-  });
+  }, { keyOptional: true });
 }
 
 /** Get warehouses for a city */
 export async function getWarehouses(cityRef: string, findByString?: string, typeOfWarehouseRef?: string) {
-  return npCall<NPWarehouse>('Address', 'getWarehouses', {
+  return npCall<NPWarehouse>('AddressGeneral', 'getWarehouses', {
     CityRef: cityRef,
     ...(findByString && { FindByString: findByString }),
     ...(typeOfWarehouseRef && { TypeOfWarehouseRef: typeOfWarehouseRef }),
     Limit: '50',
     Page: '1',
-  });
+  }, { keyOptional: true });
 }
 
 /** Get streets for a city */
 export async function getStreets(cityRef: string, findByString?: string) {
-  return npCall<NPStreet>('Address', 'getStreet', {
+  return npCall<NPStreet>('AddressGeneral', 'getStreet', {
     CityRef: cityRef,
     ...(findByString && { FindByString: findByString }),
     Limit: '20',
     Page: '1',
-  });
+  }, { keyOptional: true });
 }
 
 // ============================================================
@@ -155,66 +158,87 @@ export interface NPTTNResult {
 }
 
 /** Get sender counterparty (your company) */
-export async function getSenderCounterparty() {
+export async function getSenderCounterparty(apiKey: string) {
   return npCall<NPCounterparty>('Counterparty', 'getCounterparties', {
     CounterpartyProperty: 'Sender',
     Page: '1',
-  });
+  }, { apiKey });
 }
 
 /** Get contact persons for counterparty */
-export async function getContactPersons(counterpartyRef: string) {
+export async function getContactPersons(apiKey: string, counterpartyRef: string) {
   return npCall<NPContactPerson>('Counterparty', 'getCounterpartyContactPersons', {
     Ref: counterpartyRef,
     Page: '1',
-  });
+  }, { apiKey });
 }
 
-/** Create internet document (TTN) */
-export async function createTTN(params: {
-  senderRef: string;
-  senderAddressRef: string;
-  contactSenderRef: string;
-  senderPhone: string;
-  recipientCityRef: string;
-  recipientAddressRef: string;
-  recipientName: string;
-  recipientPhone: string;
-  weight: number;
-  volumeWeight?: number;
-  seatsAmount: number;
-  description: string;
-  cost: number;
-  payerType: 'Sender' | 'Recipient';
-  paymentMethod: 'Cash' | 'NonCash';
-  serviceType: 'WarehouseWarehouse' | 'WarehouseDoors' | 'DoorsWarehouse' | 'DoorsDoors';
-  cargoType?: string;
-  optionsSeat?: { volumetricWidth: number; volumetricLength: number; volumetricHeight: number; weight: number }[];
-}) {
-  return npCall<NPTTNResult>('InternetDocument', 'save', {
-    NewAddress: '1',
-    PayerType: params.payerType,
-    PaymentMethod: params.paymentMethod,
-    CargoType: params.cargoType || 'Cargo',
-    VolumeGeneral: params.volumeWeight ? String(params.volumeWeight) : undefined,
-    Weight: String(params.weight),
-    ServiceType: params.serviceType,
-    SeatsAmount: String(params.seatsAmount),
-    Description: params.description,
-    Cost: String(params.cost),
-    CitySender: '', // Will be from sender config
-    Sender: params.senderRef,
-    SenderAddress: params.senderAddressRef,
-    ContactSender: params.contactSenderRef,
-    SendersPhone: params.senderPhone,
-    CityRecipient: params.recipientCityRef,
-    RecipientAddress: params.recipientAddressRef,
-    Recipient: '', // Will create on the fly
-    ContactRecipient: '',
-    RecipientsPhone: params.recipientPhone,
-    DateTime: new Date().toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-    ...(params.optionsSeat && { OptionsSeat: params.optionsSeat }),
-  });
+/** ТЗ docx 23.12.26 (п.5): поля накладної (InternetDocument.save) — як у формі кабінету НП. */
+export interface NpDocumentInput {
+  PayerType: 'Sender' | 'Recipient';
+  PaymentMethod: 'Cash' | 'NonCash';
+  /** Дата відправлення дд.мм.рррр (за Києвом). */
+  DateTime: string;
+  CargoType: 'Parcel' | 'Cargo';
+  ServiceType: 'WarehouseWarehouse' | 'WarehousePostomat' | 'WarehouseDoors';
+  /** «Загальна вага», кг. */
+  Weight: string;
+  /** «Загальний об'єм», м³. */
+  VolumeGeneral: string;
+  /** «Кількість місць». */
+  SeatsAmount: string;
+  Description: string;
+  /** «Оголошена цінність», грн. */
+  Cost: string;
+  /** «Внутрішній номер відправлення» — наш номер посилки в поїздці. */
+  InfoRegClientBarcodes?: string;
+  CitySender: string; Sender: string; SenderAddress: string; ContactSender: string; SendersPhone: string;
+  CityRecipient: string; Recipient: string; RecipientAddress: string; ContactRecipient: string; RecipientsPhone: string;
+  /** Розміри — обов'язкові лише для поштомата. */
+  OptionsSeat?: { volumetricWidth: string; volumetricLength: string; volumetricHeight: string; weight: string }[];
+}
+
+export async function saveInternetDocument(apiKey: string, doc: NpDocumentInput) {
+  return npCall<NPTTNResult>('InternetDocument', 'save', { ...doc }, { apiKey });
+}
+
+/** Отримувач — приватна особа: НП повертає його код і код контактної особи. */
+export async function saveRecipient(apiKey: string, p: { firstName: string; lastName: string; middleName: string; phone: string }) {
+  return npCall<{ Ref: string; ContactPerson?: { data?: { Ref: string }[] } }>('Counterparty', 'save', {
+    FirstName: p.firstName, LastName: p.lastName, MiddleName: p.middleName, Phone: p.phone, Email: '',
+    CounterpartyType: 'PrivatePerson', CounterpartyProperty: 'Recipient',
+  }, { apiKey });
+}
+
+/** Адреса Отримувача для доставки кур'єром НП. */
+export async function saveRecipientAddress(apiKey: string, p: { counterpartyRef: string; streetRef: string; building: string; flat: string }) {
+  return npCall<{ Ref: string }>('Address', 'save', {
+    CounterpartyRef: p.counterpartyRef, StreetRef: p.streetRef, BuildingNumber: p.building, Flat: p.flat,
+  }, { apiKey });
+}
+
+// ── Помилки НП — українською ──────────────────────────────────────────────
+let messageTexts: { at: number; map: Map<string, string> } | null = null;
+
+/** Довідник текстів помилок НП (віддається без ключа); кеш — доба. */
+async function npMessageTexts(): Promise<Map<string, string>> {
+  if (messageTexts && Date.now() - messageTexts.at < 86_400_000) return messageTexts.map;
+  const res = await npCall<{ MessageCode: string; MessageDescriptionUA: string }>('CommonGeneral', 'getMessageCodeText', {}, { keyOptional: true });
+  const map = new Map(res.data.map((m) => [m.MessageCode, m.MessageDescriptionUA]));
+  messageTexts = { at: Date.now(), map };
+  return map;
+}
+
+/** Зрозумілий текст помилки з відповіді НП. */
+export async function npErrorText(res: { errors?: string[]; errorCodes?: string[] }): Promise<string> {
+  const codes = res.errorCodes ?? [];
+  if (codes.some((c) => c === '20000201204' || c === '20000200068') || (res.errors ?? []).some((e) => /api key/i.test(e))) {
+    return 'Нова пошта не приймає ключ API: він недійсний або термін його дії закінчився. Створіть у кабінеті новий ключ і введіть його в «Адміністрування → Нова пошта».';
+  }
+  let texts = new Map<string, string>();
+  try { texts = await npMessageTexts(); } catch { /* довідник недоступний — покажемо текст НП як є */ }
+  const lines = (res.errors ?? []).map((e, i) => texts.get(codes[i]) || e).filter(Boolean);
+  return lines.length > 0 ? lines.join('; ') : 'Нова пошта відхилила запит без пояснення';
 }
 
 // ============================================================
@@ -236,14 +260,14 @@ export interface NPTrackingInfo {
 export async function trackDocument(documentNumber: string) {
   return npCall<NPTrackingInfo>('TrackingDocument', 'getStatusDocuments', {
     Documents: [{ DocumentNumber: documentNumber }],
-  });
+  }, { keyOptional: true });
 }
 
 /** Track multiple documents */
 export async function trackDocuments(documentNumbers: string[]) {
   return npCall<NPTrackingInfo>('TrackingDocument', 'getStatusDocuments', {
     Documents: documentNumbers.map(n => ({ DocumentNumber: n })),
-  });
+  }, { keyOptional: true });
 }
 
 // ============================================================

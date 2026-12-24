@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -141,6 +141,17 @@ export default function EditParcelPage() {
   // Прапорець приходить з «Розрахунку вартості» — блокуємо чекбокс, щоб
   // оператор не знімав те, що вже враховано в сумі.
   const [insuranceAuto, setInsuranceAuto] = useState(false);
+  // ТЗ docx 23.12.26 (п.3): у посилці, від страхування якої Клієнт відмовився (вартість понад
+  // поріг, а страхування немає), галочку не вмикаємо самі й не блокуємо. Перший розрахунок —
+  // за збереженою вартістю, з нього й видно, що це саме відмова.
+  const [insuranceDeclined, setInsuranceDeclined] = useState(false);
+  const loadedWithoutInsurance = useRef(false);
+  const insuranceForced = insuranceAuto && !insuranceDeclined;
+  function handleInsuranceAuto(above: boolean) {
+    setInsuranceAuto(above);
+    if (above && loadedWithoutInsurance.current) setInsuranceDeclined(true);
+    loadedWithoutInsurance.current = false;
+  }
 
   const [needsPackaging, setNeedsPackaging] = useState(false);
   // ТЗ docx 01.07.26: opt-in «Доставка до порога будинку».
@@ -219,6 +230,7 @@ export default function EditParcelPage() {
       setDescription(p.description || '');
       setDeclaredValue(p.declaredValue != null ? String(p.declaredValue) : '');
       setInsurance(!!p.insuranceApplied);
+      loadedWithoutInsurance.current = !p.insuranceApplied;
       setNeedsPackaging(!!p.needsPackaging);
       setDoorstepDelivery(!!p.doorstepDelivery);
       const pmAmt = p.parcelMoneyAmount != null ? Number(p.parcelMoneyAmount) : 0;
@@ -354,7 +366,7 @@ export default function EditParcelPage() {
         shipmentType,
         description: description || null,
         declaredValue: declaredValue ? Number(declaredValue) : 0,
-        insuranceApplied: insurance || insuranceAuto,
+        insuranceApplied: insurance || insuranceForced,
         needsPackaging,
         // ТЗ docx 02.07.26 (D4): не застосовуємо doorstep, якщо опція недоступна.
         doorstepDelivery: canDoorstep && doorstepDelivery,
@@ -718,7 +730,8 @@ export default function EditParcelPage() {
           declaredValue={Number(declaredValue) || 0}
           declaredValueCurrency={declaredCurrency}
           insurance={insurance}
-          onInsuranceAutoApplied={setInsuranceAuto}
+          insuranceDeclined={insuranceDeclined}
+          onInsuranceAutoApplied={handleInsuranceAuto}
           needsPackaging={needsPackaging || places.some(p => p.needsPackaging)}
           isDoorstepDelivery={canDoorstep && doorstepDelivery}
           isAddressDelivery={parcel.receiverAddress?.deliveryMethod === 'address'}
@@ -739,7 +752,7 @@ export default function EditParcelPage() {
           <CardContent className="px-4 pb-4 pt-0 space-y-3">
             <div className="rounded-lg border p-3 bg-gray-50">
               <div className="flex items-center gap-2">
-                <Checkbox id="insurance-cb" checked={insurance || insuranceAuto} disabled={insuranceAuto} onCheckedChange={(c) => setInsurance(c === true)} />
+                <Checkbox id="insurance-cb" checked={insurance || insuranceForced} disabled={insuranceForced} onCheckedChange={(c) => setInsurance(c === true)} />
                 <Label htmlFor="insurance-cb" className="text-sm font-medium cursor-pointer">
                   Страхування{' '}
                   <FieldHint text="При активації до вартості додається % від Оголошеної вартості." />

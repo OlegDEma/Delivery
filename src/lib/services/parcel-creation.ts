@@ -51,6 +51,8 @@ export interface CreateParcelInput {
   npTtn?: string | null;
   /** When true, user explicitly opted in for insurance — overrides pricing config. */
   insurance?: boolean;
+  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
+  insuranceDeclined?: boolean;
   /**
    * @deprecated Insurance cost is now computed from `insurance` + tariff
    * `insurancePercent`. Field kept so older callers don't break, but its
@@ -240,6 +242,7 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
     declaredValue: input.declaredValue ?? null,
     declaredValueCurrency: declaredCurrencyFor(input.direction),
     insurance: input.insurance === true,
+    insuranceDeclined: input.insuranceDeclined === true,
     needsPackaging: input.needsPackaging ?? false,
     doorstepDelivery: input.doorstepDelivery ?? false,
     isMultiParcelPickup: !!input.isMultiParcelPickup,
@@ -449,6 +452,8 @@ export interface PriceParcelInput {
   declaredValue: number | null;
   declaredValueCurrency: string;
   insurance: boolean;
+  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
+  insuranceDeclined?: boolean;
   needsPackaging: boolean;
   doorstepDelivery: boolean;
   isMultiParcelPickup: boolean;
@@ -513,6 +518,7 @@ export async function priceParcel(input: PriceParcelInput): Promise<{
       // caller didn't pass an explicit boolean. Pricing config gates whether
       // the option is even allowed for the direction.
       insurance: input.insurance,
+      insuranceDeclined: input.insuranceDeclined,
       needsPackaging: input.needsPackaging,
       // ТЗ docx 01.07.26: doorstep — за явним opt-in чекбоксом.
       isDoorstepDelivery: input.doorstepDelivery,

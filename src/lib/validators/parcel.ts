@@ -120,6 +120,8 @@ export const clientOrderSchema = z.object({
   npTtn: z.string().trim().max(50).optional().nullable(),
   /** Insurance opt-in checkbox (per ТЗ). */
   insurance: z.boolean().optional(),
+  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
+  insuranceDeclined: z.boolean().optional(),
   /** Packaging opt-in checkbox (per ТЗ). */
   needsPackaging: z.boolean().optional(),
   /** ТЗ docx 01.07.26: opt-in «Доставка до порога будинку» (клієнт теж бачить). */
@@ -238,6 +240,8 @@ export const calculateCostSchema = z.object({
   declaredValueCurrency: z.enum(['EUR', 'UAH']).optional(),
   /** Insurance opt-in checkbox state — drives whether insurance is added. */
   insurance: z.boolean().optional(),
+  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
+  insuranceDeclined: z.boolean().optional(),
   needsPackaging: z.boolean().optional(),
   /** ТЗ docx 01.07.26: чекбокс «Доставка до порога будинку» у калькуляторі. */
   isDoorstepDelivery: z.boolean().optional(),

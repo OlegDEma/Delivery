@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireStaff } from '@/lib/auth/guards';
 import { trackDocument, trackDocuments } from '@/lib/nova-poshta/client';
 import { prisma } from '@/lib/prisma';
 
 // GET /api/nova-poshta/tracking?ttn=20450000000000
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const guard = await requireStaff();
+  if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(request.url);
   const ttn = searchParams.get('ttn');
@@ -59,10 +58,9 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/nova-poshta/tracking — bulk track all parcels with TTN
-export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+export async function POST() {
+  const guard = await requireStaff();
+  if (!guard.ok) return guard.response;
 
   // Get all parcels with NP TTN that are not delivered
   const parcels = await prisma.parcel.findMany({

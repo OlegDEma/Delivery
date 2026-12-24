@@ -16,7 +16,7 @@ import { priceParcel, detectBothDirections } from '@/lib/services/parcel-creatio
 import { findOrCreateSenderAddress, findOrCreateReceiverAddress } from '@/lib/services/client-order-addresses';
 import { canClientEditOrder, CLIENT_EDIT_LOCKED_MESSAGE } from '@/lib/parcels/edit-lock';
 import { writeAuditLog } from '@/lib/audit';
-import { isValidNpTtn } from '@/lib/parcels/ttn-reminder';
+import { isTtnLockedForClient, isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { handoverAnswerText, readHandedOver } from '@/lib/parcels/handover-note';
 import type { Country } from '@/generated/prisma/enums';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
@@ -354,6 +354,7 @@ export async function PUT(
     collectionPointId,
     senderAddressId,
   });
+  const insuranceWanted = body.insurance === true;
   const { breakdown } = await priceParcel({
     direction,
     tripCountry: parcel.trip?.country ?? null,
@@ -366,7 +367,11 @@ export async function PUT(
     totalVolWeight,
     declaredValue: body.declaredValue ?? null,
     declaredValueCurrency,
-    insurance: body.insurance === true,
+    insurance: insuranceWanted,
+    // ТЗ docx 23.12.26 (п.3): галочку «Страхування» знято — страхування не нараховуємо.
+    // Вартість не змінилась, а страхування й не було — теж лишаємо без нього.
+    insuranceDeclined: !insuranceWanted && (body.insuranceDeclined === true
+      || (!parcel.insuranceApplied && Number(parcel.declaredValue ?? 0) === Number(body.declaredValue ?? 0))),
     needsPackaging: body.needsPackaging ?? false,
     doorstepDelivery: body.doorstepDelivery ?? false,
     isMultiParcelPickup: false,
@@ -528,9 +533,14 @@ export async function PATCH(
       // ТЗ docx 10.12.26 (Різне, п.1): і замовлення, оформлені Клієнтом для іншого Відправника.
       ...clientVisibleParcelsWhere(client?.id ?? null, user.id),
     },
-    select: { id: true },
+    select: { id: true, direction: true, status: true },
   });
   if (!parcel) return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
+  // ТЗ docx 23.12.26 (п.5): посилку вже передано Новій пошті за нашою накладною — її номер
+  // Клієнт бачить і відстежує, але не змінює.
+  if (isTtnLockedForClient(parcel)) {
+    return NextResponse.json({ error: 'Посилка вже на Новій пошті — номер ТТН змінити не можна' }, { status: 409 });
+  }
 
   const updated = await prisma.parcel.update({
     where: { id },

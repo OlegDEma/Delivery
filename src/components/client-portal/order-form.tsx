@@ -27,7 +27,8 @@ import { isCourierAllowed, isPostalAllowed, isPickupPointAllowed, type ServiceRu
 import { formatWorkingDays, type Weekday } from '@/lib/constants/collection';
 import { isPickupPointPricing } from '@/lib/utils/pricing-flags';
 import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
-import { displayParcelNumber } from '@/lib/parcels/display-number';
+import { displayParcelNumber, PLACE_MARKING_TEXT } from '@/lib/parcels/display-number';
+import { PlaceMarkingNotice } from '@/components/parcels/place-marking-notice';
 import { formatPostalCodeInput, postalInputMode } from '@/lib/utils/postal-code';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import { OrderExtras } from '@/components/client-portal/order-extras';
@@ -59,7 +60,7 @@ interface OrderDraftPayload {
   receiverPickupPointText?: string; receiverPickupPointId?: string;
   receiverStreet?: string; receiverBuilding?: string; receiverLandmark?: string; receiverNpWarehouse?: string;
   shipmentType?: string; description?: string; clientNote?: string; declaredValue?: string;
-  insurance?: boolean; needsPackaging?: boolean; doorstepDelivery?: boolean;
+  insurance?: boolean; insuranceDeclined?: boolean; needsPackaging?: boolean; doorstepDelivery?: boolean;
   places?: PlaceData[];
   payerChoice?: string | null; paymentMethod?: string; paymentInUkraine?: boolean;
   npTtn?: string;
@@ -167,7 +168,7 @@ export function OrderForm({ editId }: { editId?: string }) {
   // ТЗ docx 26.10.26: після створення — номер, id (перехід у замовлення: фото, нотатка, ТТН)
   // і нагадування про ТТН, якщо посилка йде Новою поштою, а номера ще немає.
   // ТЗ docx 10.12.26: + рейс, до якого прив'язано посилку (у підсумковому повідомленні).
-  const [created, setCreated] = useState<{ id: string; number: string; ttnReminder: string | null; trip: { country: string; direction: string; departureDate: string } | null } | null>(null);
+  const [created, setCreated] = useState<{ id: string; number: string; internalNumber: string; journeyNumber: number | null; ttnReminder: string | null; trip: { country: string; direction: string; departureDate: string } | null } | null>(null);
   const [successTtn, setSuccessTtn] = useState('');
   const [successTtnState, setSuccessTtnState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [successTtnError, setSuccessTtnError] = useState('');
@@ -225,9 +226,27 @@ export function OrderForm({ editId }: { editId?: string }) {
   const [declaredValue, setDeclaredValue] = useState('');
   // Per ТЗ — opt-in services. Прихований 3% автоматичний бонус скасовано.
   const [insurance, setInsurance] = useState(false);
-  // ТЗ docx 21.09.26 (п.4): понад 50 € (для UA→EU — гривневий еквівалент)
-  // страхування обовʼязкове — сервер вмикає його сам, а тут блокуємо чекбокс.
+  // ТЗ docx 21.09.26 (п.4): понад поріг (для UA→EU — гривневий еквівалент) страхування
+  // вмикається автоматично.
   const [insuranceAuto, setInsuranceAuto] = useState(false);
+  // ТЗ docx 23.12.26 (п.3): «Необхідно мати можливість як відмітити чекбокс так і зняти його
+  // відмічення» — понад поріг галочка ставиться сама, але Клієнт може її зняти.
+  const [insuranceDeclined, setInsuranceDeclined] = useState(false);
+  const insuranceOn = insurance || (insuranceAuto && !insuranceDeclined);
+  function handleInsuranceToggle(on: boolean) {
+    setInsurance(on);
+    // Відмова діє лише проти автоматичного ввімкнення: зняли галочку при малій вартості, а
+    // потім вписали більшу — правило порогу (ТЗ 08.10.26) спрацює як завжди.
+    setInsuranceDeclined(!on && insuranceAuto);
+  }
+  // Редагування замовлення, оформленого без страхування: перший розрахунок за збереженою
+  // вартістю показує «понад поріг» — отже, галочку знімали, лишаємо знятою.
+  const loadedWithoutInsurance = useRef(false);
+  function handleInsuranceAuto(above: boolean) {
+    setInsuranceAuto(above);
+    if (above && loadedWithoutInsurance.current) setInsuranceDeclined(true);
+    loadedWithoutInsurance.current = false;
+  }
   // ТЗ docx 08.10.26: поріг автострахування — з тарифу напрямку (через калькулятор);
   // константа — лише значення, поки тариф ще не завантажено.
   const [insuranceThresholdEur, setInsuranceThresholdEur] = useState(INSURANCE_AUTO_THRESHOLD_EUR);
@@ -363,6 +382,7 @@ export function OrderForm({ editId }: { editId?: string }) {
           setClientNote(o.clientNote ?? '');
           setDeclaredValue(numStr(o.declaredValue));
           setInsurance(o.insuranceApplied);
+          loadedWithoutInsurance.current = !o.insuranceApplied;
           setNeedsPackaging(o.needsPackaging);
           setDoorstepDelivery(o.doorstepDelivery);
           setPlaces(o.places.length > 0
@@ -429,7 +449,7 @@ export function OrderForm({ editId }: { editId?: string }) {
       receiverPickupPointText: recvPickupText, receiverPickupPointId: recvPickupId,
       receiverStreet, receiverBuilding, receiverLandmark, receiverNpWarehouse,
       shipmentType, description, clientNote, declaredValue,
-      insurance, needsPackaging, doorstepDelivery, places,
+      insurance, insuranceDeclined, needsPackaging, doorstepDelivery, places,
       payerChoice, paymentMethod, paymentInUkraine, npTtn,
     };
   }
@@ -449,7 +469,7 @@ export function OrderForm({ editId }: { editId?: string }) {
     setReceiverNpWarehouse(str(d.receiverNpWarehouse));
     setShipmentType(str(d.shipmentType, 'parcels_cargo')); setDescription(str(d.description, 'Побутові речі'));
     setClientNote(str(d.clientNote)); setDeclaredValue(str(d.declaredValue));
-    setInsurance(d.insurance === true); setNeedsPackaging(d.needsPackaging === true); setDoorstepDelivery(d.doorstepDelivery === true);
+    setInsurance(d.insurance === true); setInsuranceDeclined(d.insuranceDeclined === true); setNeedsPackaging(d.needsPackaging === true); setDoorstepDelivery(d.doorstepDelivery === true);
     if (Array.isArray(d.places) && d.places.length > 0) {
       setPlaces(d.places.slice(0, 10).map((p) => ({ weight: str(p?.weight), length: str(p?.length), width: str(p?.width), height: str(p?.height) })));
     }
@@ -608,7 +628,7 @@ export function OrderForm({ editId }: { editId?: string }) {
         return !hasDims;
       });
       if (badPlace !== -1) {
-        setError(`Місце ${badPlace + 1}: вкажіть довжину, ширину та висоту — об'ємна вага не може бути нульовою`);
+        setError(`Місце ${badPlace + 1}/${places.length}: вкажіть довжину, ширину та висоту — об'ємна вага не може бути нульовою`);
         return;
       }
       if (!places.some(p => Number(p.weight) > 0)) {
@@ -683,7 +703,7 @@ export function OrderForm({ editId }: { editId?: string }) {
           direction, shipmentType, description,
           declaredValue: declaredValue ? Number(declaredValue) : undefined,
           declaredValueCurrency: declaredCurrency,
-          insurance: insurance || insuranceAuto, needsPackaging: canPackaging && needsPackaging,
+          insurance: insuranceOn, insuranceDeclined: insuranceDeclined && !insuranceOn, needsPackaging: canPackaging && needsPackaging,
           // ТЗ docx 02.07.26 (D4): не застосовуємо doorstep, якщо опція недоступна.
           doorstepDelivery: canDoorstep && doorstepDelivery,
           // «Пакет» недоступний клієнту (ТЗ §E10) — не відправляємо.
@@ -729,6 +749,8 @@ export function OrderForm({ editId }: { editId?: string }) {
         setCreated({
           id: parcel.id,
           number: displayParcelNumber(parcel.internalNumber, parcel.journeyNumber),
+          internalNumber: parcel.internalNumber,
+          journeyNumber: parcel.journeyNumber ?? null,
           ttnReminder: ttnMissing ? TTN_AFTER_SHIPPING_REMINDER : null,
           trip: parcel.trip ?? null,
         });
@@ -928,6 +950,8 @@ export function OrderForm({ editId }: { editId?: string }) {
         {successTtnState === 'saved' && (
           <p className="text-sm text-green-700 mb-6">Номер ТТН збережено — за ним ми знайдемо Вашу посилку.</p>
         )}
+        {/* ТЗ docx 23.12.26 (п.4): що саме написати фломастером на кожному місці. */}
+        <PlaceMarkingNotice internalNumber={created.internalNumber} journeyNumber={created.journeyNumber} className="mb-6 text-left" />
         {/* ТЗ docx 27.11.26: ще раз — листок з даними Отримувача (найважливіше, щоб посилка не загубилась). */}
         <p className="text-sm font-semibold text-red-800 bg-red-50 border-2 border-red-300 rounded-lg px-3 py-2 mb-6 text-left leading-snug">
           📝 Не забудьте: {RECEIVER_SHEET_NOTICE}
@@ -1368,10 +1392,12 @@ export function OrderForm({ editId }: { editId?: string }) {
             {places.map((p, i) => (
               <div key={i} className="border rounded p-2 space-y-2">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Місце {i + 1}</span>
+                  {/* ТЗ docx 23.12.26 (п.4): одразу видно, котре місце зі скількох. */}
+                  <span className="text-sm font-medium">Місце {i + 1}/{places.length}</span>
                   {places.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => removePlace(i)} className="text-red-500">&times;</Button>}
                 </div>
-                <p className="text-xs text-gray-400">Нанесіть даний порядковий номер місця на відповідний пакунок</p>
+                {/* ТЗ docx 23.12.26 (п.4): «чітко видимий», шрифт трохи більший, але не перебиває вагу/розміри. */}
+                <p className="text-[13px] font-bold text-gray-900 leading-snug">{PLACE_MARKING_TEXT}</p>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                   <div><Label className="text-xs">Вага (кг)</Label><Input type="number" inputMode="decimal" step="0.01" value={p.weight} onChange={(e) => updatePlace(i, 'weight', e.target.value)} /></div>
                   <div><Label className="text-xs">Довжина (см)</Label><Input type="number" inputMode="decimal" value={p.length} onChange={(e) => updatePlace(i, 'length', e.target.value)} /></div>
@@ -1442,6 +1468,7 @@ export function OrderForm({ editId }: { editId?: string }) {
                 declaredValue={Number(declaredValue) || 0}
                 declaredValueCurrency={declaredCurrency}
                 insurance={insurance}
+                insuranceDeclined={insuranceDeclined}
                 needsPackaging={canPackaging && needsPackaging}
                 isDoorstepDelivery={canDoorstep && doorstepDelivery}
                 // ТЗ docx 21.09.26 (п.3): вартість рахується згідно ВИБРАНОЇ
@@ -1451,7 +1478,7 @@ export function OrderForm({ editId }: { editId?: string }) {
                 isCourierPickup={direction === 'eu_to_ua' && collectionMethod === 'courier_pickup'}
                 receiverCity={receiverCity || null}
                 clientFacing
-                onInsuranceAutoApplied={setInsuranceAuto}
+                onInsuranceAutoApplied={handleInsuranceAuto}
                 onInsuranceThreshold={setInsuranceThresholdEur}
               />
             </CardContent>
@@ -1482,18 +1509,17 @@ export function OrderForm({ editId }: { editId?: string }) {
                 визначаються тарифом для напрямку. Тексти підказок — per ТЗ §E10. */}
             <div className="space-y-2">
               {/* ТЗ docx 08.10.26: понад поріг з Тарифів (20 €) страхування вмикається
-                  автоматично і зняти його не можна; нижче — лише за чекбоксом. */}
+                  автоматично; ТЗ docx 23.12.26 (п.3): але галочку можна зняти. */}
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox
-                  checked={insurance || insuranceAuto}
-                  disabled={insuranceAuto}
-                  onCheckedChange={(c) => setInsurance(c === true)}
+                  checked={insuranceOn}
+                  onCheckedChange={(c) => handleInsuranceToggle(c === true)}
                 />
                 Страхування <FieldHint text="У разі загибелі посилки відшкодовується лише сума страхування. Відмітьте чекбокс, якщо бажаєте застрахувати посилку згідно оголошеної вартості" />
               </label>
-              {insuranceAuto && (
-                <p className="text-xs text-amber-700 pl-6">
-                  Обовʼязкове: оголошена вартість перевищує {insuranceThresholdEur} € — страхування вже враховане у вартості.
+              {insuranceAuto && insuranceOn && (
+                <p className="text-xs text-gray-500 pl-6">
+                  Увімкнено, бо оголошена вартість понад {insuranceThresholdEur} €. Якщо страхування не потрібне — зніміть галочку.
                 </p>
               )}
               {canPackaging && (

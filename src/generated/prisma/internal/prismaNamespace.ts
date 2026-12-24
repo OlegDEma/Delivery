@@ -409,7 +409,8 @@ export const ModelName = {
   ServiceCity: 'ServiceCity',
   DescriptionSuggestion: 'DescriptionSuggestion',
   AuditLog: 'AuditLog',
-  Claim: 'Claim'
+  Claim: 'Claim',
+  NovaPoshtaSettings: 'NovaPoshtaSettings'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -425,7 +426,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "profile" | "clientOrderDraft" | "client" | "clientAddress" | "journey" | "trip" | "passenger" | "vehicle" | "parcel" | "parcelTransfer" | "parcelPlace" | "parcelStatusHistory" | "pricingConfig" | "collectionPoint" | "cashRegister" | "routeSheet" | "routeTask" | "warehouseInventory" | "npSyncLog" | "yearlySequence" | "invoiceSettings" | "smsLog" | "serviceCity" | "descriptionSuggestion" | "auditLog" | "claim"
+    modelProps: "profile" | "clientOrderDraft" | "client" | "clientAddress" | "journey" | "trip" | "passenger" | "vehicle" | "parcel" | "parcelTransfer" | "parcelPlace" | "parcelStatusHistory" | "pricingConfig" | "collectionPoint" | "cashRegister" | "routeSheet" | "routeTask" | "warehouseInventory" | "npSyncLog" | "yearlySequence" | "invoiceSettings" | "smsLog" | "serviceCity" | "descriptionSuggestion" | "auditLog" | "claim" | "novaPoshtaSettings"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2353,6 +2354,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    NovaPoshtaSettings: {
+      payload: Prisma.$NovaPoshtaSettingsPayload<ExtArgs>
+      fields: Prisma.NovaPoshtaSettingsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.NovaPoshtaSettingsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.NovaPoshtaSettingsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>
+        }
+        findFirst: {
+          args: Prisma.NovaPoshtaSettingsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.NovaPoshtaSettingsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>
+        }
+        findMany: {
+          args: Prisma.NovaPoshtaSettingsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>[]
+        }
+        create: {
+          args: Prisma.NovaPoshtaSettingsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>
+        }
+        createMany: {
+          args: Prisma.NovaPoshtaSettingsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.NovaPoshtaSettingsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>[]
+        }
+        delete: {
+          args: Prisma.NovaPoshtaSettingsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>
+        }
+        update: {
+          args: Prisma.NovaPoshtaSettingsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>
+        }
+        deleteMany: {
+          args: Prisma.NovaPoshtaSettingsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.NovaPoshtaSettingsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.NovaPoshtaSettingsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>[]
+        }
+        upsert: {
+          args: Prisma.NovaPoshtaSettingsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NovaPoshtaSettingsPayload>
+        }
+        aggregate: {
+          args: Prisma.NovaPoshtaSettingsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateNovaPoshtaSettings>
+        }
+        groupBy: {
+          args: Prisma.NovaPoshtaSettingsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NovaPoshtaSettingsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.NovaPoshtaSettingsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NovaPoshtaSettingsCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2929,6 +3004,28 @@ export const ClaimScalarFieldEnum = {
 export type ClaimScalarFieldEnum = (typeof ClaimScalarFieldEnum)[keyof typeof ClaimScalarFieldEnum]
 
 
+export const NovaPoshtaSettingsScalarFieldEnum = {
+  id: 'id',
+  isSingleton: 'isSingleton',
+  apiKeyEncrypted: 'apiKeyEncrypted',
+  apiKeyLast4: 'apiKeyLast4',
+  senderRef: 'senderRef',
+  senderName: 'senderName',
+  contactRef: 'contactRef',
+  contactName: 'contactName',
+  contactPhone: 'contactPhone',
+  cityRef: 'cityRef',
+  cityName: 'cityName',
+  warehouseRef: 'warehouseRef',
+  warehouseName: 'warehouseName',
+  payerType: 'payerType',
+  paymentMethod: 'paymentMethod',
+  updatedAt: 'updatedAt'
+} as const
+
+export type NovaPoshtaSettingsScalarFieldEnum = (typeof NovaPoshtaSettingsScalarFieldEnum)[keyof typeof NovaPoshtaSettingsScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3474,6 +3571,7 @@ export type GlobalOmitConfig = {
   descriptionSuggestion?: Prisma.DescriptionSuggestionOmit
   auditLog?: Prisma.AuditLogOmit
   claim?: Prisma.ClaimOmit
+  novaPoshtaSettings?: Prisma.NovaPoshtaSettingsOmit
 }
 
 /* Types for Logging */
