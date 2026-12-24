@@ -4,11 +4,12 @@ import type { Prisma } from '@/generated/prisma/client';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { formatJourneyNumber } from '@/lib/utils/journey-number';
+import { hasLatin, suggestCyrillicName } from '@/lib/utils/latin-name';
 import { getNbuEurRate } from '@/lib/utils/nbu-rate';
 import {
   npErrorText, saveInternetDocument, saveRecipient, saveRecipientAddress, type NpDocumentInput,
 } from './client';
-import { resolveStreet, resolveWarehouse, type NpSettlement } from './resolve';
+import { parseBuilding, resolveStreet, resolveWarehouse, type NpOption } from './resolve';
 import { loadNpSettings, npSettingsApiKey, npSettingsProblem } from './settings';
 
 /**
@@ -30,13 +31,32 @@ const DEFAULT_DESCRIPTION = 'Побутові речі';
 
 export interface TtnRow { label: string; value: string }
 
+/** Адреса й ПІБ, уточнені Працівником біля кнопки (в посилці їх так не записано). */
+export interface TtnAddress { choice?: string; city?: string; warehouse?: string; street?: string; building?: string; flat?: string; lastName?: string; firstName?: string }
+
+const ADDRESS_KEYS = ['choice', 'city', 'warehouse', 'street', 'building', 'flat', 'lastName', 'firstName'] as const;
+export function readTtnAddress(get: (key: string) => unknown): TtnAddress {
+  const out: TtnAddress = {};
+  for (const k of ADDRESS_KEYS) {
+    const v = get(k);
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim().slice(0, 200);
+  }
+  return out;
+}
+
 export interface TtnPlan {
+  /** Чи знайдено адресу в довіднику НП; ні — Працівник уточнює її біля кнопки. */
+  addressFound: boolean;
+  /** Адреса, за якою шукали, — для полів уточнення (null — уточнювати нічого). */
+  address: { method: 'warehouse' | 'street'; city: string; warehouse: string; street: string; building: string; flat: string } | null;
+  /** ПІБ у посилці латиницею — запис кирилицею для накладної (пропозиція або вже підтверджений). */
+  name: { lastName: string; firstName: string } | null;
   /** Дані накладної для показу біля кнопки. */
   rows: TtnRow[];
   /** Чого бракує (порожньо — можна створювати). */
   problems: string[];
-  /** Кілька населених пунктів з однаковою назвою — Працівник вибирає. */
-  settlementOptions: NpSettlement[];
+  /** Кілька однакових населених пунктів або вулиць — Працівник вибирає. */
+  options: NpOption[];
   /** Кабінет НП ще не підключено (ключ вводить Суперадмін). */
   notConfigured: boolean;
 }
@@ -89,17 +109,28 @@ function kyivToday(): string {
   return new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
 }
 
-async function prepare(p: TtnParcel, settlementRef?: string | null): Promise<PreparedTtn> {
+async function prepare(p: TtnParcel, input: TtnAddress): Promise<PreparedTtn> {
   const settings = await loadNpSettings();
   const settingsProblem = npSettingsProblem(settings);
   const problems: string[] = [];
-  let settlementOptions: NpSettlement[] = [];
+  let options: NpOption[] = [];
   const { receiver } = parcelParties(p);
   const addr = receiver.address;
 
   const phone = npPhone(receiver.phone);
   if (!phone) problems.push(`Телефон Отримувача «${receiver.phone}» — не український номер (+380…)`);
   if (!receiver.lastName.trim() || !receiver.firstName.trim()) problems.push('Не вказано прізвище або імʼя Отримувача');
+  // НП приймає ПІБ лише кирилицею; запис із латиниці підтверджує Працівник.
+  const latinName = hasLatin(receiver.lastName) || hasLatin(receiver.firstName);
+  const name = latinName ? {
+    lastName: input.lastName ?? suggestCyrillicName(receiver.lastName), firstName: input.firstName ?? suggestCyrillicName(receiver.firstName),
+  } : null;
+  if (name && (!input.lastName || !input.firstName || hasLatin(input.lastName) || hasLatin(input.firstName))) {
+    problems.push('Імʼя Отримувача записано латиницею, а Нова пошта приймає лише кирилицю — перевірте запис нижче і натисніть «Перевірити»');
+  }
+  const lastName = (name ?? receiver).lastName.trim();
+  const firstName = (name ?? receiver).firstName.trim();
+  const middleName = hasLatin(receiver.middleName) ? '' : receiver.middleName?.trim() ?? '';
 
   const places = Math.max(1, p.totalPlacesCount || p.places.length);
   const weight = Number(p.totalWeight) || p.places.reduce((s, pl) => s + (Number(pl.weight) || 0), 0);
@@ -123,20 +154,27 @@ async function prepare(p: TtnParcel, settlementRef?: string | null): Promise<Pre
   let cityRef = '';
   let serviceType: NpDocumentInput['ServiceType'] = 'WarehouseWarehouse';
   let targetLabel = '';
-  let cityLabel = addr?.city ?? '';
   const method = addr?.deliveryMethod ?? null;
-  if (!addr?.city) problems.push('Не вказано населений пункт Отримувача');
+  const city = input.city ?? addr?.city ?? '';
+  const parsed = parseBuilding(input.building ?? addr?.building, input.flat ?? (input.building ? '' : addr?.apartment));
+  const address: TtnPlan['address'] = method === 'pickup_point' ? null : {
+    method: method === 'address' ? 'street' : 'warehouse', city,
+    warehouse: input.warehouse ?? addr?.npWarehouseNum ?? addr?.npPoshtamatNum ?? '',
+    street: input.street ?? addr?.street ?? '', building: parsed.building, flat: parsed.flat,
+  };
+  let cityLabel = city;
+  if (!city) problems.push('Не вказано населений пункт Отримувача');
   else if (method === 'pickup_point') problems.push('Отримувач забирає посилку з пункту видачі — Нова пошта не потрібна');
   else {
     try {
       const r = method === 'address'
-        ? await resolveStreet(addr.city, addr.street, settlementRef)
-        : await resolveWarehouse(addr.city, addr.npWarehouseNum || addr.npPoshtamatNum, {
-            settlementRef, preferPostomat: method === 'np_poshtamat' || (!addr.npWarehouseNum && !!addr.npPoshtamatNum),
+        ? await resolveStreet(city, address?.street, input.choice)
+        : await resolveWarehouse(city, address?.warehouse, {
+            choice: input.choice, preferPostomat: method === 'np_poshtamat' || (!addr?.npWarehouseNum && !!addr?.npPoshtamatNum),
           });
       if (!r.ok) {
         problems.push(r.error);
-        settlementOptions = r.options ?? [];
+        options = r.options ?? [];
       } else {
         cityRef = r.value.settlement.cityRef;
         cityLabel = r.value.settlement.label;
@@ -149,9 +187,9 @@ async function prepare(p: TtnParcel, settlementRef?: string | null): Promise<Pre
           }
         } else {
           serviceType = 'WarehouseDoors';
-          targetLabel = `${r.value.street.StreetsType} ${r.value.street.Description}, ${addr.building ?? ''}${addr.apartment ? `, кв. ${addr.apartment}` : ''}`;
-          if (!addr.building?.trim()) problems.push('Не вказано номер будинку Отримувача');
-          target = { streetRef: r.value.street.Ref, building: addr.building?.trim() ?? '', flat: addr.apartment?.trim() ?? '' };
+          targetLabel = `${r.value.street.StreetsType} ${r.value.street.Description}, ${parsed.building}${parsed.flat ? `, кв. ${parsed.flat}` : ''}`;
+          if (!parsed.building) problems.push('Не вказано номер будинку Отримувача');
+          target = { streetRef: r.value.street.Ref, building: parsed.building, flat: parsed.flat };
         }
       }
     } catch (e) {
@@ -163,7 +201,7 @@ async function prepare(p: TtnParcel, settlementRef?: string | null): Promise<Pre
   const description = p.description?.trim() || DEFAULT_DESCRIPTION;
   const internalNo = p.journeyNumber != null ? formatJourneyNumber(p.journeyNumber) : '';
   const rows: TtnRow[] = [
-    { label: 'Одержувач', value: [receiver.lastName, receiver.firstName, receiver.middleName].filter(Boolean).join(' ') + `, ${receiver.phone}` },
+    { label: 'Одержувач', value: [lastName, firstName, middleName].filter(Boolean).join(' ') + `, ${receiver.phone}` },
     { label: 'Куди', value: [cityLabel, targetLabel].filter(Boolean).join(' — ') || '—' },
     { label: 'Опис', value: description },
     { label: 'Оголошена цінність', value: `${cost} грн` },
@@ -201,29 +239,30 @@ async function prepare(p: TtnParcel, settlementRef?: string | null): Promise<Pre
     }),
   };
   return {
-    rows, problems, settlementOptions, notConfigured: !!settingsProblem, doc, target,
+    rows, problems, options, address, name, addressFound: !!target && (method !== 'address' || !!parsed.building), notConfigured: !!settingsProblem, doc, target,
     recipient: phone ? {
-      firstName: receiver.firstName.trim(), lastName: receiver.lastName.trim(), middleName: receiver.middleName?.trim() ?? '', phone,
+      firstName, lastName, middleName, phone,
     } : null,
   };
 }
 
-export async function planTtn(parcelId: string, settlementRef?: string | null): Promise<TtnPlan | null> {
+export async function planTtn(parcelId: string, address: TtnAddress): Promise<TtnPlan | null> {
   const p = await prisma.parcel.findFirst({ where: { id: parcelId, deletedAt: null }, select: PARCEL_SELECT });
   if (!p) return null;
-  const { rows, problems, settlementOptions, notConfigured } = await prepare(p, settlementRef);
-  return { rows, problems, settlementOptions, notConfigured };
+  const { doc, recipient, target, ...plan } = await prepare(p, address);
+  void doc; void recipient; void target;
+  return plan;
 }
 
 export type CreateTtnResult =
   | { ok: true; ttn: string; estimatedDelivery: string | null; cost: number | null }
-  | { ok: false; status: number; error: string; settlementOptions?: NpSettlement[] };
+  | { ok: false; status: number; error: string };
 
 const LOG_ACTION = 'create_ttn';
 /** Скільки часу незавершена спроба не дає почати другу (подвійний клік, дві вкладки). */
 const PENDING_MS = 90_000;
 
-export async function createTtnForParcel(parcelId: string, userId: string, settlementRef?: string | null): Promise<CreateTtnResult> {
+export async function createTtnForParcel(parcelId: string, userId: string, address: TtnAddress): Promise<CreateTtnResult> {
   const p = await prisma.parcel.findFirst({ where: { id: parcelId, deletedAt: null }, select: PARCEL_SELECT });
   if (!p) return { ok: false, status: 404, error: 'Посилку не знайдено' };
   const reason = ttnNotAllowedReason(p);
@@ -234,9 +273,9 @@ export async function createTtnForParcel(parcelId: string, userId: string, settl
   if (settingsProblem || !apiKey) {
     return { ok: false, status: 409, error: `${settingsProblem}. Суперадмін вводить це в «Адміністрування → Нова пошта».` };
   }
-  const plan = await prepare(p, settlementRef);
+  const plan = await prepare(p, address);
   if (!plan.doc || !plan.recipient || !plan.target) {
-    return { ok: false, status: 422, error: plan.problems.join('; '), settlementOptions: plan.settlementOptions };
+    return { ok: false, status: 422, error: plan.problems.join('; ') };
   }
 
   // Друга накладна на ту саму посилку — зайва оплата, тож спробу «бронюємо» під блокуванням рядка.

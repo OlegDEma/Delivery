@@ -5,12 +5,17 @@ import Link from 'next/link';
 import { Loader2, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-interface Settlement { ref: string; label: string }
+interface Option { ref: string; label: string }
+type Address = Partial<Record<'choice' | 'city' | 'warehouse' | 'street' | 'building' | 'flat' | 'lastName' | 'firstName', string>>;
 interface Plan {
   rows: { label: string; value: string }[];
   problems: string[];
-  settlementOptions: Settlement[];
+  options: Option[];
+  addressFound: boolean;
+  address: { method: 'warehouse' | 'street'; city: string; warehouse: string; street: string; building: string; flat: string } | null;
+  name: { lastName: string; firstName: string } | null;
   notConfigured: boolean;
   canConfigure: boolean;
 }
@@ -29,28 +34,37 @@ export function NpTtnCreate({ parcelId, version, onCreated }: {
 }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [settlementRef, setSettlementRef] = useState('');
+  // Уточнена адреса: вибраний варіант і/або виправлені поля.
+  const [address, setAddress] = useState<Address>({});
+  const [form, setForm] = useState<Plan['address']>(null);
+  const [name, setName] = useState<Plan['name']>(null);
+  const [searching, setSearching] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
 
-  const load = useCallback(async (ref: string) => {
+  const load = useCallback(async (a: Address) => {
+    setSearching(true);
     try {
-      const res = await fetch(`/api/nova-poshta/ttn?parcelId=${parcelId}${ref ? `&settlementRef=${encodeURIComponent(ref)}` : ''}`);
+      const res = await fetch(`/api/nova-poshta/ttn?${new URLSearchParams({ parcelId, ...a })}`);
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) { setLoadError(data?.error || 'Не вдалося підготувати дані для Нової пошти'); return; }
       setLoadError('');
       setPlan((prev) => ({
         ...data,
-        // Варіанти міст лишаємо на екрані й після вибору — щоб можна було передумати.
-        settlementOptions: data.settlementOptions.length > 0 ? data.settlementOptions : (ref ? prev?.settlementOptions ?? [] : []),
+        // Варіанти лишаємо на екрані й після вибору — щоб можна було передумати.
+        options: data.options.length > 0 ? data.options : (a.choice ? prev?.options ?? [] : []),
       }));
+      setForm(data.address);
+      setName(data.name);
     } catch {
       setLoadError('Немає звʼязку з сервером');
+    } finally {
+      setSearching(false);
     }
   }, [parcelId]);
 
-  useEffect(() => { void load(settlementRef); }, [load, settlementRef, version]);
+  useEffect(() => { void load(address); }, [load, address, version]);
 
   async function create() {
     if (busy.current) return;
@@ -61,7 +75,7 @@ export function NpTtnCreate({ parcelId, version, onCreated }: {
       const res = await fetch('/api/nova-poshta/ttn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ parcelId, settlementRef: settlementRef || null }),
+        body: JSON.stringify({ parcelId, ...address }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ttn) {
@@ -78,14 +92,19 @@ export function NpTtnCreate({ parcelId, version, onCreated }: {
     }
   }
 
-  const blocked = !plan || plan.notConfigured || plan.problems.length > 0;
+  // Поля змінили, але «Перевірити» не натиснули: у накладну пішли б старі дані.
+  const addressChanged = !!form && !!plan?.address && (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k].trim() !== plan.address?.[k].trim());
+  const unsaved = addressChanged
+    || (!!name && !!plan?.name && (name.lastName.trim() !== plan.name.lastName.trim() || name.firstName.trim() !== plan.name.firstName.trim()));
+  const showAddress = !!form && !!plan && (!plan.addressFound || Object.keys(address).some((k) => !['choice', 'lastName', 'firstName'].includes(k)));
+  const blocked = !plan || searching || unsaved || plan.notConfigured || plan.problems.length > 0;
   return (
     <div className="mt-3 rounded-lg border border-red-200 bg-red-50/50 p-3 space-y-2">
       <div className="text-sm font-semibold">Відправити Новою поштою</div>
       {loadError && (
         <p className="text-sm text-red-700">
           {loadError}{' '}
-          <button type="button" className="underline" onClick={() => load(settlementRef)}>Спробувати ще раз</button>
+          <button type="button" className="underline" onClick={() => load(address)}>Спробувати ще раз</button>
         </p>
       )}
       {!plan && !loadError && <p className="text-sm text-gray-500">Готуємо дані накладної…</p>}
@@ -101,22 +120,64 @@ export function NpTtnCreate({ parcelId, version, onCreated }: {
           </dl>
           {plan.problems.length > 0 && (
             <div className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded px-2 py-1.5">
-              <div className="font-medium">Щоб створити ТТН, виправте в посилці:</div>
+              <div className="font-medium">Щоб створити ТТН, виправте:</div>
               <ul className="list-disc pl-5">{plan.problems.map((p) => <li key={p}>{p}</li>)}</ul>
             </div>
           )}
-          {plan.settlementOptions.length > 0 && (
+          {plan.options.length > 0 && (
             <label className="block text-sm">
-              <span className="text-gray-600">Населений пункт Отримувача</span>
+              <span className="text-gray-600">Адреса в довіднику Нової пошти</span>
               <select
-                value={settlementRef}
-                onChange={(e) => setSettlementRef(e.target.value)}
+                value={address.choice ?? ''}
+                onChange={(e) => setAddress((a) => {
+                  const { choice, ...rest } = a;
+                  void choice;
+                  return e.target.value ? { ...rest, choice: e.target.value } : rest;
+                })}
                 className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm"
               >
                 <option value="">— виберіть —</option>
-                {plan.settlementOptions.map((s) => <option key={s.ref} value={s.ref}>{s.label}</option>)}
+                {plan.options.map((s) => <option key={s.ref} value={s.ref}>{s.label}</option>)}
               </select>
             </label>
+          )}
+          {/* Адресу записано не так, як у довіднику НП, — уточнюємо тут, посилка не змінюється. */}
+          {(showAddress || name) && (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAddress((prev) => {
+                  // Адресу не чіпали — вибраний вище варіант лишається; змінили — шукаємо заново.
+                  const { lastName, firstName, ...same } = prev;
+                  void lastName; void firstName;
+                  const next: Address = !form || !addressChanged ? same : form.method === 'street'
+                    ? { city: form.city, street: form.street, building: form.building, flat: form.flat }
+                    : { city: form.city, warehouse: form.warehouse };
+                  return { ...next, ...(name ?? {}) };
+                });
+              }}
+            >
+              <div className="text-sm text-gray-600">Уточнити дані для накладної:</div>
+              {name && (
+                <div className="flex flex-wrap gap-2">
+                  <Input className="flex-1 min-w-36 bg-white" aria-label="Прізвище кирилицею" placeholder="Прізвище" value={name.lastName} onChange={(e) => setName({ ...name, lastName: e.target.value })} />
+                  <Input className="flex-1 min-w-36 bg-white" aria-label="Імʼя кирилицею" placeholder="Імʼя" value={name.firstName} onChange={(e) => setName({ ...name, firstName: e.target.value })} />
+                </div>
+              )}
+              {form && showAddress && <div className="flex flex-wrap gap-2">
+                <Input className="flex-1 min-w-36 bg-white" aria-label="Населений пункт для накладної" placeholder="Населений пункт" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+                {form.method === 'warehouse' ? (
+                  <Input className="w-32 bg-white" aria-label="Номер відділення для накладної" placeholder="№ відділення" value={form.warehouse} onChange={(e) => setForm({ ...form, warehouse: e.target.value })} />
+                ) : (<>
+                  <Input className="flex-1 min-w-36 bg-white" aria-label="Вулиця для накладної" placeholder="Вулиця" value={form.street} onChange={(e) => setForm({ ...form, street: e.target.value })} />
+                  <Input className="w-24 bg-white" aria-label="Будинок для накладної" placeholder="Будинок" value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} />
+                  <Input className="w-20 bg-white" aria-label="Квартира для накладної" placeholder="Кв." value={form.flat} onChange={(e) => setForm({ ...form, flat: e.target.value })} />
+                </>)}
+              </div>}
+              <Button type="submit" variant="outline" disabled={searching}>{searching ? 'Перевіряємо…' : 'Перевірити'}</Button>
+              {unsaved && <p className="text-sm text-amber-900">Дані змінено — натисніть «Перевірити».</p>}
+            </form>
           )}
           {plan.notConfigured && (
             <p className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded px-2 py-1.5">

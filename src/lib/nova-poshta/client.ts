@@ -23,6 +23,25 @@ function getApiKey(): string {
   return key;
 }
 
+/**
+ * НП губить частину одночасних НОВИХ з'єднань (відповідь тоді йде 3–20 с замість 0,3 с), тож
+ * довідники питаємо не більше ніж у 3 потоки, а загублену спробу швидко повторюємо.
+ */
+const MAX_DIRECTORY_CALLS = 3;
+let directoryCalls = 0;
+const directoryQueue: (() => void)[] = [];
+async function inDirectoryQueue<T>(run: () => Promise<T>): Promise<T> {
+  if (directoryCalls >= MAX_DIRECTORY_CALLS) await new Promise<void>((resolve) => directoryQueue.push(resolve));
+  else directoryCalls++;
+  try {
+    return await run();
+  } finally {
+    // Місце переходить наступному в черзі; черга порожня — звільняється.
+    const next = directoryQueue.shift();
+    if (next) next(); else directoryCalls--;
+  }
+}
+
 export async function npCall<T = unknown>(
   modelName: string,
   calledMethod: string,
@@ -37,12 +56,17 @@ export async function npCall<T = unknown>(
     methodProperties,
   };
 
-  const res = await fetch(NP_API_URL, {
+  const send = (timeoutMs: number) => fetch(NP_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
+  // Довідники лише читаємо — обрив зв'язку повторюємо. Запити з ключем (створення
+  // накладної) НЕ повторюємо ніколи: перша спроба могла пройти, і накладних стало б дві.
+  const res = options.keyOptional
+    ? await inDirectoryQueue(() => send(2_500).catch(() => send(4_000)).catch(() => send(12_000)))
+    : await send(25_000);
 
   if (!res.ok) {
     throw new Error(`Nova Poshta API error: ${res.status}`);

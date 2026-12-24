@@ -113,7 +113,7 @@ export async function PATCH(request: NextRequest) {
     const city = str('cityName');
     const number = str('warehouseNumber');
     if (city && number) {
-      const w = await resolveWarehouse(city, number, { settlementRef: str('settlementRef') });
+      const w = await resolveWarehouse(city, number, { choice: str('settlementRef') });
       if (!w.ok) return NextResponse.json({ error: w.error, settlementOptions: w.options ?? [] }, { status: 422 });
       Object.assign(data, {
         cityRef: w.value.settlement.cityRef, cityName: w.value.settlement.label,
