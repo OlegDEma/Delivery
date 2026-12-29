@@ -72,7 +72,7 @@ const importSchema = z.object({
     middleName: nullable(100),
     address: z.object({
       city: z.string().trim().min(1).max(200),
-      street: nullable(200), building: nullable(50), apartment: nullable(50), npWarehouseNum: nullable(50),
+      street: nullable(200), building: nullable(50), apartment: nullable(50), npWarehouseNum: nullable(50), landmark: nullable(300),
     }).nullish(),
   })).min(1).max(200),
 });

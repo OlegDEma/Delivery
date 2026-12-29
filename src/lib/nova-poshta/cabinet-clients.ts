@@ -15,6 +15,8 @@ export interface CabinetAddress {
   building: string | null;
   apartment: string | null;
   npWarehouseNum: string | null;
+  /** Уточнення з накладної: під'їзд, поверх — або вулиця пункту без номера. */
+  landmark: string | null;
 }
 
 export interface CabinetClient {
@@ -85,21 +87,31 @@ export async function loadRecipientPage(apiKey: string, groupRef: string, page: 
   return { items: data.map(contactToClient).filter((c): c is CabinetClient => c !== null), received: data.length, total };
 }
 
+const NP_POINT_RE = /^[^:№]*(?:відділення|поштомат|пункт)/i;
+/** «… вул. 5А кв. 2 (3 під'їзд)»: будинок — перше число після типу вулиці. */
+const STREET_TYPED_RE = /^(.*?(?:^|[\s(])(?:вул|просп|пров|бульв|б-р|пл|площа|шосе|наб|мікрорайон|проїзд|узвіз|тупик|майдан)(?:\.|(?=\s|,))),?\s*(\d[^\s,]*)(.*)$/i;
+/** Без типу вулиці («Тестова 12», «Тестова вул., Село, 5») — перше число після назви. */
+const STREET_PLAIN_RE = /^(.*?\p{L}[^\d]*?)[\s,]+(\d[^\s,]*)(.*)$/u;
+const FLAT_RE = /^[\s,]*(?:буд\.?\s*)?(?:кв|оф)\.?\s*([^\s,]+)(.*)$/i;
+
 /**
- * «Відділення №9: вул. …», «Поштомат "Нова Пошта" №1234: …», «Пункт приймання-видачі (…) №5» →
- * номер; інакше це адреса кур'єрської доставки: «Тестова вул. буд. 5 кв. 2».
- * Поштомат, як і у формах програми, — це номер у полі «Номер складу».
+ * «Відділення №9 (до 30 кг): вул. …», «Поштомат "Нова Пошта" №1234: …» → номер (поштомат, як і у
+ * формах програми, — теж у полі «Номер складу»); інакше це адреса кур'єрської доставки.
  */
 export function waybillAddress(cityRaw: unknown, addressRaw: unknown): CabinetAddress | null {
   const city = text(cityRaw);
   if (!city) return null;
   const address = text(addressRaw);
-  const empty: CabinetAddress = { city, street: null, building: null, apartment: null, npWarehouseNum: null };
-  if (/^(?:поштове\s+)?(?:відділення|поштомат|пункт)/i.test(address)) {
-    return { ...empty, npWarehouseNum: address.match(/№\s*(\d+)/)?.[1] ?? null };
+  const empty: CabinetAddress = { city, street: null, building: null, apartment: null, npWarehouseNum: null, landmark: null };
+  if (NP_POINT_RE.test(address)) {
+    const number = address.match(/№\s*(\d+)/)?.[1] ?? null;
+    return { ...empty, npWarehouseNum: number, landmark: number ? null : address };
   }
-  const m = address.match(/^(.*?),?\s*(?:буд\.|д\.)\s*([^\s,]+)(?:.*?(?:кв\.|оф\.)\s*([^\s,]+))?/i);
-  return m ? { ...empty, street: m[1].trim() || null, building: m[2], apartment: m[3] ?? null } : { ...empty, street: address || null };
+  const m = address.match(STREET_TYPED_RE) ?? address.match(STREET_PLAIN_RE);
+  if (!m) return { ...empty, street: address || null };
+  const flat = m[3].match(FLAT_RE);
+  const rest = (flat ? flat[2] : m[3]).replace(/^[\s,()]+|[\s,()!]+$/g, '');
+  return { ...empty, street: m[1].replace(/[\s,]+$/, ''), building: m[2], apartment: flat?.[1] ?? null, landmark: rest || null };
 }
 
 export function waybillToClient(row: Row): CabinetWaybillClient | null {

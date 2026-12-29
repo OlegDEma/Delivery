@@ -33,7 +33,7 @@ function addressLine(c: Found): string {
   const a = c.address;
   if (!a) return '';
   if (a.npWarehouseNum) return `${a.city}, НП №${a.npWarehouseNum}`;
-  return [a.city, [a.street, a.building].filter(Boolean).join(' '), a.apartment && `кв. ${a.apartment}`].filter(Boolean).join(', ');
+  return [a.city, [a.street, a.building].filter(Boolean).join(' '), a.apartment && `кв. ${a.apartment}`, a.landmark].filter(Boolean).join(', ');
 }
 
 export function NpClientsImport() {
