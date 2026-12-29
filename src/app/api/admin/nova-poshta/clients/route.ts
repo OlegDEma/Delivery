@@ -51,29 +51,30 @@ export async function GET() {
     }
   };
 
-  const recipients = await ask('Counterparty', 'getCounterparties', { CounterpartyProperty: 'Recipient', Page: '1' });
-  const people = await Promise.all(recipients.data.slice(0, 3).map(async (c) => {
-    const [persons, addresses] = await Promise.all([
-      ask('Counterparty', 'getCounterpartyContactPersons', { Ref: c.Ref, Page: '1' }),
-      ask('Counterparty', 'getCounterpartyAddresses', { Ref: c.Ref, CounterpartyProperty: 'Recipient' }),
-    ]);
-    return {
-      persons: { ...persons.summary, fields: describe(persons.data) },
-      addresses: { ...addresses.summary, fields: describe(addresses.data) },
-    };
-  }));
+  /** НП відхиляє одночасні запити списку накладних («To many requests») — питаємо по одному. */
+  const askDocs = async (props: Record<string, unknown>) => {
+    let r = await ask('InternetDocument', 'getDocumentList', props);
+    for (let i = 0; i < 3 && r.summary.errors?.some((e) => /many requests/i.test(e)); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      r = await ask('InternetDocument', 'getDocumentList', props);
+    }
+    return r;
+  };
 
   const now = Date.now();
   const DAY = 86_400_000;
-  const windows = await Promise.all([0, 2, 3, 6, 12, 24].map(async (monthsBack) => {
+  const windows = [];
+  for (const monthsBack of [0, 3, 6, 12, 24, 36]) {
     const to = new Date(now - monthsBack * 30 * DAY);
     const from = new Date(to.getTime() - 30 * DAY);
-    const r = await ask('InternetDocument', 'getDocumentList', { DateTimeFrom: dmy(from), DateTimeTo: dmy(to), Page: '1', GetFullList: '0' });
-    return { monthsBack, ...r.summary, fields: monthsBack === 0 || monthsBack === 6 ? describe(r.data) : undefined };
-  }));
-  const year = await ask('InternetDocument', 'getDocumentList', { DateTimeFrom: dmy(new Date(now - 365 * DAY)), DateTimeTo: dmy(new Date(now)), Page: '1', GetFullList: '1' });
-
-  return NextResponse.json({
-    recipients: { ...recipients.summary, fields: describe(recipients.data) }, people, windows, fullYear: year.summary,
-  });
+    const r = await askDocs({ DateTimeFrom: dmy(from), DateTimeTo: dmy(to), Page: '1', GetFullList: '0' });
+    windows.push({
+      monthsBack, ...r.summary, fields: monthsBack === 0 ? describe(r.data) : undefined,
+      // Як записано адресу Отримувача: відділення, поштомат, пункт чи вулиця — лише кількості.
+      addressKinds: Object.fromEntries(['Відділення', 'Поштомат', 'Пункт', 'вул'].map((k) => [k, r.data.filter((d) =>
+        Object.entries(d).some(([f, v]) => /recipient/i.test(f) && /address/i.test(f) && typeof v === 'string' && v.includes(k))).length])),
+    });
+  }
+  const year = await askDocs({ DateTimeFrom: dmy(new Date(now - 365 * DAY)), DateTimeTo: dmy(new Date(now)), Page: '1', GetFullList: '1' });
+  return NextResponse.json({ windows, fullYear: year.summary });
 }
