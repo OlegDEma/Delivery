@@ -1,21 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient, createServiceClient } from '@/lib/supabase/server';
-import { prisma } from '@/lib/prisma';
+import { createServiceClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/validators/common';
+import { requireRole } from '@/lib/auth/guards';
+import { ROLES } from '@/lib/constants/roles';
 
 // POST /api/users/[id]/reset-password — super_admin only, returns new password
 export async function POST(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  if (!profile || profile.role !== 'super_admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireRole([ROLES.SUPER_ADMIN]);
+  if (!guard.ok) return guard.response;
 
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });

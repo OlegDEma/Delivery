@@ -21,6 +21,7 @@ import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
 import { ListSkeleton } from '@/components/shared/skeleton';
 import { EmptyState } from '@/components/shared/empty-state';
+import { pickFocusTripIds } from '@/lib/trips/focus-ids';
 
 interface Trip {
   id: string;
@@ -118,53 +119,6 @@ export default function TripsPage() {
   }
 
   useEffect(() => { fetchTrips(); }, []);
-
-  /**
-   * ТЗ docx 23.08.26: рейси підсвічуються і виділяються так само, як Поїздки —
-   * поточний/найближчий ОКРЕМО для кожної країни: 1) що триває зараз;
-   * 2) інакше найближчий майбутній; 3) інакше найсвіжіший минулий.
-   */
-  function pickFocusTripIds(list: Trip[]): Set<string> {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const t0 = today.getTime();
-    const day = (s: string | null | undefined) => {
-      if (!s) return null;
-      const d = new Date(s); d.setHours(0, 0, 0, 0);
-      return Number.isNaN(d.getTime()) ? null : d.getTime();
-    };
-    const byCountry = new Map<string, Trip[]>();
-    for (const t of list) {
-      const arr = byCountry.get(t.country) ?? [];
-      arr.push(t);
-      byCountry.set(t.country, arr);
-    }
-    const ids = new Set<string>();
-    for (const group of byCountry.values()) {
-      let picked: string | null = null;
-      for (const t of group) {
-        const dep = day(t.departureDate);
-        if (dep === null) continue;
-        const end = day(t.arrivalDate) ?? dep;
-        if (dep <= t0 && t0 <= end) { picked = t.id; break; }
-      }
-      if (!picked) {
-        let best = Infinity;
-        for (const t of group) {
-          const dep = day(t.departureDate);
-          if (dep !== null && dep >= t0 && dep < best) { best = dep; picked = t.id; }
-        }
-      }
-      if (!picked) {
-        let best = -Infinity;
-        for (const t of group) {
-          const dep = day(t.departureDate);
-          if (dep !== null && dep < t0 && dep > best) { best = dep; picked = t.id; }
-        }
-      }
-      if (picked) ids.add(picked);
-    }
-    return ids;
-  }
 
 
   function openEditTrip(trip: Trip) {

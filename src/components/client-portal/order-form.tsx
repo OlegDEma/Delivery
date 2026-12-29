@@ -547,13 +547,6 @@ export function OrderForm({ editId }: { editId?: string }) {
     }
   }
 
-  function handleCollectionDateChange(dateStr: string) {
-    setCollectionDate(dateStr);
-    if (collectionMethod === 'courier_pickup') {
-      validateCollectionDate(dateStr);
-    }
-  }
-
   function addPlace() {
     if (places.length >= 10) return;
     setPlaces([...places, emptyPlace()]);
@@ -780,7 +773,6 @@ export function OrderForm({ editId }: { editId?: string }) {
 
   const DIRECTION_LABELS: Record<string, string> = { eu_to_ua: 'З Європи в Україну', ua_to_eu: 'З України в Європу' };
   const COUNTRY_LABELS: Record<string, string> = { NL: 'Нідерланди', AT: 'Австрія', DE: 'Німеччина', UA: 'Україна' };
-  const COLLECTION_METHOD_LABELS: Record<string, string> = { collection_point: 'Пункт збору', courier_pickup: "Виклик кур'єра" };
   // ТЗ (docx 14.05.26 §b): «Спосіб доставки» Отримувача = рівно 3 опції як у
   // Працівника: Адресна доставка / Пошта / Пункт видачі (без «Поштомату»).
   const DELIVERY_METHOD_LABELS: Record<string, string> = { address: 'Адресна доставка', np_warehouse: 'Пошта', pickup_point: 'Пункт видачі' };

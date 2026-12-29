@@ -44,15 +44,6 @@ export const PAYMENT_ACCEPT_ROLES: Role[] = [
   ROLES.DRIVER_COURIER,
 ];
 
-/** Can see client database & create/edit parcels */
-export const OPERATIONS_ROLES: Role[] = [
-  ROLES.SUPER_ADMIN,
-  ROLES.ADMIN,
-  ROLES.CASHIER,
-  ROLES.WAREHOUSE_WORKER,
-  ROLES.DRIVER_COURIER,
-];
-
 /** Can VIEW trips, journeys, routes (мутації — див. JOURNEY_TRIP_MUTATION_ROLES) */
 export const LOGISTICS_ROLES: Role[] = [
   ROLES.SUPER_ADMIN,
@@ -66,13 +57,3 @@ export const LOGISTICS_ROLES: Role[] = [
  * Перегляд лишається за LOGISTICS_ROLES.
  */
 export const JOURNEY_TRIP_MUTATION_ROLES: Role[] = [ROLES.SUPER_ADMIN];
-
-/** Warehouse operations */
-export const WAREHOUSE_ROLES: Role[] = [
-  ROLES.SUPER_ADMIN,
-  ROLES.ADMIN,
-  ROLES.WAREHOUSE_WORKER,
-];
-
-// Legacy compat
-export const WORKER_ROLES: Role[] = STAFF_ROLES;

@@ -133,12 +133,15 @@ export async function POST(request: NextRequest) {
       where: { id: { in: parcelIds }, tripId: { in: journeyTripIds } },
       select: { id: true, tripId: true, direction: true, receiverAddressId: true, senderAddressId: true },
     });
+    // ТЗ docx 27.12.26 (п.4): що вже є в листі — одним запитом, а не окремим на кожну посилку.
+    const inSheet = new Set(
+      (await prisma.routeTask.findMany({
+        where: { routeSheetId, parcelId: { in: parcels.map((p) => p.id) } },
+        select: { tripId: true, parcelId: true },
+      })).map((t) => `${t.tripId}:${t.parcelId}`),
+    );
     for (const p of parcels) {
-      if (!p.tripId) continue;
-      const exists = await prisma.routeTask.findFirst({
-        where: { tripId: p.tripId, parcelId: p.id, routeSheetId }, select: { id: true },
-      });
-      if (exists) continue;
+      if (!p.tripId || inSheet.has(`${p.tripId}:${p.id}`)) continue;
       const taskType = p.direction === 'eu_to_ua' ? 'pickup' : 'delivery';
       const addressId = p.direction === 'eu_to_ua' ? p.senderAddressId : p.receiverAddressId;
       await prisma.routeTask.create({

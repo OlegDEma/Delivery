@@ -3,9 +3,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { STATUS_LABELS, type ParcelStatusType } from '@/lib/constants/statuses';
+import { Card, CardContent } from '@/components/ui/card';
+import { type ParcelStatusType } from '@/lib/constants/statuses';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { parcelParties } from '@/lib/parcels/party-snapshot';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';

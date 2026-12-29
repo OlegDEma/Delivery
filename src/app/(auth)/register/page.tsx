@@ -18,7 +18,6 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState('+');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
   const router = useRouter();
 
   async function handleSubmit(e: React.FormEvent) {
@@ -101,7 +100,6 @@ export default function RegisterPage() {
             defaultCountry="UA"
           />
           {error && <p className="text-sm text-red-600">{error}</p>}
-          {success && <p className="text-sm text-green-600">Реєстрація успішна!</p>}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? 'Реєстрація...' : 'Зареєструватися'}
           </Button>

@@ -113,7 +113,6 @@ export async function ensureJourneyNumbersWhere(where: Prisma.ParcelWhereInput):
   for (const j of journeyIds) await ensureJourneyNumbers(j);
 }
 
-export { formatJourneyNumber } from '@/lib/utils/journey-number';
 
 /**
  * Єдина точка зміни рейсу посилки (перенесення, видалення з рейсу, прив'язка).

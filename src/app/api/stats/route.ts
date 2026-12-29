@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
+import { requireStaff } from '@/lib/auth/guards';
 import { startOfKyivToday } from '@/lib/utils/tz';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 import { autoAdvanceTrips } from '@/lib/services/trip-status';
+import type { ParcelStatus } from '@/generated/prisma/enums';
 
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const guard = await requireStaff();
+  if (!guard.ok) return guard.response;
+  const user = { id: guard.user.userId };
   // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
   await autoAdvanceTrips();
 
@@ -19,8 +20,7 @@ export async function GET() {
 
   // ТЗ docx 08.08.26: для Водія вся статистика — по його найближчій/текучій поїздці,
   // а «Найближчі рейси» = обидва рейси саме цієї поїздки.
-  const profile = await prisma.profile.findUnique({ where: { id: user.id }, select: { role: true } });
-  if (profile?.role === 'driver_courier') {
+  if (guard.user.role === 'driver_courier') {
     const journey = await prisma.journey.findFirst({
       where: {
         status: { in: ['planned', 'in_progress'] },
@@ -65,26 +65,25 @@ export async function GET() {
     });
   }
 
+  // ТЗ docx 27.12.26 (п.4): лічильники за статусами — одним групуванням, а не чотирма запитами.
   const [
-    totalParcels,
+    byStatus,
     todayParcels,
-    atWarehouse,
-    inTransit,
-    delivered,
     totalClients,
     activeTrips,
-    unpaidCount,
+    unpaid,
     pendingOrders,
     upcomingTrip,
   ] = await Promise.all([
-    prisma.parcel.count({ where: { deletedAt: null } }),
+    prisma.parcel.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
     prisma.parcel.count({ where: { deletedAt: null, createdAt: { gte: today } } }),
-    prisma.parcel.count({ where: { deletedAt: null, status: { in: ['at_lviv_warehouse', 'at_eu_warehouse'] } } }),
-    prisma.parcel.count({ where: { deletedAt: null, status: { in: ['in_transit_to_ua', 'in_transit_to_eu'] } } }),
-    prisma.parcel.count({ where: { deletedAt: null, status: { in: ['delivered_ua', 'delivered_eu'] } } }),
     prisma.client.count({ where: { deletedAt: null } }),
     prisma.trip.count({ where: { status: { in: ['planned', 'in_progress'] } } }),
-    prisma.parcel.count({ where: { deletedAt: null, isPaid: false, totalCost: { gt: 0 }, status: { notIn: ['draft', 'returned'] } } }),
+    prisma.parcel.aggregate({
+      where: { deletedAt: null, isPaid: false, totalCost: { gt: 0 }, status: { notIn: ['draft', 'returned'] } },
+      _count: { _all: true },
+      _sum: { totalCost: true },
+    }),
     prisma.parcel.count({ where: { deletedAt: null, status: 'draft', createdSource: { in: ['client_web', 'client_telegram'] } } }),
     prisma.trip.findFirst({
       where: { status: 'planned', departureDate: { gte: today } },
@@ -93,11 +92,8 @@ export async function GET() {
     }),
   ]);
 
-  // Unpaid total
-  const unpaidTotal = await prisma.parcel.aggregate({
-    where: { deletedAt: null, isPaid: false, totalCost: { gt: 0 }, status: { notIn: ['draft', 'returned'] } },
-    _sum: { totalCost: true },
-  });
+  const countOf = (...statuses: ParcelStatus[]) =>
+    byStatus.reduce((n, g) => (statuses.length === 0 || statuses.includes(g.status) ? n + g._count._all : n), 0);
 
   // Recent activity (status changes)
   const recentActivity = await prisma.parcelStatusHistory.findMany({
@@ -132,15 +128,15 @@ export async function GET() {
   });
 
   return NextResponse.json({
-    totalParcels,
+    totalParcels: countOf(),
     todayParcels,
-    atWarehouse,
-    inTransit,
-    delivered,
+    atWarehouse: countOf('at_lviv_warehouse', 'at_eu_warehouse'),
+    inTransit: countOf('in_transit_to_ua', 'in_transit_to_eu'),
+    delivered: countOf('delivered_ua', 'delivered_eu'),
     totalClients,
     activeTrips,
-    unpaidCount,
-    unpaidTotal: Number(unpaidTotal._sum.totalCost) || 0,
+    unpaidCount: unpaid._count._all,
+    unpaidTotal: Number(unpaid._sum.totalCost) || 0,
     pendingOrders,
     upcomingTrip,
     recentParcels,

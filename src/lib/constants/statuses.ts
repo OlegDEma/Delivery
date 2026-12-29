@@ -50,22 +50,3 @@ export const STATUS_COLORS: Record<ParcelStatusType, string> = {
   refused: 'bg-red-100 text-red-800',
   returned: 'bg-yellow-100 text-yellow-800',
 };
-
-// Valid status transitions
-export const STATUS_FLOW_EU_TO_UA: ParcelStatusType[] = [
-  'draft',
-  'at_collection_point',
-  'accepted_for_transport_to_ua',
-  'in_transit_to_ua',
-  'at_lviv_warehouse',
-  'at_nova_poshta',
-  'delivered_ua',
-];
-
-export const STATUS_FLOW_UA_TO_EU: ParcelStatusType[] = [
-  'draft',
-  'accepted_for_transport_to_eu',
-  'in_transit_to_eu',
-  'at_eu_warehouse',
-  'delivered_eu',
-];

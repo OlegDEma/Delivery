@@ -267,9 +267,3 @@ export const acceptPaymentSchema = z.object({
   currency: z.enum(['EUR', 'UAH']),
   description: z.string().trim().max(500).optional().nullable(),
 });
-
-/** POST /api/parcels/bulk-paid */
-export const bulkPaidSchema = z.object({
-  parcelIds: z.array(uuidSchema).min(1).max(500),
-  isPaid: z.boolean(),
-});

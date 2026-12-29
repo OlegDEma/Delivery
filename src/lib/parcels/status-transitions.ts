@@ -91,11 +91,3 @@ export function isAllowedTransition(
   if (from === to) return true;
   return (STATUS_TRANSITIONS[from] ?? []).includes(to);
 }
-
-/**
- * Список статусів доступних з поточного (для dropdown у UI).
- * Включає сам поточний як першу опцію (зручно для контрольованого select).
- */
-export function nextStatuses(from: ParcelStatusType): ParcelStatusType[] {
-  return [from, ...(STATUS_TRANSITIONS[from] ?? [])];
-}

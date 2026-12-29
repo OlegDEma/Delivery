@@ -190,14 +190,6 @@ export interface CostBreakdown {
   billableWeight: number;
 }
 
-/** Rounds a money amount to 2 decimals. */
-export function roundMoney(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  // Multiply-round-divide. Avoids floating-point display artifacts like
-  // 10.005 → 10.00 (which IEEE-754 may otherwise produce).
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
-
 /**
  * ТЗ docx 10.12.26 (п.5): «оплати — до цілих величин» за математичним правилом
  * (146,83 → 147; від ,5 — вгору). Кожна складова вартості — ціла, тож і «Всього» ціле.

@@ -31,10 +31,6 @@ export const COLLECTION_METHOD_HINTS_CLIENT: Record<CollectionMethod, string> = 
     'Клієнт передасть водію напряму у день рейсу',
 };
 
-/** @deprecated kept for callers still rendering staff-side hints. Use empty
- *  string for staff (ТЗ: «пояснення забрати»). */
-export const COLLECTION_METHOD_HINTS = COLLECTION_METHOD_HINTS_CLIENT;
-
 export const COLLECTION_METHOD_ICONS: Record<CollectionMethod, string> = {
   pickup_point: '🏢',
   courier_pickup: '🚐',

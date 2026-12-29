@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
+import { STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { formatDateTime } from '@/lib/utils/format';
 // ТЗ docx 10.12.26 (Різне, п.3): для Клієнта — статуси без напрямку («В дорозі», «Доставлено»).
 import { clientStatusLabel } from '@/lib/parcels/status-label';

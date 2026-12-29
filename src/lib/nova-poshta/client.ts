@@ -141,16 +141,6 @@ export async function getWarehouses(cityRef: string, findByString?: string, type
   }, { keyOptional: true });
 }
 
-/** Get streets for a city */
-export async function getStreets(cityRef: string, findByString?: string) {
-  return npCall<NPStreet>('AddressGeneral', 'getStreet', {
-    CityRef: cityRef,
-    ...(findByString && { FindByString: findByString }),
-    Limit: '20',
-    Page: '1',
-  }, { keyOptional: true });
-}
-
 // ============================================================
 // Document (TTN) methods
 // ============================================================

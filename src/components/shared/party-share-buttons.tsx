@@ -49,6 +49,19 @@ function deepLink(channel: Channel['key'], phone: string | null | undefined, bod
 }
 
 /**
+ * Які канали має сервер — однаково для всіх посилок, тож питаємо раз на вкладку (блоків
+ * на сторінці посилки два: Відправник і Отримувач). Після збою — спробуємо знову.
+ */
+let configuredChannels: Promise<Record<string, boolean>> | null = null;
+function loadConfiguredChannels(parcelId: string): Promise<Record<string, boolean>> {
+  configuredChannels ??= fetch(`/api/parcels/${parcelId}/send-confirmation`)
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then((d) => d?.configured ?? {})
+    .catch(() => { configuredChannels = null; return {}; });
+  return configuredChannels;
+}
+
+/**
  * Іконки WhatsApp/Viber/SMS біля сторони посилки.
  * ТЗ docx 23.08.26: якщо СЕРВЕРНОГО провайдера не підключено — не показуємо «у черзі»,
  * а відкриваємо сам застосунок із готовим текстом (як у ТЗ 11.08) і логуємо факт
@@ -62,10 +75,7 @@ export function PartyShareButtons({ parcelId, toParty, phone, message, onSent, c
   // Які канали має сервер (реальний провайдер) — визначає режим кнопки.
   useEffect(() => {
     let active = true;
-    fetch(`/api/parcels/${parcelId}/send-confirmation`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (active && d?.configured) setConfigured(d.configured); })
-      .catch(() => {});
+    loadConfiguredChannels(parcelId).then((c) => { if (active) setConfigured(c); });
     return () => { active = false; };
   }, [parcelId]);
 

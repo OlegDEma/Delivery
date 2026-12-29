@@ -1,23 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { writeAuditLog } from '@/lib/audit';
 import { isUuid } from '@/lib/validators/common';
+import { requireRole } from '@/lib/auth/guards';
+import { ROLES } from '@/lib/constants/roles';
 
 // PATCH /api/users/[id] — update user role or deactivate
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  if (!profile || profile.role !== 'super_admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireRole([ROLES.SUPER_ADMIN]);
+  if (!guard.ok) return guard.response;
 
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
@@ -27,8 +23,8 @@ export async function PATCH(
 
   // Safety: can't change own role or deactivate self — otherwise super_admin
   // can lock themselves out of the system
-  if (id === user.id) {
-    if (body.role !== undefined && body.role !== profile.role) {
+  if (id === guard.user.userId) {
+    if (body.role !== undefined && body.role !== guard.user.role) {
       return NextResponse.json(
         { error: 'Не можна змінити свою роль — зверніться до іншого Суперадміна' },
         { status: 400 }
@@ -85,12 +81,12 @@ export async function PATCH(
         );
       }
       logger.audit('user.email_changed', {
-        actorEmail: profile.email, targetUserId: id,
+        actorEmail: guard.user.email, targetUserId: id,
         from: target.email, to: newEmail,
       });
       await writeAuditLog({
         event: 'user.email_changed',
-        actorId: user.id,
+        actorId: guard.user.userId,
         subjectId: id,
         subjectType: 'user',
         payload: { from: target.email, to: newEmail },
@@ -134,12 +130,12 @@ export async function PATCH(
 
   if (data.role !== undefined && previous && previous.role !== data.role) {
     logger.audit('user.role_changed', {
-      actorEmail: profile.email, targetUserId: id,
+      actorEmail: guard.user.email, targetUserId: id,
       from: previous.role, to: data.role,
     });
     await writeAuditLog({
       event: 'user.role_changed',
-      actorId: user.id,
+      actorId: guard.user.userId,
       subjectId: id,
       subjectType: 'user',
       payload: { from: previous.role, to: data.role },
@@ -148,7 +144,7 @@ export async function PATCH(
   if (data.isActive !== undefined && previous && previous.isActive !== data.isActive) {
     await writeAuditLog({
       event: data.isActive ? 'user.activated' : 'user.deactivated',
-      actorId: user.id,
+      actorId: guard.user.userId,
       subjectId: id,
       subjectType: 'user',
       payload: {},
@@ -163,20 +159,14 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  if (!profile || profile.role !== 'super_admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireRole([ROLES.SUPER_ADMIN]);
+  if (!guard.ok) return guard.response;
 
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
 
   // Can't delete self
-  if (id === user.id) {
+  if (id === guard.user.userId) {
     return NextResponse.json({ error: 'Не можна видалити свій акаунт' }, { status: 400 });
   }
 
@@ -196,11 +186,11 @@ export async function DELETE(
   await prisma.profile.delete({ where: { id } });
 
   logger.audit('user.deleted', {
-    actorEmail: profile.email, targetUserId: id, targetEmail: target?.email,
+    actorEmail: guard.user.email, targetUserId: id, targetEmail: target?.email,
   });
   await writeAuditLog({
     event: 'user.deleted',
-    actorId: user.id,
+    actorId: guard.user.userId,
     subjectId: id,
     subjectType: 'user',
     payload: target ? { email: target.email, role: target.role } : {},

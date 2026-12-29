@@ -9,8 +9,6 @@ export const countrySchema = z.enum(['UA', 'NL', 'AT', 'DE']);
 
 export const directionSchema = z.enum(['eu_to_ua', 'ua_to_eu']);
 
-export const weightTypeSchema = z.enum(['actual', 'volumetric', 'average']);
-
 export const deliveryMethodSchema = z.enum(['address', 'np_warehouse', 'np_poshtamat', 'pickup_point']);
 
 export const payerSchema = z.enum(['sender', 'receiver']);
@@ -41,15 +39,6 @@ export const parcelStatusSchema = z.enum([
   'not_received',
   'refused',
   'returned',
-]);
-
-export const userRoleSchema = z.enum([
-  'super_admin',
-  'admin',
-  'cashier',
-  'warehouse_worker',
-  'driver_courier',
-  'client',
 ]);
 
 /** UUID v4-ish (Prisma generates v4). Use z.string().uuid() for strict. */

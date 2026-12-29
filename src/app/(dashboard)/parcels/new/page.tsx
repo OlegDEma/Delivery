@@ -18,7 +18,6 @@ import { PlacesEditor, usePlacesDraft } from '@/components/parcels/places-editor
 import { ParcelExtrasEditor, useParcelExtrasDraft } from '@/components/parcels/parcel-extras-editor';
 import { handleFlowEnter, focusFlowElement, focusInvalidField } from '@/lib/ui/focus-flow';
 import { FieldHint } from '@/components/shared/field-hint';
-import { CapitalizeInput } from '@/components/shared/capitalize-input';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { type TripOption } from '@/components/parcels/trip-selector';
 import { effectiveTripStatus } from '@/lib/trips/schedule';

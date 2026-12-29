@@ -39,14 +39,7 @@ export async function GET(
   // ТЗ docx 27.11.26: статуси рейсів/поїздок (і каскад на посилки) — автоматично за розкладом.
   await autoAdvanceTrips();
 
-  // ТЗ docx 11.10.26: номер посилки в поїздці (001…N) — добираємо перед показом.
-  // ТЗ docx 12.10.26: і для «Створеної» — номер з моменту прив'язки до рейсу.
-  const tripRef = await prisma.parcel.findUnique({ where: { id }, select: { tripId: true, journeyNumber: true } });
-  if (tripRef?.tripId && tripRef.journeyNumber == null) {
-    await ensureJourneyNumbersForTrip(tripRef.tripId);
-  }
-
-  const parcel = await prisma.parcel.findFirst({
+  const loadParcel = () => prisma.parcel.findFirst({
     where: { id, deletedAt: null },
     include: {
       sender: {
@@ -93,6 +86,14 @@ export async function GET(
       collectedBy: { select: { id: true, fullName: true } },
     },
   });
+
+  let parcel = await loadParcel();
+  // ТЗ docx 11.10.26: номер посилки в поїздці (001…N) — добираємо перед показом.
+  // ТЗ docx 12.10.26: і для «Створеної» — номер з моменту прив'язки до рейсу.
+  if (parcel?.tripId && parcel.journeyNumber == null) {
+    await ensureJourneyNumbersForTrip(parcel.tripId);
+    parcel = await loadParcel();
+  }
 
   if (!parcel) {
     return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });

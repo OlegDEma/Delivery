@@ -156,37 +156,6 @@ export function generateInternalNumber(
 }
 
 /**
- * Run `create` with a fresh ITN, retrying on Prisma unique-constraint errors.
- * The caller passes a factory that builds the ITN and performs the insert.
- *
- * Typical usage inside a prisma.$transaction:
- *   const parcel = await withItnRetry((itn) => tx.parcel.create({ data: { ...data, itn } }));
- */
-export async function withItnRetry<T>(
-  fn: (itn: string) => Promise<T>,
-  year: number,
-  sequentialNumber: number,
-  maxAttempts = 5
-): Promise<T> {
-  let lastError: unknown;
-  for (let i = 0; i < maxAttempts; i++) {
-    const itn = generateITN(year, sequentialNumber);
-    try {
-      return await fn(itn);
-    } catch (err) {
-      // Retry only on Prisma "Unique constraint failed" — rethrow anything else.
-      const e = err as { code?: string; meta?: { target?: string[] } };
-      if (e?.code === 'P2002' && (e.meta?.target?.includes('itn') ?? true)) {
-        lastError = err;
-        continue;
-      }
-      throw err;
-    }
-  }
-  throw lastError ?? new Error('ITN retry exhausted');
-}
-
-/**
  * ТЗ docx 04.11.26 (п.8): при додаванні/видаленні місць у формі редагування оновлюємо
  * частину «місця» внутрішнього номера (як у generateInternalNumber: одне місце — «1»,
  * кілька — «1/N»): «112 Wien 1, 04.11.2026» → «112 Wien 1/4, 04.11.2026». Порядковий

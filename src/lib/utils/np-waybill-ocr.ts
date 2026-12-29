@@ -1,3 +1,5 @@
+import { imageForOcr, loadTesseract } from '@/lib/utils/ocr-canvas';
+
 /**
  * ТЗ docx 18.11.26 («Щодо даних Відправника»): «При скануванні номера ТТН мають бути
  * відображені дані Відправника (номер телефону, Прізвище, Ім'я, місто), прив'язані саме до
@@ -96,38 +98,16 @@ export function parseNpSenderBlock(text: string): NpSenderFromLabel | null {
   return out;
 }
 
-type Tess = typeof import('tesseract.js');
-let tessPromise: Promise<Tess> | null = null;
-
-/** Кадр для OCR: довша сторона ~2200 px, відтінки сірого (текст наклейки дрібний). */
-function frameForOcr(bmp: ImageBitmap): HTMLCanvasElement {
-  const k = Math.min(2, 2200 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-    d[i] = d[i + 1] = d[i + 2] = y;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
 /**
  * Прочитати дані Відправника з фото/кадру наклейки НП. null — блоку «ВІДПРАВНИК» не видно
  * (камера дивилась лише на штрихкод) або текст не читається.
  */
 export async function recognizeNpSender(image: Blob): Promise<NpSenderFromLabel | null> {
-  const T = await (tessPromise ??= import('tesseract.js'));
+  const T = await loadTesseract();
   const bmp = await createImageBitmap(image);
   const worker = await T.createWorker('ukr', T.OEM.LSTM_ONLY);
   try {
-    const { data } = await worker.recognize(frameForOcr(bmp));
+    const { data } = await worker.recognize(imageForOcr(bmp, 2200, 2));
     return parseNpSenderBlock(data.text);
   } finally {
     bmp.close?.();
@@ -149,14 +129,14 @@ export interface LiveSenderOcr {
 }
 
 export async function createLiveSenderOcr(): Promise<LiveSenderOcr> {
-  const T = await (tessPromise ??= import('tesseract.js'));
+  const T = await loadTesseract();
   const worker = await T.createWorker('ukr', T.OEM.LSTM_ONLY);
   return {
     async recognize(video) {
       if (!video.videoWidth) return null;
       const bmp = await createImageBitmap(video);
       try {
-        const { data } = await worker.recognize(frameForOcr(bmp));
+        const { data } = await worker.recognize(imageForOcr(bmp, 2200, 2));
         return parseNpSenderBlock(data.text);
       } finally {
         bmp.close?.();

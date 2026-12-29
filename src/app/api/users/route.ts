@@ -1,28 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient, createServiceClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
-import { STAFF_ROLES } from '@/lib/constants/roles';
+import { requireRole } from '@/lib/auth/guards';
+import { ROLES, STAFF_ROLES } from '@/lib/constants/roles';
 import type { UserRole } from '@/generated/prisma/client';
 
 const VALID_ROLES: string[] = ['super_admin', 'admin', 'cashier', 'warehouse_worker', 'driver_courier', 'client'];
 
 // GET /api/users — list all users (admin only)
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  // Check role
-  const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
-  });
-
-  if (!profile || profile.role !== 'super_admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireRole([ROLES.SUPER_ADMIN]);
+  if (!guard.ok) return guard.response;
 
   // ТЗ docx 28.09.26: «У вкладці "Адміністрування/Користувачі" повинні бути лише
   // працівники — водії, адміни, менеджери». Клієнти живуть у «Адміністрування/Клієнти»
@@ -49,20 +37,8 @@ export async function GET(request: NextRequest) {
 
 // POST /api/users — create new user (admin only)
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
-  });
-
-  if (!profile || profile.role !== 'super_admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const guard = await requireRole([ROLES.SUPER_ADMIN]);
+  if (!guard.ok) return guard.response;
 
   let body;
   try { body = await request.json(); }

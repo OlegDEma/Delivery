@@ -66,17 +66,6 @@ export const COUNTRY_PHONE_CODES: Record<CountryCode, string> = {
   DE: '+49',
 };
 
-export const EU_COUNTRIES: CountryCode[] = ['NL', 'AT', 'DE'];
-
-// Short number ranges per trip
-export const SHORT_NUMBER_RANGES = {
-  NL: { start: 1, end: 100 },
-  VIENNA: { start: 101, end: 200 },
-  LINZ: { start: 201, end: 300 },
-  GEOGRAPHY: { start: 301, end: 500 },
-  EU_TO_UA: { start: 501, end: 1000 },
-} as const;
-
 /**
  * ТЗ docx 09.10.26 (Загальні зауваження, п.3): «Загальний напрямок звучить
  * „Україна-Європа“ або „Європа-Україна“. Але в конкретній посилці, де вказано

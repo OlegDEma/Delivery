@@ -38,16 +38,3 @@ export async function toEur(amount: number, fromCurrency: 'EUR' | 'UAH' | string
   // Non-UA currency we don't know — return as-is, log for visibility.
   return amount;
 }
-
-/**
- * Sync version: when caller already loaded the rate.
- */
-export function toEurSync(amount: number, fromCurrency: 'EUR' | 'UAH' | string, uahPerEur: number): number {
-  if (!Number.isFinite(amount) || amount <= 0) return 0;
-  if (fromCurrency === 'EUR' || !fromCurrency) return amount;
-  if (fromCurrency === 'UAH') {
-    if (!uahPerEur || !Number.isFinite(uahPerEur) || uahPerEur <= 0) return amount;
-    return amount / uahPerEur;
-  }
-  return amount;
-}

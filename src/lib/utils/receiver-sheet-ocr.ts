@@ -1,3 +1,5 @@
+import { imageForOcr, loadTesseract } from '@/lib/utils/ocr-canvas';
+
 /**
  * ТЗ docx 26.11.26 + відповідь клієнта 03.12.26 («Поки що зупинимося на скануванні (читанні/
  * розпізнаванні) друкованих літер. Додавай кнопку … у формі створення Отримувача — зразу справа
@@ -267,38 +269,16 @@ export function parseReceiverSheet(text: string, side: 'UA' | 'EU' | null = null
   return found >= 2 ? out : null;
 }
 
-type Tess = typeof import('tesseract.js');
-let tessPromise: Promise<Tess> | null = null;
-
-/** Фото для OCR: довша сторона ~2400 px, відтінки сірого. */
-function imageForOcr(bmp: ImageBitmap): HTMLCanvasElement {
-  const k = Math.min(1.5, 2400 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-    d[i] = d[i + 1] = d[i + 2] = y;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
 /** Фото листка → дані Отримувача (і сирий текст — для підказки, якщо не вдалось). */
 export async function recognizeReceiverSheet(
   image: Blob,
   side: 'UA' | 'EU' | null,
 ): Promise<{ data: ReceiverFromSheet | null; text: string }> {
-  const T = await (tessPromise ??= import('tesseract.js'));
+  const T = await loadTesseract();
   const bmp = await createImageBitmap(image);
   const worker = await T.createWorker(['ukr', 'eng'], T.OEM.LSTM_ONLY);
   try {
-    const { data } = await worker.recognize(imageForOcr(bmp));
+    const { data } = await worker.recognize(imageForOcr(bmp, 2400, 1.5));
     return { data: parseReceiverSheet(data.text, side), text: data.text };
   } finally {
     bmp.close?.();

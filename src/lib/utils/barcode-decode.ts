@@ -1,3 +1,5 @@
+import { loadTesseract, toGray } from '@/lib/utils/ocr-canvas';
+
 /**
  * ТЗ docx 09.10.26 (п.3): «При спробі розпізнати номер ТТН з допомогою камери телефону
  * успіху немає. Видає помилку. Треба вдосконалити процес розпізнавання номера ТТН
@@ -135,25 +137,10 @@ export function extractTtnFromText(text: string): string | null {
   return found.find((d) => /^(20|59)/.test(d)) ?? found[0] ?? null;
 }
 
-type Tess = typeof import('tesseract.js');
-let tessPromise: Promise<Tess> | null = null;
-
 /** Фото для OCR: довша сторона ~2000 px (цифри накладної — 20–40 px заввишки), відтінки сірого. */
 function drawForOcr(src: ImageBitmap, rotate: 0 | 90 | -90): HTMLCanvasElement {
   const k = 2000 / Math.max(src.width, src.height);
   return toGray(drawScaled(src, src.width, src.height, Math.round(src.width * k), rotate, 2));
-}
-
-function toGray(c: HTMLCanvasElement): HTMLCanvasElement {
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-    d[i] = d[i + 1] = d[i + 2] = y;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
 }
 
 /**
@@ -162,7 +149,7 @@ function toGray(c: HTMLCanvasElement): HTMLCanvasElement {
  * Порядок спроб: як є → розріджений текст → фото боком (±90°).
  */
 export async function recognizeTtnDigits(src: ImageBitmap): Promise<string | null> {
-  const T = await (tessPromise ??= import('tesseract.js'));
+  const T = await loadTesseract();
   const worker = await T.createWorker('eng', T.OEM.LSTM_ONLY);
   try {
     const attempts: { rotate: 0 | 90 | -90; psm: string }[] = [
@@ -238,7 +225,7 @@ export interface LiveTtnOcr {
 }
 
 export async function createLiveTtnOcr(): Promise<LiveTtnOcr> {
-  const T = await (tessPromise ??= import('tesseract.js'));
+  const T = await loadTesseract();
   const worker = await T.createWorker('eng', T.OEM.LSTM_ONLY);
   await worker.setParameters({ tessedit_char_whitelist: '0123456789 -' } as never);
   return {

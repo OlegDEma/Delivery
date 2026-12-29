@@ -15,7 +15,7 @@ import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { AddressEditor, type AddressEditorState } from '@/components/parcels/address-editor';
 import { COUNTRY_LABELS, type CountryCode } from '@/lib/constants/countries';
-import { STATUS_LABELS, STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
+import { STATUS_COLORS, type ParcelStatusType } from '@/lib/constants/statuses';
 import { formatDate, formatCurrency, formatDateTime } from '@/lib/utils/format';
 import { statusLabel } from '@/lib/parcels/status-label';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';

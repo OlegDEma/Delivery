@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { COUNTRY_SHORT_CODES, type CountryCode } from '@/lib/constants/countries';
 
 interface Trip {

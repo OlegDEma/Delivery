@@ -103,9 +103,15 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  const { data: { user } } = await supabase.auth.getUser();
-
   const isPublicPage = PUBLIC_PREFIXES.some(p => pathname.startsWith(p));
+
+  // ТЗ docx 27.12.26 (п.4): роль питаємо ОДНОЧАСНО з перевіркою входу, а не після неї — це
+  // пришвидшує кожен запит. Номер користувача з cookie — лише припущення: рішення нижче
+  // приймається за перевіреним getUser(), і роль беремо, тільки якщо номери збіглися.
+  const claimedId = isPublicPage ? null : await claimedUserId(supabase);
+  const claimedRole = claimedId ? getUserRole(supabase, claimedId).catch(() => null) : null;
+
+  const { data: { user } } = await supabase.auth.getUser();
 
   // 1. Not logged in & accessing protected route → /login
   if (!user && !isPublicPage) {
@@ -123,7 +129,9 @@ export async function updateSession(request: NextRequest) {
 
   // 3. Role-based route guard (only for authenticated, non-public requests)
   if (user && !isPublicPage) {
-    const role = await getUserRole(supabase, user.id);
+    // Порожня роль (деактивовано або збій запиту) — перепитуємо, перш ніж виводити з акаунта.
+    const role = (claimedId === user.id ? await claimedRole : null)
+      ?? await getUserRole(supabase, user.id);
     const isApi = pathname.startsWith('/api/');
 
     // Account deactivated (role returns null when is_active=false) — sign out
@@ -169,6 +177,22 @@ export async function updateSession(request: NextRequest) {
   }
 
   return supabaseResponse;
+}
+
+/** Номер користувача з токена в cookie — БЕЗ перевірки підпису (див. використання вище). */
+async function claimedUserId(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any
+): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  const payload = data?.session?.access_token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const { sub } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof sub === 'string' ? sub : null;
+  } catch {
+    return null;
+  }
 }
 
 async function getUserRole(

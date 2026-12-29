@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth/guards';
 import { ADMIN_ROLES } from '@/lib/constants/roles';
+import { Prisma } from '@/generated/prisma/client';
 
 export async function GET() {
   const guard = await requireRole(ADMIN_ROLES);
@@ -12,24 +13,34 @@ export async function GET() {
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
 
-  // This month vs last month
-  const [thisMonthParcels, lastMonthParcels, thisMonthRevenue, lastMonthRevenue, thisMonthClients, lastMonthClients, thisMonthWeight, lastMonthWeight] = await Promise.all([
-    prisma.parcel.count({ where: { deletedAt: null, createdAt: { gte: thisMonthStart } } }),
-    prisma.parcel.count({ where: { deletedAt: null, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } } }),
-    prisma.parcel.aggregate({ where: { deletedAt: null, createdAt: { gte: thisMonthStart }, isPaid: true }, _sum: { totalCost: true } }),
-    prisma.parcel.aggregate({ where: { deletedAt: null, createdAt: { gte: lastMonthStart, lte: lastMonthEnd }, isPaid: true }, _sum: { totalCost: true } }),
+  // ТЗ docx 27.12.26 (п.4): усі посилки й так потрібні для «Топ клієнтів», тож порівняння
+  // місяців і динаміку рахуємо з них — замість 18 окремих запитів до бази.
+  const [allParcels, thisMonthClients, lastMonthClients] = await Promise.all([
+    prisma.parcel.findMany({
+      where: { deletedAt: null },
+      select: { senderId: true, receiverId: true, totalCost: true, totalWeight: true, createdAt: true, isPaid: true },
+    }),
     prisma.client.count({ where: { deletedAt: null, createdAt: { gte: thisMonthStart } } }),
     prisma.client.count({ where: { deletedAt: null, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } } }),
-    prisma.parcel.aggregate({ where: { deletedAt: null, createdAt: { gte: thisMonthStart } }, _sum: { totalWeight: true } }),
-    prisma.parcel.aggregate({ where: { deletedAt: null, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } }, _sum: { totalWeight: true } }),
   ]);
 
-  // Top clients (by number of parcels, all time)
-  const allParcels = await prisma.parcel.findMany({
-    where: { deletedAt: null },
-    select: { senderId: true, receiverId: true, totalCost: true, totalWeight: true },
-  });
+  /** Посилки, створені в періоді: кількість, оплачена сума, вага (Decimal — без похибок). */
+  function periodTotals(from: Date, to?: Date) {
+    let parcels = 0;
+    let revenue = new Prisma.Decimal(0);
+    let weight = new Prisma.Decimal(0);
+    for (const p of allParcels) {
+      if (p.createdAt < from || (to && p.createdAt > to)) continue;
+      parcels++;
+      if (p.isPaid && p.totalCost) revenue = revenue.plus(p.totalCost);
+      if (p.totalWeight) weight = weight.plus(p.totalWeight);
+    }
+    return { parcels, revenue: Number(revenue), weight: Number(weight) };
+  }
+  const thisMonth = periodTotals(thisMonthStart);
+  const lastMonth = periodTotals(lastMonthStart, lastMonthEnd);
 
+  // Top clients (by number of parcels, all time)
   const clientStats = new Map<string, { count: number; totalCost: number; totalWeight: number }>();
   for (const p of allParcels) {
     for (const cid of [p.senderId, p.receiverId]) {
@@ -98,34 +109,28 @@ export async function GET() {
   for (let i = 5; i >= 0; i--) {
     const mStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const mEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
-    const [count, revenueAgg] = await Promise.all([
-      prisma.parcel.count({ where: { deletedAt: null, createdAt: { gte: mStart, lte: mEnd } } }),
-      prisma.parcel.aggregate({
-        where: { deletedAt: null, createdAt: { gte: mStart, lte: mEnd }, isPaid: true },
-        _sum: { totalCost: true },
-      }),
-    ]);
+    const totals = periodTotals(mStart, mEnd);
     const ym = `${mStart.getFullYear()}-${String(mStart.getMonth() + 1).padStart(2, '0')}`;
     monthly.push({
       month: ym,
-      parcels: count,
-      revenue: Math.round((Number(revenueAgg._sum.totalCost) || 0) * 100) / 100,
+      parcels: totals.parcels,
+      revenue: Math.round(totals.revenue * 100) / 100,
     });
   }
 
   return NextResponse.json({
     comparison: {
       thisMonth: {
-        parcels: thisMonthParcels,
-        revenue: Number(thisMonthRevenue._sum.totalCost) || 0,
+        parcels: thisMonth.parcels,
+        revenue: thisMonth.revenue,
         clients: thisMonthClients,
-        weight: Number(thisMonthWeight._sum.totalWeight) || 0,
+        weight: thisMonth.weight,
       },
       lastMonth: {
-        parcels: lastMonthParcels,
-        revenue: Number(lastMonthRevenue._sum.totalCost) || 0,
+        parcels: lastMonth.parcels,
+        revenue: lastMonth.revenue,
         clients: lastMonthClients,
-        weight: Number(lastMonthWeight._sum.totalWeight) || 0,
+        weight: lastMonth.weight,
       },
     },
     topClients,

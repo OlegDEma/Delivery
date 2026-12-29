@@ -9,31 +9,6 @@ export function normalizePhone(phone: string): string {
 }
 
 /**
- * Format phone for display: ensure it starts with +
- */
-export function formatPhone(phone: string): string {
-  const digits = normalizePhone(phone);
-  if (!digits) return '';
-  return digits.startsWith('+') ? phone : `+${digits}`;
-}
-
-/**
- * Check if phone matches search query (works without country code).
- * Uses endsWith-style match for queries ≥4 digits to avoid matching
- * a country code or prefix in the middle of a number.
- * Shorter queries fall back to substring.
- */
-export function phoneMatchesQuery(phone: string, query: string): boolean {
-  const normalizedPhone = normalizePhone(phone);
-  const normalizedQuery = normalizePhone(query);
-  if (!normalizedQuery) return true;
-  if (normalizedQuery.length >= 4) {
-    return normalizedPhone.endsWith(normalizedQuery);
-  }
-  return normalizedPhone.includes(normalizedQuery);
-}
-
-/**
  * Detect country by phone prefix.
  * Limited to our supported countries (UA/NL/AT/DE) — anything else returns null.
  * Note: we check in order from longest to shortest prefix to avoid ambiguity

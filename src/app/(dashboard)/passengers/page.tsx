@@ -22,6 +22,7 @@ import { MinibusSeating } from '@/components/passengers/minibus-seating';
 import { PassengerShareButtons } from '@/components/passengers/passenger-share-buttons';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
+import { pickFocusTripIds } from '@/lib/trips/focus-ids';
 
 interface TripSummary {
   id: string;
@@ -65,52 +66,6 @@ interface TripDetail {
 
 
 const PASSENGER_COUNTRY_LABELS: Record<string, string> = { NL: 'Нідерланди', AT: 'Австрія', DE: 'Німеччина' };
-
-/**
- * ТЗ docx 23.08.26 (п.2): рейси у вкладці «Пасажири» підсвічуються так само, як
- * Поїздки — поточний/найближчий ОКРЕМО для кожної країни.
- */
-function pickFocusPassengerTripIds(list: TripSummary[]): Set<string> {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const t0 = today.getTime();
-  const day = (s: string | null) => {
-    if (!s) return null;
-    const d = new Date(s); d.setHours(0, 0, 0, 0);
-    return Number.isNaN(d.getTime()) ? null : d.getTime();
-  };
-  const byCountry = new Map<string, TripSummary[]>();
-  for (const t of list) {
-    const arr = byCountry.get(t.country) ?? [];
-    arr.push(t);
-    byCountry.set(t.country, arr);
-  }
-  const ids = new Set<string>();
-  for (const group of byCountry.values()) {
-    let picked: string | null = null;
-    for (const t of group) {
-      const dep = day(t.departureDate);
-      if (dep === null) continue;
-      const end = day(t.arrivalDate) ?? dep;
-      if (dep <= t0 && t0 <= end) { picked = t.id; break; }
-    }
-    if (!picked) {
-      let best = Infinity;
-      for (const t of group) {
-        const dep = day(t.departureDate);
-        if (dep !== null && dep >= t0 && dep < best) { best = dep; picked = t.id; }
-      }
-    }
-    if (!picked) {
-      let best = -Infinity;
-      for (const t of group) {
-        const dep = day(t.departureDate);
-        if (dep !== null && dep < t0 && dep > best) { best = dep; picked = t.id; }
-      }
-    }
-    if (picked) ids.add(picked);
-  }
-  return ids;
-}
 
 // useSearchParams() потребує Suspense-обгортки (інакше Next не зможе пререндерити сторінку).
 export default function PassengersPage() {
@@ -543,7 +498,7 @@ function PassengersContent() {
       && (!filterDateTo || String(t.departureDate).slice(0, 10) <= filterDateTo))
     .slice()
     .sort((a, b) => new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime());
-  const focusTripIds = pickFocusPassengerTripIds(filteredTrips);
+  const focusTripIds = pickFocusTripIds(filteredTrips);
   const filtersActive = !!(filterCountry || filterDirection || filterDateFrom || filterDateTo);
 
   return (
