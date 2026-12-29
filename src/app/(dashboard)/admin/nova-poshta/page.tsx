@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { NpClientsImport } from './clients-import';
 
 interface Sender { senderRef: string; senderName: string; contactRef: string; contactName: string; phone: string }
 interface Settings {
@@ -205,6 +206,8 @@ export default function NovaPoshtaSettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      {s.hasKey && !s.keyError && <NpClientsImport />}
 
       <ConfirmDialog
         open={confirmRemove}

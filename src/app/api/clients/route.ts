@@ -100,7 +100,9 @@ export async function GET(request: NextRequest) {
           select: { receiverAddressId: true },
         },
       },
-      orderBy: { updatedAt: 'desc' },
+      // ТЗ docx 27.12.26 (п.3): тисячі карток, перенесених із Нової пошти, — після клієнтів,
+      // з якими вже працюють у програмі, а не поверх них.
+      orderBy: [{ importedAt: { sort: 'desc', nulls: 'first' } }, { updatedAt: 'desc' }],
       skip,
       take: limit,
     }),
