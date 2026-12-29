@@ -13,8 +13,9 @@ import type { CabinetClient, CabinetPage, CabinetWaybillClient } from '@/lib/nov
 type Found = CabinetClient & Partial<CabinetWaybillClient> & { exists: boolean };
 
 const API = '/api/admin/nova-poshta/clients';
-const PAGE_SIZE = 100;
 const BATCH = 200;
+/** Запобіжник від нескінченного читання (сторінка — 100 записів). */
+const MAX_PAGES = 1000;
 const PREVIEW_STEP = 20;
 /** Накладні НП зберігає кілька місяців; йдемо назад, доки два місяці поспіль не стануть порожні. */
 const WINDOW_DAYS = 30;
@@ -61,13 +62,15 @@ export function NpClientsImport() {
     const byPhone = new Map<string, Found>();
     let skipped = 0;
 
-    // 1. Адресна книга: ПІБ і телефони за весь час.
+    // 1. Адресна книга: ПІБ і телефони за весь час. Читаємо до порожньої сторінки: «усього» НП
+    // занижує (писала 4950, а записів було майже 13 тисяч), і неповні сторінки трапляються посередині.
     setProgress('Читаю адресну книгу…');
     const { groups } = await request<{ groups: string[] }>(API);
     let read = 0;
     for (const group of groups) {
-      for (let page = 1; ; page++) {
+      for (let page = 1; page <= MAX_PAGES; page++) {
         const r = await request<CabinetPage<Found>>(`${API}?${new URLSearchParams({ group, page: String(page) })}`);
+        if (r.received === 0) break;
         read += r.received;
         skipped += r.received - r.items.length;
         for (const c of r.items) {
@@ -75,8 +78,7 @@ export function NpClientsImport() {
           // Один телефон записаний кілька разів — лишаємо запис із прізвищем.
           if (!prev || (!prev.lastName && c.lastName)) byPhone.set(c.phone, c);
         }
-        setProgress(`Читаю адресну книгу: ${read}${r.total > PAGE_SIZE ? ` з ${r.total}` : ''}`);
-        if (r.received === 0 || page * PAGE_SIZE >= r.total) break;
+        setProgress(`Читаю адресну книгу: ${read}`);
       }
     }
 
@@ -88,8 +90,9 @@ export function NpClientsImport() {
       const from = new Date(to);
       from.setDate(from.getDate() - WINDOW_DAYS);
       let count = 0;
-      for (let page = 1; ; page++) {
+      for (let page = 1; page <= MAX_PAGES; page++) {
         const r = await request<CabinetPage<Found>>(`${API}?${new URLSearchParams({ from: dmy(from), to: dmy(to), page: String(page) })}`);
+        if (r.received === 0) break;
         count += r.received;
         docs += r.received;
         for (const c of r.items) {
@@ -102,7 +105,6 @@ export function NpClientsImport() {
           }
         }
         setProgress(`Читаю адреси з накладних: ${docs}`);
-        if (r.received === 0 || page * PAGE_SIZE >= r.total) break;
       }
       emptyWindows = count === 0 ? emptyWindows + 1 : 0;
       to.setTime(from.getTime());

@@ -29,18 +29,16 @@ export interface CabinetClient {
 /** Отримувач із накладної: та сама людина плюс адреса і дата (беремо адресу з найновішої). */
 export interface CabinetWaybillClient extends CabinetClient { address: CabinetAddress | null; date: string }
 
-export interface CabinetPage<T> { items: T[]; received: number; total: number }
+/** received === 0 — сторінки скінчилися (кількості «усього» від НП вірити не можна: вона занижена). */
+export interface CabinetPage<T> { items: T[]; received: number }
 
 const RETRY_DELAYS_MS = [1_500, 3_000, 6_000];
 
 /** Читання кабінету. НП відхиляє часті запити («To many requests») — чекаємо і повторюємо. */
-export async function readCabinet(apiKey: string, model: string, method: string, props: Row): Promise<{ data: Row[]; total: number }> {
+export async function readCabinet(apiKey: string, model: string, method: string, props: Row): Promise<Row[]> {
   for (let attempt = 0; ; attempt++) {
     const res = await npCall<Row>(model, method, props, { apiKey });
-    if (res.success) {
-      const data = Array.isArray(res.data) ? res.data : [];
-      return { data, total: Number(res.info?.totalCount) || data.length };
-    }
+    if (res.success) return Array.isArray(res.data) ? res.data : [];
     const busy = (res.errors ?? []).some((e) => /many requests/i.test(e));
     if (!busy || attempt >= RETRY_DELAYS_MS.length) throw new CabinetError(await npErrorText(res));
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
@@ -77,14 +75,14 @@ export function contactToClient(row: Row): CabinetClient | null {
 
 /** Групи Отримувачів кабінету: «Приватна особа» (тисячі людей) і організації. */
 export async function loadRecipientGroups(apiKey: string): Promise<string[]> {
-  const { data } = await readCabinet(apiKey, 'Counterparty', 'getCounterparties', { CounterpartyProperty: 'Recipient', Page: '1' });
+  const data = await readCabinet(apiKey, 'Counterparty', 'getCounterparties', { CounterpartyProperty: 'Recipient', Page: '1' });
   return data.map((r) => text(r.Ref)).filter(Boolean);
 }
 
 /** Сторінка адресної книги (НП віддає по 100 записів). */
 export async function loadRecipientPage(apiKey: string, groupRef: string, page: number): Promise<CabinetPage<CabinetClient>> {
-  const { data, total } = await readCabinet(apiKey, 'Counterparty', 'getCounterpartyContactPersons', { Ref: groupRef, Page: String(page) });
-  return { items: data.map(contactToClient).filter((c): c is CabinetClient => c !== null), received: data.length, total };
+  const data = await readCabinet(apiKey, 'Counterparty', 'getCounterpartyContactPersons', { Ref: groupRef, Page: String(page) });
+  return { items: data.map(contactToClient).filter((c): c is CabinetClient => c !== null), received: data.length };
 }
 
 const NP_POINT_RE = /^[^:№]*(?:відділення|поштомат|пункт)/i;
@@ -129,8 +127,8 @@ export function waybillToClient(row: Row): CabinetWaybillClient | null {
 
 /** Накладні за період (дд.мм.рррр, не більше трьох місяців — обмеження НП), по 100 на сторінку. */
 export async function loadWaybillPage(apiKey: string, from: string, to: string, page: number): Promise<CabinetPage<CabinetWaybillClient>> {
-  const { data, total } = await readCabinet(apiKey, 'InternetDocument', 'getDocumentList', {
+  const data = await readCabinet(apiKey, 'InternetDocument', 'getDocumentList', {
     DateTimeFrom: from, DateTimeTo: to, Page: String(page), GetFullList: '0',
   });
-  return { items: data.map(waybillToClient).filter((c): c is CabinetWaybillClient => c !== null), received: data.length, total };
+  return { items: data.map(waybillToClient).filter((c): c is CabinetWaybillClient => c !== null), received: data.length };
 }
