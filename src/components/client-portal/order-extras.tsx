@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, StickyNote } from 'lucide-react';
+import { NOTE_MAX, limitNoteInput } from '@/lib/constants/note';
 import { compressImageForUpload, PHOTO_TOO_LARGE_MESSAGE } from '@/lib/utils/image-compress';
 
 /**
@@ -16,9 +17,12 @@ import { compressImageForUpload, PHOTO_TOO_LARGE_MESSAGE } from '@/lib/utils/ima
 export function OrderExtras({
   orderId,
   photos: initialPhotos,
+  note: initialNote,
   onChanged,
 }: {
   orderId: string;
+  /** ТЗ docx 27.12.26 (п.2а): нотатка Клієнта — одна на посилку; є — кнопка її змінює. */
+  note?: string | null;
   photos?: string[];
   onChanged?: () => void;
 }) {
@@ -29,6 +33,8 @@ export function OrderExtras({
   const [noteDraft, setNoteDraft] = useState('');
   const [addingNote, setAddingNote] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
+  const currentNote = savedNote ?? initialNote ?? '';
   const [error, setError] = useState('');
 
   // Батько перечитав замовлення — беремо свіжий перелік фото (без ефекту, під час рендеру).
@@ -63,7 +69,7 @@ export function OrderExtras({
     }
   }
 
-  // ТЗ docx 26.10.26 (п.1): «Додати нотатку» — як у Працівника (запис в історії посилки).
+  // ТЗ docx 26.10.26 (п.1) / 27.12.26 (п.2а): одна нотатка — нова замінює попередню.
   async function addNote() {
     setAddingNote(true);
     setError('');
@@ -79,6 +85,7 @@ export function OrderExtras({
         return;
       }
       setNoteOpen(false);
+      setSavedNote(noteDraft.replace(/\s+/g, ' ').trim());
       setNoteDraft('');
       setNoteSaved(true);
       onChanged?.();
@@ -107,8 +114,8 @@ export function OrderExtras({
             onChange={(e) => { uploadPhoto(e.target.files?.[0]); e.target.value = ''; }}
           />
         </label>
-        <Button type="button" size="sm" variant="outline" onClick={() => { setNoteDraft(''); setNoteOpen(true); setNoteSaved(false); }}>
-          <StickyNote className="w-4 h-4 mr-1" /> Додати нотатку
+        <Button type="button" size="sm" variant="outline" onClick={() => { setNoteDraft(currentNote); setNoteOpen(true); setNoteSaved(false); }}>
+          <StickyNote className="w-4 h-4 mr-1" /> {currentNote ? 'Змінити нотатку' : 'Додати нотатку'}
         </Button>
       </div>
       {noteOpen && (
@@ -116,12 +123,12 @@ export function OrderExtras({
           <div className="text-xs text-gray-600">Нотатка до посилки</div>
           <input
             value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value.slice(0, 150))}
-            maxLength={150}
+            onChange={(e) => setNoteDraft(limitNoteInput(e.target.value, noteDraft))}
             placeholder="Напр. телефонуйте після 18:00"
             className="w-full border rounded-md px-3 py-1.5 text-sm bg-white"
             autoFocus
           />
+          <div className="text-[11px] text-gray-400 text-right">{noteDraft.length}/{NOTE_MAX}</div>
           <div className="flex gap-2">
             <Button type="button" size="sm" disabled={addingNote || !noteDraft.trim()} onClick={addNote}>
               {addingNote ? 'Збереження…' : 'Зберегти нотатку'}
@@ -130,7 +137,7 @@ export function OrderExtras({
           </div>
         </div>
       )}
-      {noteSaved && !noteOpen && <div className="text-sm text-green-700">Нотатку додано.</div>}
+      {noteSaved && !noteOpen && <div className="text-sm text-green-700">Нотатку збережено.</div>}
       {error && <div className="text-sm text-red-600">{error}</div>}
       {photos.length ? (
         <div className="flex gap-2 flex-wrap">

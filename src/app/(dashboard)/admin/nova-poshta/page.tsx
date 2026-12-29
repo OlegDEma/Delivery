@@ -13,6 +13,7 @@ interface Settings {
   hasKey: boolean;
   apiKeyLast4: string | null;
   contactRef: string | null;
+  contactPhone: string | null;
   cityName: string | null;
   warehouseName: string | null;
   payerType: string;
@@ -42,6 +43,7 @@ export default function NovaPoshtaSettingsPage() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [city, setCity] = useState('');
   const [warehouse, setWarehouse] = useState('');
+  const [phone, setPhone] = useState('');
   const [cityOptions, setCityOptions] = useState<{ ref: string; label: string }[]>([]);
 
   useEffect(() => {
@@ -159,6 +161,16 @@ export default function NovaPoshtaSettingsPage() {
                 ))}
               </select>
             </label>
+            {/* ТЗ docx 27.12.26 (коментар до 23.12.26): «номер телефону треба поміняти». */}
+            <div className="text-sm">
+              <div className="text-gray-600">Телефон Відправника в накладних</div>
+              <div className="font-medium">{s.contactPhone ? `+${s.contactPhone}` : 'не вказано'}</div>
+              <div className="flex gap-2 flex-wrap mt-2">
+                <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+380…" aria-label="Телефон Відправника" type="tel" inputMode="tel" className="flex-1 min-w-32" />
+                <Button variant="outline" disabled={saving || !phone.trim()} onClick={async () => { if (await save({ contactPhone: phone }, 'Телефон змінено')) setPhone(''); }}>Змінити</Button>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">Діє для нових ТТН. Якщо вибрати іншого Відправника, підставиться телефон із кабінету.</p>
+            </div>
             <div className="text-sm">
               <div className="text-gray-600">Звідки відправляєте</div>
               <div className="font-medium">{s.warehouseName ? `${s.cityName} — ${s.warehouseName}` : 'не вибрано'}</div>

@@ -228,6 +228,9 @@ model Client {
   organizationName String?    @map("organization_name")
   country          Country?
   notes            String?
+  /// Звідки перенесено картку («nova_poshta» — імпорт із Нової пошти); null — створено в програмі.
+  importSource     String?    @map("import_source") @db.VarChar(30)
+  importedAt       DateTime?  @map("imported_at") @db.Timestamptz
   createdById      String?    @map("created_by") @db.Uuid
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -471,6 +474,8 @@ model Parcel {
   /// from `insuranceCost > 0` so we can tell "checked but 0% rate" apart
   /// from "not checked at all" — important for receipts and audit.
   insuranceApplied      Boolean       @default(false) @map("insurance_applied")
+  /// ТЗ docx 27.12.26 (п.1): нарахований «Відсоток за оголошену вартість» (лише без страхування).
+  declaredValueCost     Decimal?      @default(0) @map("declared_value_cost") @db.Decimal(10, 2)
   addressDeliveryCost   Decimal?      @default(0) @map("address_delivery_cost") @db.Decimal(10, 2)
   /// Pickup-point hand-off fee (per ТЗ — окреме поле тарифу). 0/null when
   /// hand-off is not via pickup point.
@@ -655,9 +660,16 @@ model PricingConfig {
   /// При factualFrac = 0.0 поведінка ідентична `volumetric` (max).
   /// При factualFrac = 0.5 поведінка ідентична `average`.
   weightCustomFactualFraction Decimal @default(0.5) @map("weight_custom_factual_fraction") @db.Decimal(4, 3)
+  /// ТЗ docx 27.12.26 (п.1): «Мінімальна оголошена вартість», EUR — до неї включно «Відсоток за
+  /// оголошену вартість» не береться (на «Страхування» не впливає; назва колонки — історична).
   insuranceThreshold   Decimal     @default(20.00) @map("insurance_threshold") @db.Decimal(10, 2)
   insuranceRate        Decimal     @default(0.01) @map("insurance_rate") @db.Decimal(5, 4)
   insuranceEnabled     Boolean     @default(true) @map("insurance_enabled")
+  /// ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» (частка 0..1) — береться, коли
+  /// чекбокс «Страхування» НЕ відмічено і оголошена вартість понад мінімальну.
+  declaredValueRate    Decimal     @default(0) @map("declared_value_rate") @db.Decimal(5, 4)
+  /// Та сама мінімальна вартість у гривнях (для Україна→Європа): «до 20€ або до 1000 грн».
+  declaredValueMinUah  Decimal     @default(1000) @map("declared_value_min_uah") @db.Decimal(10, 2)
   packagingEnabled     Boolean     @default(true) @map("packaging_enabled")
   packagingPrices      Json?       @map("packaging_prices")
   /// Sum charged per each (full or partial) 10 kg when packaging checkbox is on.

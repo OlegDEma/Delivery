@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth/guards';
 import { isUuid } from '@/lib/validators/common';
 import { sendConfirmation, configuredChannels, type MessageChannel } from '@/lib/services/messaging';
 import { logger } from '@/lib/logger';
+import { CONFIRMATION_NOT_ACCEPTED_MESSAGE } from '@/lib/constants/confirmation';
 
 /**
  * POST /api/parcels/[id]/send-confirmation
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'PARCEL_NOT_FOUND') return NextResponse.json({ error: 'Посилку не знайдено' }, { status: 404 });
+    if (msg === 'PARCEL_NOT_ACCEPTED') return NextResponse.json({ error: CONFIRMATION_NOT_ACCEPTED_MESSAGE }, { status: 409 });
     if (msg === 'NO_PHONE_FOR_PARTY') return NextResponse.json({ error: 'У сторони не задано телефон' }, { status: 400 });
     logger.error('parcel.send_confirmation.failed', err, { parcelId: id });
     return NextResponse.json({ error: 'Помилка надсилання підтвердження' }, { status: 500 });

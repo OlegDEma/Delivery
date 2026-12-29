@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { CONFIRMATION_NOT_ACCEPTED_MESSAGE } from '@/lib/constants/confirmation';
 
 interface PartyShareButtonsProps {
   parcelId: string;
@@ -16,6 +17,8 @@ interface PartyShareButtonsProps {
   /** Викликається після відправки — щоб оновити історію «Надіслані підтвердження». */
   onSent?: () => void;
   className?: string;
+  /** ТЗ docx 27.12.26 (п.2в): посилка ще «Створена» — підтверджувати нічого, кнопки неактивні. */
+  notAccepted?: boolean;
 }
 
 const CHANNELS = [
@@ -51,7 +54,7 @@ function deepLink(channel: Channel['key'], phone: string | null | undefined, bod
  * а відкриваємо сам застосунок із готовим текстом (як у ТЗ 11.08) і логуємо факт
  * відправки, щоб на сайті було видно, що підтвердження вже надіслано.
  */
-export function PartyShareButtons({ parcelId, toParty, phone, message, onSent, className }: PartyShareButtonsProps) {
+export function PartyShareButtons({ parcelId, toParty, phone, message, onSent, className, notAccepted = false }: PartyShareButtonsProps) {
   const [pending, setPending] = useState<Channel | null>(null);
   const [sending, setSending] = useState(false);
   const [configured, setConfigured] = useState<Record<string, boolean>>({});
@@ -123,8 +126,9 @@ export function PartyShareButtons({ parcelId, toParty, phone, message, onSent, c
           key={c.key}
           type="button"
           onClick={() => setPending(c)}
-          title={`Надіслати підтвердження у ${c.title}`}
-          className={`text-[10px] font-bold ${c.color} border rounded px-1 py-0.5 leading-none`}
+          disabled={notAccepted}
+          title={notAccepted ? CONFIRMATION_NOT_ACCEPTED_MESSAGE : `Надіслати підтвердження у ${c.title}`}
+          className={`text-[10px] font-bold ${c.color} border rounded px-1 py-0.5 leading-none disabled:opacity-40 disabled:cursor-not-allowed`}
         >
           {c.label}
         </button>

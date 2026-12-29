@@ -17,8 +17,6 @@ interface CostCalculatorProps {
   declaredValueCurrency?: 'EUR' | 'UAH';
   /** Insurance opt-in checkbox state. */
   insurance?: boolean;
-  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», що ввімкнулась автоматично, знято. */
-  insuranceDeclined?: boolean;
   /** Packaging opt-in checkbox state. */
   needsPackaging: boolean;
   /** ТЗ docx 01.07.26: чекбокс «Доставка до порога будинку». */
@@ -51,20 +49,6 @@ interface CostCalculatorProps {
    * повертаємось до живої оцінки.
    */
   /**
-   * ТЗ docx 21.09.26 (п.4): сервер сам вмикає страхування, коли оголошена
-   * вартість понад поріг (для UA→EU — гривневий еквівалент за курсом НБУ).
-   * Повідомляємо про це форму, щоб чекбокс «Страхування» став увімкненим.
-   * ТЗ docx 23.12.26 (п.3): true — «понад поріг», незалежно від того, чи Клієнт
-   * після цього зняв галочку (insuranceDeclined).
-   */
-  onInsuranceAutoApplied?: (auto: boolean) => void;
-  /**
-   * ТЗ docx 08.10.26: поріг автострахування задається в Тарифах — віддаємо формі
-   * значення з тарифу напрямку, щоб підказка «до N € включно» не розходилась із
-   * розрахунком, коли адмін змінить поріг.
-   */
-  onInsuranceThreshold?: (thresholdEur: number) => void;
-  /**
    * ТЗ docx 10.12.26 (п.7, «Чому різні цифри?»): вартість посилки фіксується на момент
    * оформлення. Якщо тариф відтоді змінився, блок показує збережену суму (= «До оплати») і
    * пояснення; Працівнику з правом редагування — кнопка «Перерахувати за чинним тарифом».
@@ -73,6 +57,8 @@ interface CostCalculatorProps {
   saved?: {
     deliveryCost: number | string | null;
     insuranceCost: number | string | null;
+    /** ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» (без страхування). */
+    declaredValueCost?: number | string | null;
     packagingCost: number | string | null;
     doorstepCost: number | string | null;
     parcelMoneyCost: number | string | null;
@@ -97,12 +83,8 @@ interface CostBreakdown {
   minimumLabel: string | null;
   deliveryCost: number;
   insuranceCost: number;
-  /** ТЗ docx 21.09.26 (п.4): страхування ввімкнулось автоматично (понад 50 €). */
-  insuranceAutoApplied?: boolean;
-  /** ТЗ docx 23.12.26 (п.3): оголошена вартість понад поріг. */
-  insuranceAboveThreshold?: boolean;
-  /** ТЗ docx 08.10.26: поріг автострахування (EUR) з тарифу. */
-  insuranceThresholdEur?: number;
+  /** ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» (без страхування). */
+  declaredValueCost?: number;
   packagingCost: number;
   /** ТЗ docx 29.06.26: надбавка «Доставка до порога будинку». */
   doorstepCost: number;
@@ -180,7 +162,6 @@ export function CostCalculator(props: CostCalculatorProps) {
             declaredValue: props.declaredValue,
             declaredValueCurrency: props.declaredValueCurrency ?? 'EUR',
             insurance: props.insurance ?? false,
-            insuranceDeclined: props.insuranceDeclined ?? false,
             needsPackaging: props.needsPackaging,
             isDoorstepDelivery: props.isDoorstepDelivery ?? false,
             isAddressDelivery: props.isAddressDelivery,
@@ -197,11 +178,6 @@ export function CostCalculator(props: CostCalculatorProps) {
           const data: CostBreakdown = await res.json();
           setCost(data);
           setError('');
-          // ТЗ docx 21.09.26 (п.4): віддаємо формі прапорець авто-страхування.
-          props.onInsuranceAutoApplied?.(!!data.insuranceAboveThreshold);
-          if (Number.isFinite(data.insuranceThresholdEur)) {
-            props.onInsuranceThreshold?.(Number(data.insuranceThresholdEur));
-          }
         } else {
           setCost(null);
           // ТЗ docx 12.07.26: Клієнту — нейтральний текст; staff'у — 404
@@ -230,7 +206,7 @@ export function CostCalculator(props: CostCalculatorProps) {
     country, props.direction,
     props.actualWeight, props.volumetricWeight, props.declaredValue,
     props.declaredValueCurrency,
-    props.insurance, props.insuranceDeclined, props.needsPackaging, props.isDoorstepDelivery, props.isAddressDelivery,
+    props.insurance, props.needsPackaging, props.isDoorstepDelivery, props.isAddressDelivery,
     props.isPickupPoint, props.isCourierPickup, props.isMultiParcelPickup,
     props.isBothDirections, props.parcelMoneyAmount, props.receiverCity,
     props.npSurcharge, props.clientFacing,
@@ -273,6 +249,12 @@ export function CostCalculator(props: CostCalculatorProps) {
           <div className="flex justify-between">
             <span className="text-gray-600">Страхування:</span>
             <span>{formatCurrency(n(s.insuranceCost), 'EUR')}</span>
+          </div>
+        )}
+        {n(s.declaredValueCost ?? null) > 0 && (
+          <div className="flex justify-between">
+            <span className="text-gray-600">Відсоток за оголошену вартість:</span>
+            <span>{formatCurrency(n(s.declaredValueCost ?? null), 'EUR')}</span>
           </div>
         )}
         {n(s.packagingCost) > 0 && (
@@ -384,12 +366,15 @@ export function CostCalculator(props: CostCalculatorProps) {
       </div>
       {cost.insuranceCost > 0 && (
         <div className="flex justify-between">
-          {/* ТЗ docx 21.09.26 (п.4): пояснюємо, чому страхування вже в сумі. */}
-          <span className="text-gray-600">
-            {/* ТЗ docx 23.12.26 (п.3): для Клієнта страхування не «обовʼязкове» — галочку можна зняти. */}
-            Страхування{cost.insuranceAutoApplied && !props.clientFacing ? ' (обовʼязкове)' : ''}:
-          </span>
+          <span className="text-gray-600">Страхування:</span>
           <span>{formatCurrency(cost.insuranceCost, 'EUR')}</span>
+        </div>
+      )}
+      {/* ТЗ docx 27.12.26 (п.1): без страхування — відсоток за оголошену вартість (понад мінімум). */}
+      {(cost.declaredValueCost ?? 0) > 0 && (
+        <div className="flex justify-between">
+          <span className="text-gray-600">Відсоток за оголошену вартість:</span>
+          <span>{formatCurrency(cost.declaredValueCost ?? 0, 'EUR')}</span>
         </div>
       )}
       {cost.packagingCost > 0 && (

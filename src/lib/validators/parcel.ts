@@ -1,3 +1,4 @@
+import { NOTE_MAX, NOTE_TOO_LONG_MESSAGE } from '@/lib/constants/note';
 import { z } from 'zod';
 import {
   countrySchema,
@@ -92,7 +93,8 @@ export const createParcelSchema = z.object({
   /** ТЗ docx 08.10.26: ТТН з паперової декларації НП (UA→EU), введений/відсканований Працівником. */
   npTtn: z.string().trim().max(50).optional().nullable(),
   /** ТЗ docx 19.11.26: «Примітка» з форми створення (стає нотаткою посилки). */
-  note: z.string().trim().max(500).optional().nullable(),
+  // ТЗ docx 27.12.26 (п.2а): нотатка — до 30 знаків.
+  note: z.string().trim().max(NOTE_MAX, NOTE_TOO_LONG_MESSAGE).optional().nullable(),
 });
 
 /** Client portal POST /api/client-portal/orders */
@@ -120,8 +122,6 @@ export const clientOrderSchema = z.object({
   npTtn: z.string().trim().max(50).optional().nullable(),
   /** Insurance opt-in checkbox (per ТЗ). */
   insurance: z.boolean().optional(),
-  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
-  insuranceDeclined: z.boolean().optional(),
   /** Packaging opt-in checkbox (per ТЗ). */
   needsPackaging: z.boolean().optional(),
   /** ТЗ docx 01.07.26: opt-in «Доставка до порога будинку» (клієнт теж бачить). */
@@ -240,8 +240,6 @@ export const calculateCostSchema = z.object({
   declaredValueCurrency: z.enum(['EUR', 'UAH']).optional(),
   /** Insurance opt-in checkbox state — drives whether insurance is added. */
   insurance: z.boolean().optional(),
-  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
-  insuranceDeclined: z.boolean().optional(),
   needsPackaging: z.boolean().optional(),
   /** ТЗ docx 01.07.26: чекбокс «Доставка до порога будинку» у калькуляторі. */
   isDoorstepDelivery: z.boolean().optional(),

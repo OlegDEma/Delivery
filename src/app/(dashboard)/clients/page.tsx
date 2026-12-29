@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { importSourceLabel } from '@/lib/constants/import-source';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
 import { COUNTRY_LABELS, type CountryCode } from '@/lib/constants/countries';
@@ -31,6 +32,8 @@ interface Client {
   country: string | null;
   clientType: string;
   organizationName: string | null;
+  /** Картку перенесено з іншої бази («nova_poshta»). */
+  importSource?: string | null;
   addresses: ClientAddress[];
   createdAt: string;
 }
@@ -129,7 +132,10 @@ export default function ClientsPage() {
                     </div>
                   )}
                 </div>
-                <div className="flex gap-1">
+                <div className="flex gap-1 flex-wrap justify-end">
+                  {importSourceLabel(c.importSource) && (
+                    <Badge variant="outline" className="text-xs border-red-300 text-red-700">{importSourceLabel(c.importSource)}</Badge>
+                  )}
                   {c.country && (
                     <Badge variant="secondary" className="text-xs">
                       {COUNTRY_LABELS[c.country as CountryCode] || c.country}

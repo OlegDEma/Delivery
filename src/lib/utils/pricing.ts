@@ -1,5 +1,4 @@
 import { getPricingBillableWeight } from './volumetric';
-import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 
 /**
  * Pricing inputs used by `calculateParcelCost`. Mirrors the persisted
@@ -21,8 +20,14 @@ export interface PricingConfigInput {
   insuranceEnabled: boolean;
   /** Whole-percent rate applied to declaredValue when insurance is opted in. */
   insurancePercent: number;
-  /** ТЗ docx 08.10.26: поріг (EUR) — до нього включно страхування не нараховується автоматично. */
-  insuranceAutoThresholdEur?: number;
+  /**
+   * ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» (цілі відсотки) — береться, коли
+   * чекбокс «Страхування» не відмічено і оголошена вартість понад мінімальну.
+   */
+  declaredValuePercent: number;
+  /** Мінімальна оголошена вартість, за яку ВКЛЮЧНО відсоток не береться: у євро і в гривнях. */
+  declaredValueMinEur: number;
+  declaredValueMinUah: number;
 
   /** Whether the «Пакування» option is offered for this direction. */
   packagingEnabled: boolean;
@@ -87,15 +92,16 @@ export interface PricingConfigInput {
 export interface ParcelCostInput {
   actualWeight: number;
   volumetricWeight: number;
+  /** Оголошена вартість в EUR (гривневу конвертує той, хто викликає). */
   declaredValue: number;
+  /**
+   * Та сама вартість у гривнях, якщо її оголошено в гривнях. ТЗ docx 27.12.26: мінімум —
+   * «20€ або 1000 грн», тож гривню порівнюємо з гривневим мінімумом, а не за курсом НБУ.
+   */
+  declaredValueUah?: number | null;
 
   /** User opted in for insurance via checkbox. */
   insurance: boolean;
-  /**
-   * ТЗ docx 23.12.26 (п.3): Клієнт зняв галочку «Страхування», що ввімкнулась автоматично
-   * (оголошена вартість понад поріг) — страхування не нараховуємо.
-   */
-  insuranceDeclined?: boolean;
   /** User opted in for packaging via checkbox. */
   needsPackaging: boolean;
   /** Receiver chose address delivery (vs NP warehouse / poshtomat). */
@@ -168,10 +174,8 @@ export interface CostBreakdown {
    */
   deliveryCost: number;
   insuranceCost: number;
-  /** ТЗ docx 23.12.26 (п.3): оголошена вартість понад поріг автострахування. */
-  insuranceAboveThreshold: boolean;
-  /** ТЗ docx 21.09.26 (п.4): страхування ввімкнулось автоматично (понад поріг і без відмови). */
-  insuranceAutoApplied: boolean;
+  /** ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» — лише коли без страхування. */
+  declaredValueCost: number;
   packagingCost: number;
   /** ТЗ docx 29.06.26 «Тарифи»: надбавка «Доставка до порога будинку» (адитивна). */
   doorstepCost: number;
@@ -261,21 +265,24 @@ export function calculateParcelCost(
   }
   const deliveryCost = roundMoneyWhole(Math.max(baseDeliveryCost, minimumApplied));
 
-  // 3. Страхування — opt-in via checkbox, % from declaredValue.
-  // ТЗ docx 08.10.26: оголошена вартість до порогу ВКЛЮЧНО (за замовчуванням 20 €,
-  // задається в Тарифах) не страхується автоматично; понад поріг — страхування
-  // обов'язкове, незалежно від чекбокса. Якщо Клієнт відмітив чекбокс — відсоток
-  // береться завжди. declaredValue тут уже в EUR (toEur за курсом НБУ), тож для
-  // UA→EU це гривневий еквівалент.
-  const insuranceThresholdEur = config.insuranceAutoThresholdEur ?? INSURANCE_AUTO_THRESHOLD_EUR;
-  const insuranceAboveThreshold =
-    config.insuranceEnabled && parcel.declaredValue > insuranceThresholdEur;
-  // ТЗ docx 23.12.26 (п.3): понад поріг страхування вмикається саме, але галочку можна зняти.
-  const insuranceAutoApplied = insuranceAboveThreshold && !parcel.insuranceDeclined;
-  const insuranceOn = parcel.insurance || insuranceAutoApplied;
+  // 3. Оголошена вартість. ТЗ docx 27.12.26 (п.1): «До уваги береться лише одна величина»:
+  //    - чекбокс «Страхування» відмічено → відсоток страхування від усієї оголошеної вартості;
+  //    - не відмічено → «Відсоток за оголошену вартість», але лише понад мінімальну вартість
+  //      (20 € або 1000 грн включно — безкоштовно; величини — з Тарифів).
+  //    Попереднє правило (ТЗ 08.10.26: понад поріг страхування вмикається саме) скасовано.
   let insuranceCost = 0;
-  if (insuranceOn && config.insuranceEnabled && parcel.declaredValue > 0) {
-    insuranceCost = roundMoneyWhole(parcel.declaredValue * (config.insurancePercent / 100));
+  let declaredValueCost = 0;
+  if (parcel.declaredValue > 0) {
+    if (parcel.insurance && config.insuranceEnabled) {
+      insuranceCost = roundMoneyWhole(parcel.declaredValue * (config.insurancePercent / 100));
+    } else {
+      const aboveMinimum = parcel.declaredValueUah != null
+        ? parcel.declaredValueUah > config.declaredValueMinUah
+        : parcel.declaredValue > config.declaredValueMinEur;
+      if (aboveMinimum) {
+        declaredValueCost = roundMoneyWhole(parcel.declaredValue * (config.declaredValuePercent / 100));
+      }
+    }
   }
 
   // 4. Пакування — opt-in. € per (full or partial) 10 kg block.
@@ -326,7 +333,7 @@ export function calculateParcelCost(
   const npSurchargeCost = parcel.npSurcharge && parcel.npSurcharge > 0 ? roundMoneyWhole(parcel.npSurcharge) : 0;
 
   const totalCost = roundMoneyWhole(
-    deliveryCost + insuranceCost + packagingCost + parcelMoneyCost + doorstepCost + npSurchargeCost
+    deliveryCost + insuranceCost + declaredValueCost + packagingCost + parcelMoneyCost + doorstepCost + npSurchargeCost
   );
 
   return {
@@ -337,8 +344,7 @@ export function calculateParcelCost(
     minimumLabel,
     deliveryCost,
     insuranceCost,
-    insuranceAboveThreshold,
-    insuranceAutoApplied,
+    declaredValueCost,
     packagingCost,
     doorstepCost,
     // Lagacy: ці компоненти більше не нараховуються окремо — вони стали

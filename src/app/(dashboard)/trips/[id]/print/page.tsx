@@ -50,7 +50,17 @@ interface PrintTrip {
   }[];
 }
 
-/** 12.5 → «12,5»; 10 → «10». */
+/**
+ * ТЗ docx 27.12.26 (п.2б): котра сторона посилки — в країні ЄС. За країнами адрес, а коли з
+ * них не видно (адреси немає або обидві в ЄС) — за напрямком рейсу.
+ */
+function euSideOf(direction: string, senderCountry?: string | null, receiverCountry?: string | null): 'sender' | 'receiver' {
+  if (senderCountry && receiverCountry && (senderCountry === 'UA') !== (receiverCountry === 'UA')) {
+    return senderCountry === 'UA' ? 'receiver' : 'sender';
+  }
+  return direction === 'ua_to_eu' ? 'receiver' : 'sender';
+}
+
 /**
  * ТЗ docx 27.11.26: «самі ваги відображати в цілих числах, заокруглюючи їх по математичних
  * правилах (від 1 до 4 округлити до меншого, від 5 — округлити до більшого)»: 5,47 → 5; 4,5 → 5.
@@ -85,9 +95,8 @@ function placesText(p: PrintParcel): string {
  * рядки «Перенесена до рейсу …» на місці свого номера.
  *
  * ТЗ docx 19.11.26: новий вигляд запису — за зразком клієнта (див.
- * components/trips/trip-parcel-list-sheets): місто/вулиця/№ будинку/індекс і телефон/ПІБ
- * Отримувача, вартість до оплати, примітка, опис місць, об'ємна/фактична вага, місто і
- * телефон Відправника; телефон платника — жирним. Маршрутний лист друкується як раніше.
+ * components/trips/trip-parcel-list-sheets); телефон платника — жирним. Маршрутний лист
+ * друкується як раніше.
  */
 export default function TripPrintListPage() {
   // useSearchParams — під Suspense (вимога Next для клієнтських сторінок).
@@ -114,42 +123,44 @@ function TripPrintList() {
   if (error) return <div className="text-center py-12 text-red-500">{error}</div>;
   if (!trip) return <div className="text-center py-12 text-gray-500">Завантаження…</div>;
 
-  // Групування (Місто/Індекс) — за адресою сторони в Європі, як і в самому рейсі.
-  const euSide = trip.direction === 'ua_to_eu' ? 'receiver' : 'sender';
   type Sortable = { num: number | null; addr: { city?: string | null; postalCode?: string | null } | null; row: TripListRow };
   const records = trip.parcels.map((p): Sortable => {
     const parties = parcelParties(p);
-    const recv = parties.receiver;
-    const snd = parties.sender;
-    const ra = recv.address;
-    const sa = snd.address;
+    // ТЗ docx 27.12.26 (п.2б): зліва ЗАВЖДИ сторона в країні ЄС (місто, індекс, телефон),
+    // справа — в Україні, незалежно від того, хто Отримувач, а хто Відправник.
+    const euSide = euSideOf(trip.direction, parties.sender.address?.country, parties.receiver.address?.country);
+    const uaSide = euSide === 'receiver' ? 'sender' : 'receiver';
+    const eu = parties[euSide];
+    const ua = parties[uaSide];
+    const payer = p.payer === 'receiver' ? 'receiver' : 'sender';
     const numLabel = p.journeyNumber != null ? formatLocalNumber(p.journeyNumber, p.totalPlacesCount) : '';
     return {
       num: p.journeyNumber,
-      addr: parties[euSide].address ?? null,
+      // Групування (Місто/Індекс) — за адресою сторони в Європі, як і в самому рейсі.
+      addr: eu.address ?? null,
       row: {
         kind: 'record',
         key: p.id,
         num: numLabel || (p.totalPlacesCount > 1 ? `—/${p.totalPlacesCount}` : '—'),
         label: `№${numLabel || '—'}`,
-        // ТЗ 19.11.26: «місто отримання — доцільове місто посилки — бажано писати в оригіналі».
-        destCity: originalCityName(ra?.city, ra?.country),
-        street: ra?.street || '',
-        building: ra?.building || '',
+        // ТЗ 19.11.26: місто в Європі — в оригіналі.
+        euCity: originalCityName(eu.address?.city, eu.address?.country),
+        street: eu.address?.street || '',
+        building: eu.address?.building || '',
         // ТЗ 12.10.26: індекс NL — літери великі.
-        postal: (ra?.postalCode || '').toUpperCase(),
-        receiverPhone: withCountryCode(recv.phone, ra?.country),
-        receiverName: [recv.lastName, recv.firstName].filter(Boolean).join(' '),
+        euPostal: (eu.address?.postalCode || '').toUpperCase(),
+        euPhone: withCountryCode(eu.phone, eu.address?.country),
+        euName: [eu.lastName, eu.firstName].filter(Boolean).join(' '),
         cost: costToPay(p),
         notes: parcelListNotes(p),
         placesText: placesText(p),
         volWeight: kg(p.totalVolumetricWeight),
         factWeight: kg(p.totalWeight),
-        senderCity: sa?.city || '',
-        // ТЗ docx 27.11.26: поштовий код — справа від назви міста (і Отримувача, і Відправника).
-        senderPostal: (sa?.postalCode || '').toUpperCase(),
-        senderPhone: withCountryCode(snd.phone, sa?.country),
-        payer: p.payer === 'receiver' ? 'receiver' : 'sender',
+        uaCity: ua.address?.city || '',
+        // ТЗ docx 27.11.26: поштовий код — справа від назви міста.
+        uaPostal: (ua.address?.postalCode || '').toUpperCase(),
+        uaPhone: withCountryCode(ua.phone, ua.address?.country),
+        payerSide: payer === euSide ? 'eu' : 'ua',
       },
     };
   });

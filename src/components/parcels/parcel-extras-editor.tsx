@@ -5,6 +5,7 @@ import { Camera, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { FieldHint } from '@/components/shared/field-hint';
+import { NOTE_MAX, limitNoteInput } from '@/lib/constants/note';
 import { compressImageForUpload, PHOTO_TOO_LARGE_MESSAGE } from '@/lib/utils/image-compress';
 
 /**
@@ -27,9 +28,6 @@ export interface ExistingNote {
   /** Підпис: хто і коли (або «Нотатка Клієнта»). */
   meta: string;
 }
-
-const NOTE_MAX = 500;
-const CLIENT_NOTE_MAX = 150;
 
 export function useParcelExtrasDraft() {
   const [notes, setNotes] = useState<(ExistingNote & { draft: string })[]>([]);
@@ -102,6 +100,12 @@ export function useParcelExtrasDraft() {
 
 export type ParcelExtrasDraft = ReturnType<typeof useParcelExtrasDraft>;
 
+/** ТЗ docx 27.12.26 (п.2а): скільки з 30 знаків нотатки використано. */
+function NoteCounter({ text }: { text: string }) {
+  const over = text.length > NOTE_MAX;
+  return <div className={`text-[11px] text-right mt-0.5 ${over ? 'text-amber-700' : 'text-gray-400'}`}>{text.length}/{NOTE_MAX}</div>;
+}
+
 export function ParcelExtrasEditor({ draft }: { draft: ParcelExtrasDraft }) {
   const { notes, setNotes } = draft;
   return (
@@ -112,14 +116,14 @@ export function ParcelExtrasEditor({ draft }: { draft: ParcelExtrasDraft }) {
           <Textarea
             value={n.draft}
             onChange={(e) => {
-              const max = n.id === 'client' ? CLIENT_NOTE_MAX : NOTE_MAX;
-              const v = e.target.value.slice(0, max);
+              const v = limitNoteInput(e.target.value, n.draft);
               setNotes((prev) => prev.map((x, idx) => (idx === i ? { ...x, draft: v } : x)));
             }}
-            rows={2}
+            rows={1}
             className="text-base"
             data-field={`note-${i}`}
           />
+          <NoteCounter text={n.draft} />
           {!n.draft.trim() && n.text.trim() && (
             <div className="text-[11px] text-amber-700 mt-0.5">Порожній текст — примітку буде прибрано.</div>
           )}
@@ -128,16 +132,17 @@ export function ParcelExtrasEditor({ draft }: { draft: ParcelExtrasDraft }) {
       <div>
         <Label className="text-sm">
           {notes.length ? 'Нова примітка' : 'Примітка'}{' '}
-          <FieldHint text="Друкується у списку посилок рейсу (графа «Примітка»). Текст до знаку «!» виділяється жирним — напр. «Крихке! дзвонити перед доставкою»." />
+          <FieldHint text="Друкується у списку посилок рейсу (графа «Примітка»). Текст до знаку «!» виділяється жирним — напр. «Крихке! дзвонити після 18». До 30 знаків — щоб уміщалась в один рядок." />
         </Label>
         <Textarea
           value={draft.newNote}
-          onChange={(e) => draft.setNewNote(e.target.value.slice(0, NOTE_MAX))}
-          placeholder="Напр. Крихке! дзвонити перед доставкою"
-          rows={2}
+          onChange={(e) => draft.setNewNote(limitNoteInput(e.target.value))}
+          placeholder="Напр. Крихке! дзвонити після 18"
+          rows={1}
           className="text-base"
           data-field="new-note"
         />
+        <NoteCounter text={draft.newNote} />
       </div>
       <div className="space-y-2">
         <Label className="text-sm">Фото</Label>

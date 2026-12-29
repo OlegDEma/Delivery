@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { prisma } from '@/lib/prisma';
+import { NOTE_MAX, NOTE_TOO_LONG_MESSAGE, cleanNote } from '@/lib/constants/note';
 import { isUuid } from '@/lib/validators/common';
 import { clientParcelPatchSchema } from '@/lib/validators/parcel';
 import { logger } from '@/lib/logger';
@@ -175,9 +176,10 @@ export async function PUT(
   // Нотатка Клієнта і відповідь «Ви вже передали…?» — поза спільною схемою (як у POST),
   // читаємо з копії тіла.
   const raw: { clientNote?: unknown; handedOver?: unknown } | null = await request.clone().json().catch(() => null);
-  const clientNote = typeof raw?.clientNote === 'string' && raw.clientNote.trim() ? raw.clientNote.trim() : null;
-  if (clientNote && clientNote.length > 150) {
-    return NextResponse.json({ error: 'Нотатка — не більше 150 знаків' }, { status: 400 });
+  const clientNote = cleanNote(raw?.clientNote) || null;
+  // ТЗ docx 27.12.26 (п.2а): до 30 знаків; давню довшу нотатку без змін не чіпаємо.
+  if (clientNote && clientNote.length > NOTE_MAX && clientNote !== cleanNote(parcel.clientNote)) {
+    return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
   }
 
   const body = await parseBody(request, clientOrderSchema);
@@ -368,10 +370,6 @@ export async function PUT(
     declaredValue: body.declaredValue ?? null,
     declaredValueCurrency,
     insurance: insuranceWanted,
-    // ТЗ docx 23.12.26 (п.3): галочку «Страхування» знято — страхування не нараховуємо.
-    // Вартість не змінилась, а страхування й не було — теж лишаємо без нього.
-    insuranceDeclined: !insuranceWanted && (body.insuranceDeclined === true
-      || (!parcel.insuranceApplied && Number(parcel.declaredValue ?? 0) === Number(body.declaredValue ?? 0))),
     needsPackaging: body.needsPackaging ?? false,
     doorstepDelivery: body.doorstepDelivery ?? false,
     isMultiParcelPickup: false,
@@ -394,7 +392,7 @@ export async function PUT(
   if (Number(parcel.declaredValue ?? 0) !== Number(body.declaredValue ?? 0)) changed.push('оголошена вартість');
   if ((parcel.collectionMethod ?? null) !== (body.collectionMethod ?? null)
     || (parcel.collectionPointId ?? null) !== collectionPointId) changed.push('спосіб передачі');
-  if (parcel.insuranceApplied !== (body.insurance === true || !!breakdown?.insuranceAutoApplied)
+  if (parcel.insuranceApplied !== insuranceWanted
     || parcel.needsPackaging !== (body.needsPackaging ?? false)
     || parcel.doorstepDelivery !== (body.doorstepDelivery ?? false)) changed.push('додаткові послуги');
   if ((parcel.description ?? null) !== (body.description ?? null) || parcel.shipmentType !== (body.shipmentType ?? parcel.shipmentType)) changed.push('опис відправлення');
@@ -453,11 +451,12 @@ export async function PUT(
         paymentInUkraine: body.paymentInUkraine ?? parcel.paymentInUkraine,
         needsPackaging: body.needsPackaging ?? false,
         doorstepDelivery: body.doorstepDelivery ?? false,
-        insuranceApplied: body.insurance === true || !!breakdown?.insuranceAutoApplied,
+        insuranceApplied: insuranceWanted,
         deliveryCost: breakdown?.deliveryCost || null,
         packagingCost: breakdown?.packagingCost || null,
         doorstepCost: breakdown?.doorstepCost || null,
         insuranceCost: breakdown?.insuranceCost || null,
+        declaredValueCost: breakdown?.declaredValueCost || null,
         addressDeliveryCost: breakdown?.addressDeliveryCost || null,
         pickupPointCost: breakdown?.pickupPointCost || null,
         parcelMoneyCost: breakdown?.parcelMoneyCost || null,

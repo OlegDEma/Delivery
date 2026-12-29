@@ -75,6 +75,8 @@ interface ParcelPlacesCardProps {
   savedBreakdown?: {
     deliveryCost: number | string | null;
     insuranceCost: number | string | null;
+    /** ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість». */
+    declaredValueCost?: number | string | null;
     packagingCost: number | string | null;
     doorstepCost: number | string | null;
     parcelMoneyCost: number | string | null;
@@ -323,7 +325,6 @@ export function ParcelPlacesCard({
                 isDoorstepDelivery={!!doorstepDelivery}
                 isAddressDelivery={receiverDeliveryMethod === 'address'}
                 insurance={insuranceEnabled}
-                insuranceDeclined={!insuranceEnabled}
                 isPickupPoint={!!isPickupPoint}
                 isCourierPickup={!!isCourierPickup}
                 isMultiParcelPickup={!!isMultiParcelPickup}
@@ -385,7 +386,6 @@ export function ParcelPlacesCard({
                   isDoorstepDelivery={!!doorstepDelivery}
                   isAddressDelivery={receiverDeliveryMethod === 'address'}
                   insurance={insuranceEnabled}
-                  insuranceDeclined={!insuranceEnabled}
                   isPickupPoint={!!isPickupPoint}
                   isCourierPickup={!!isCourierPickup}
                   isMultiParcelPickup={!!isMultiParcelPickup}

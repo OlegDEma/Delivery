@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { declaredCurrencyFor } from '@/lib/constants/declared-currency';
 import { prisma } from '@/lib/prisma';
+import { NOTE_MAX, NOTE_TOO_LONG_MESSAGE, cleanNote } from '@/lib/constants/note';
 import { canonicalPhone, normalizePhone } from '@/lib/utils/phone';
 import { capitalize } from '@/lib/utils/format';
 import { parseBody, clientOrderSchema } from '@/lib/validators';
@@ -81,15 +82,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // ТЗ docx 04.10.26 (п.3): нотатка Клієнта (до 150 знаків). Читаємо з копії
+  // ТЗ docx 04.10.26 (п.3): нотатка Клієнта (ТЗ 27.12.26: до 30 знаків). Читаємо з копії
   // тіла запиту — спільна схема clientOrderSchema поле не описує і відкидає.
   // ТЗ docx 08.10.26: так само — підтвердження «вже передав посилку» (UA→EU).
   const raw: { clientNote?: unknown; handedOver?: unknown; draftId?: unknown } | null = await request.clone().json().catch(() => null);
-  const rawNote = raw?.clientNote;
   const handedOver = raw?.handedOver === true;
-  const clientNote = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim() : null;
-  if (clientNote && clientNote.length > 150) {
-    return NextResponse.json({ error: 'Нотатка — не більше 150 знаків' }, { status: 400 });
+  const clientNote = cleanNote(raw?.clientNote) || null;
+  if (clientNote && clientNote.length > NOTE_MAX) {
+    return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
   }
 
   const parsed = await parseBody(request, clientOrderSchema);
@@ -224,8 +224,6 @@ export async function POST(request: NextRequest) {
       declaredValueCurrency: declaredCurrencyFor(body.direction ?? 'eu_to_ua'),
       // Per ТЗ: opt-in послуги. Тариф для напрямку визначає % і суми.
       insurance: body.insurance ?? false,
-      // ТЗ docx 23.12.26 (п.3): Клієнт може зняти і автоматичну галочку.
-      insuranceDeclined: body.insurance !== true && body.insuranceDeclined === true,
       needsPackaging: body.needsPackaging ?? false,
       doorstepDelivery: body.doorstepDelivery ?? false,
       parcelMoneyAmount: body.parcelMoneyAmount ?? null,

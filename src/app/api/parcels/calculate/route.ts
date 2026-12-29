@@ -44,8 +44,8 @@ export async function POST(request: NextRequest) {
       actualWeight: body.actualWeight ?? 0,
       volumetricWeight: body.volumetricWeight ?? 0,
       declaredValue: declaredValueEur,
+      declaredValueUah: body.declaredValueCurrency === 'UAH' ? (body.declaredValue ?? 0) : null,
       insurance: body.insurance ?? false,
-      insuranceDeclined: body.insuranceDeclined ?? false,
       needsPackaging: body.needsPackaging ?? false,
       isDoorstepDelivery: body.isDoorstepDelivery ?? false,
       // ТЗ docx 09.10.26 (п.2 загальних): у UA→EU все, що не «Пункт видачі», —
@@ -71,8 +71,6 @@ export async function POST(request: NextRequest) {
     // Echo configured rates so the UI can render context-aware hints
     // (e.g. "Страхування: 1% від 100€ = 1€"). Optional client-side use.
     insurancePercent: pricingInput.insurancePercent,
-    // ТЗ docx 08.10.26: поріг автострахування (EUR) — для підказок у формі.
-    insuranceThresholdEur: pricingInput.insuranceAutoThresholdEur,
     packagingPer10kg: pricingInput.packagingPer10kg,
     parcelMoneyPercent: pricingInput.parcelMoneyPercent,
     pickupPointPrice: pricingInput.pickupPointPrice,

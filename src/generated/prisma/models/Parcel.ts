@@ -38,6 +38,7 @@ export type ParcelAvgAggregateOutputType = {
   packagingCost: runtime.Decimal | null
   doorstepCost: runtime.Decimal | null
   insuranceCost: runtime.Decimal | null
+  declaredValueCost: runtime.Decimal | null
   addressDeliveryCost: runtime.Decimal | null
   pickupPointCost: runtime.Decimal | null
   parcelMoneyAmount: runtime.Decimal | null
@@ -58,6 +59,7 @@ export type ParcelSumAggregateOutputType = {
   packagingCost: runtime.Decimal | null
   doorstepCost: runtime.Decimal | null
   insuranceCost: runtime.Decimal | null
+  declaredValueCost: runtime.Decimal | null
   addressDeliveryCost: runtime.Decimal | null
   pickupPointCost: runtime.Decimal | null
   parcelMoneyAmount: runtime.Decimal | null
@@ -97,6 +99,7 @@ export type ParcelMinAggregateOutputType = {
   doorstepCost: runtime.Decimal | null
   insuranceCost: runtime.Decimal | null
   insuranceApplied: boolean | null
+  declaredValueCost: runtime.Decimal | null
   addressDeliveryCost: runtime.Decimal | null
   pickupPointCost: runtime.Decimal | null
   isMultiParcelPickup: boolean | null
@@ -163,6 +166,7 @@ export type ParcelMaxAggregateOutputType = {
   doorstepCost: runtime.Decimal | null
   insuranceCost: runtime.Decimal | null
   insuranceApplied: boolean | null
+  declaredValueCost: runtime.Decimal | null
   addressDeliveryCost: runtime.Decimal | null
   pickupPointCost: runtime.Decimal | null
   isMultiParcelPickup: boolean | null
@@ -231,6 +235,7 @@ export type ParcelCountAggregateOutputType = {
   doorstepCost: number
   insuranceCost: number
   insuranceApplied: number
+  declaredValueCost: number
   addressDeliveryCost: number
   pickupPointCost: number
   isMultiParcelPickup: number
@@ -281,6 +286,7 @@ export type ParcelAvgAggregateInputType = {
   packagingCost?: true
   doorstepCost?: true
   insuranceCost?: true
+  declaredValueCost?: true
   addressDeliveryCost?: true
   pickupPointCost?: true
   parcelMoneyAmount?: true
@@ -301,6 +307,7 @@ export type ParcelSumAggregateInputType = {
   packagingCost?: true
   doorstepCost?: true
   insuranceCost?: true
+  declaredValueCost?: true
   addressDeliveryCost?: true
   pickupPointCost?: true
   parcelMoneyAmount?: true
@@ -340,6 +347,7 @@ export type ParcelMinAggregateInputType = {
   doorstepCost?: true
   insuranceCost?: true
   insuranceApplied?: true
+  declaredValueCost?: true
   addressDeliveryCost?: true
   pickupPointCost?: true
   isMultiParcelPickup?: true
@@ -406,6 +414,7 @@ export type ParcelMaxAggregateInputType = {
   doorstepCost?: true
   insuranceCost?: true
   insuranceApplied?: true
+  declaredValueCost?: true
   addressDeliveryCost?: true
   pickupPointCost?: true
   isMultiParcelPickup?: true
@@ -474,6 +483,7 @@ export type ParcelCountAggregateInputType = {
   doorstepCost?: true
   insuranceCost?: true
   insuranceApplied?: true
+  declaredValueCost?: true
   addressDeliveryCost?: true
   pickupPointCost?: true
   isMultiParcelPickup?: true
@@ -630,6 +640,7 @@ export type ParcelGroupByOutputType = {
   doorstepCost: runtime.Decimal | null
   insuranceCost: runtime.Decimal | null
   insuranceApplied: boolean
+  declaredValueCost: runtime.Decimal | null
   addressDeliveryCost: runtime.Decimal | null
   pickupPointCost: runtime.Decimal | null
   isMultiParcelPickup: boolean | null
@@ -722,6 +733,7 @@ export type ParcelWhereInput = {
   doorstepCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFilter<"Parcel"> | boolean
+  declaredValueCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.BoolNullableFilter<"Parcel"> | boolean | null
@@ -809,6 +821,7 @@ export type ParcelOrderByWithRelationInput = {
   doorstepCost?: Prisma.SortOrderInput | Prisma.SortOrder
   insuranceCost?: Prisma.SortOrderInput | Prisma.SortOrder
   insuranceApplied?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrderInput | Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrderInput | Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrderInput | Prisma.SortOrder
   isMultiParcelPickup?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -899,6 +912,7 @@ export type ParcelWhereUniqueInput = Prisma.AtLeast<{
   doorstepCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFilter<"Parcel"> | boolean
+  declaredValueCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.BoolNullableFilter<"Parcel"> | boolean | null
@@ -986,6 +1000,7 @@ export type ParcelOrderByWithAggregationInput = {
   doorstepCost?: Prisma.SortOrderInput | Prisma.SortOrder
   insuranceCost?: Prisma.SortOrderInput | Prisma.SortOrder
   insuranceApplied?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrderInput | Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrderInput | Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrderInput | Prisma.SortOrder
   isMultiParcelPickup?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -1063,6 +1078,7 @@ export type ParcelScalarWhereWithAggregatesInput = {
   doorstepCost?: Prisma.DecimalNullableWithAggregatesFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.DecimalNullableWithAggregatesFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolWithAggregatesFilter<"Parcel"> | boolean
+  declaredValueCost?: Prisma.DecimalNullableWithAggregatesFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.DecimalNullableWithAggregatesFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.DecimalNullableWithAggregatesFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.BoolNullableWithAggregatesFilter<"Parcel"> | boolean | null
@@ -1127,6 +1143,7 @@ export type ParcelCreateInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -1210,6 +1227,7 @@ export type ParcelUncheckedCreateInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -1283,6 +1301,7 @@ export type ParcelUpdateInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -1366,6 +1385,7 @@ export type ParcelUncheckedUpdateInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -1444,6 +1464,7 @@ export type ParcelCreateManyInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -1508,6 +1529,7 @@ export type ParcelUpdateManyMutationInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -1573,6 +1595,7 @@ export type ParcelUncheckedUpdateManyInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -1660,6 +1683,7 @@ export type ParcelCountOrderByAggregateInput = {
   doorstepCost?: Prisma.SortOrder
   insuranceCost?: Prisma.SortOrder
   insuranceApplied?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrder
   isMultiParcelPickup?: Prisma.SortOrder
@@ -1708,6 +1732,7 @@ export type ParcelAvgOrderByAggregateInput = {
   packagingCost?: Prisma.SortOrder
   doorstepCost?: Prisma.SortOrder
   insuranceCost?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrder
   parcelMoneyAmount?: Prisma.SortOrder
@@ -1747,6 +1772,7 @@ export type ParcelMaxOrderByAggregateInput = {
   doorstepCost?: Prisma.SortOrder
   insuranceCost?: Prisma.SortOrder
   insuranceApplied?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrder
   isMultiParcelPickup?: Prisma.SortOrder
@@ -1813,6 +1839,7 @@ export type ParcelMinOrderByAggregateInput = {
   doorstepCost?: Prisma.SortOrder
   insuranceCost?: Prisma.SortOrder
   insuranceApplied?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrder
   isMultiParcelPickup?: Prisma.SortOrder
@@ -1860,6 +1887,7 @@ export type ParcelSumOrderByAggregateInput = {
   packagingCost?: Prisma.SortOrder
   doorstepCost?: Prisma.SortOrder
   insuranceCost?: Prisma.SortOrder
+  declaredValueCost?: Prisma.SortOrder
   addressDeliveryCost?: Prisma.SortOrder
   pickupPointCost?: Prisma.SortOrder
   parcelMoneyAmount?: Prisma.SortOrder
@@ -2455,6 +2483,7 @@ export type ParcelCreateWithoutAssignedCourierInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -2537,6 +2566,7 @@ export type ParcelUncheckedCreateWithoutAssignedCourierInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -2619,6 +2649,7 @@ export type ParcelCreateWithoutCreatedByInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -2701,6 +2732,7 @@ export type ParcelUncheckedCreateWithoutCreatedByInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -2783,6 +2815,7 @@ export type ParcelCreateWithoutCollectedByInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -2865,6 +2898,7 @@ export type ParcelUncheckedCreateWithoutCollectedByInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -2971,6 +3005,7 @@ export type ParcelScalarWhereInput = {
   doorstepCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFilter<"Parcel"> | boolean
+  declaredValueCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.DecimalNullableFilter<"Parcel"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.BoolNullableFilter<"Parcel"> | boolean | null
@@ -3067,6 +3102,7 @@ export type ParcelCreateWithoutSenderInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3148,6 +3184,7 @@ export type ParcelUncheckedCreateWithoutSenderInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3231,6 +3268,7 @@ export type ParcelCreateWithoutReceiverInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3312,6 +3350,7 @@ export type ParcelUncheckedCreateWithoutReceiverInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3427,6 +3466,7 @@ export type ParcelCreateWithoutSenderAddressInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3508,6 +3548,7 @@ export type ParcelUncheckedCreateWithoutSenderAddressInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3591,6 +3632,7 @@ export type ParcelCreateWithoutReceiverAddressInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3672,6 +3714,7 @@ export type ParcelUncheckedCreateWithoutReceiverAddressInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3787,6 +3830,7 @@ export type ParcelCreateWithoutTripInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3868,6 +3912,7 @@ export type ParcelUncheckedCreateWithoutTripInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -3967,6 +4012,7 @@ export type ParcelCreateWithoutTransfersInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -4049,6 +4095,7 @@ export type ParcelUncheckedCreateWithoutTransfersInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -4137,6 +4184,7 @@ export type ParcelUpdateWithoutTransfersInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4219,6 +4267,7 @@ export type ParcelUncheckedUpdateWithoutTransfersInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4291,6 +4340,7 @@ export type ParcelCreateWithoutPlacesInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -4373,6 +4423,7 @@ export type ParcelUncheckedCreateWithoutPlacesInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -4461,6 +4512,7 @@ export type ParcelUpdateWithoutPlacesInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4543,6 +4595,7 @@ export type ParcelUncheckedUpdateWithoutPlacesInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4615,6 +4668,7 @@ export type ParcelCreateWithoutStatusHistoryInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -4697,6 +4751,7 @@ export type ParcelUncheckedCreateWithoutStatusHistoryInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -4785,6 +4840,7 @@ export type ParcelUpdateWithoutStatusHistoryInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4867,6 +4923,7 @@ export type ParcelUncheckedUpdateWithoutStatusHistoryInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4939,6 +4996,7 @@ export type ParcelCreateWithoutCollectionPointInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5021,6 +5079,7 @@ export type ParcelUncheckedCreateWithoutCollectionPointInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5119,6 +5178,7 @@ export type ParcelCreateWithoutCashEntriesInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5201,6 +5261,7 @@ export type ParcelUncheckedCreateWithoutCashEntriesInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5289,6 +5350,7 @@ export type ParcelUpdateWithoutCashEntriesInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5371,6 +5433,7 @@ export type ParcelUncheckedUpdateWithoutCashEntriesInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5443,6 +5506,7 @@ export type ParcelCreateWithoutRouteTasksInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5525,6 +5589,7 @@ export type ParcelUncheckedCreateWithoutRouteTasksInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5602,6 +5667,7 @@ export type ParcelCreateWithoutCreatedFromTasksInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5684,6 +5750,7 @@ export type ParcelUncheckedCreateWithoutCreatedFromTasksInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -5772,6 +5839,7 @@ export type ParcelUpdateWithoutRouteTasksInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5854,6 +5922,7 @@ export type ParcelUncheckedUpdateWithoutRouteTasksInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5937,6 +6006,7 @@ export type ParcelUpdateWithoutCreatedFromTasksInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6019,6 +6089,7 @@ export type ParcelUncheckedUpdateWithoutCreatedFromTasksInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6091,6 +6162,7 @@ export type ParcelCreateWithoutWarehouseActionsInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -6173,6 +6245,7 @@ export type ParcelUncheckedCreateWithoutWarehouseActionsInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -6261,6 +6334,7 @@ export type ParcelUpdateWithoutWarehouseActionsInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6343,6 +6417,7 @@ export type ParcelUncheckedUpdateWithoutWarehouseActionsInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6415,6 +6490,7 @@ export type ParcelCreateWithoutNpSyncLogsInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -6497,6 +6573,7 @@ export type ParcelUncheckedCreateWithoutNpSyncLogsInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -6585,6 +6662,7 @@ export type ParcelUpdateWithoutNpSyncLogsInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6667,6 +6745,7 @@ export type ParcelUncheckedUpdateWithoutNpSyncLogsInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6739,6 +6818,7 @@ export type ParcelCreateWithoutClaimsInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -6821,6 +6901,7 @@ export type ParcelUncheckedCreateWithoutClaimsInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -6909,6 +6990,7 @@ export type ParcelUpdateWithoutClaimsInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6991,6 +7073,7 @@ export type ParcelUncheckedUpdateWithoutClaimsInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7068,6 +7151,7 @@ export type ParcelCreateManyAssignedCourierInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -7136,6 +7220,7 @@ export type ParcelCreateManyCreatedByInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -7204,6 +7289,7 @@ export type ParcelCreateManyCollectedByInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -7267,6 +7353,7 @@ export type ParcelUpdateWithoutAssignedCourierInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7349,6 +7436,7 @@ export type ParcelUncheckedUpdateWithoutAssignedCourierInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7426,6 +7514,7 @@ export type ParcelUncheckedUpdateManyWithoutAssignedCourierInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7489,6 +7578,7 @@ export type ParcelUpdateWithoutCreatedByInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7571,6 +7661,7 @@ export type ParcelUncheckedUpdateWithoutCreatedByInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7648,6 +7739,7 @@ export type ParcelUncheckedUpdateManyWithoutCreatedByInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7711,6 +7803,7 @@ export type ParcelUpdateWithoutCollectedByInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7793,6 +7886,7 @@ export type ParcelUncheckedUpdateWithoutCollectedByInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7870,6 +7964,7 @@ export type ParcelUncheckedUpdateManyWithoutCollectedByInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7937,6 +8032,7 @@ export type ParcelCreateManySenderInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -8005,6 +8101,7 @@ export type ParcelCreateManyReceiverInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -8069,6 +8166,7 @@ export type ParcelUpdateWithoutSenderInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8150,6 +8248,7 @@ export type ParcelUncheckedUpdateWithoutSenderInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8227,6 +8326,7 @@ export type ParcelUncheckedUpdateManyWithoutSenderInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8291,6 +8391,7 @@ export type ParcelUpdateWithoutReceiverInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8372,6 +8473,7 @@ export type ParcelUncheckedUpdateWithoutReceiverInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8449,6 +8551,7 @@ export type ParcelUncheckedUpdateManyWithoutReceiverInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8517,6 +8620,7 @@ export type ParcelCreateManySenderAddressInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -8585,6 +8689,7 @@ export type ParcelCreateManyReceiverAddressInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -8649,6 +8754,7 @@ export type ParcelUpdateWithoutSenderAddressInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8730,6 +8836,7 @@ export type ParcelUncheckedUpdateWithoutSenderAddressInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8807,6 +8914,7 @@ export type ParcelUncheckedUpdateManyWithoutSenderAddressInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8871,6 +8979,7 @@ export type ParcelUpdateWithoutReceiverAddressInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8952,6 +9061,7 @@ export type ParcelUncheckedUpdateWithoutReceiverAddressInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9029,6 +9139,7 @@ export type ParcelUncheckedUpdateManyWithoutReceiverAddressInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9097,6 +9208,7 @@ export type ParcelCreateManyTripInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -9161,6 +9273,7 @@ export type ParcelUpdateWithoutTripInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9242,6 +9355,7 @@ export type ParcelUncheckedUpdateWithoutTripInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9319,6 +9433,7 @@ export type ParcelUncheckedUpdateManyWithoutTripInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9388,6 +9503,7 @@ export type ParcelCreateManyCollectionPointInput = {
   doorstepCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: boolean
+  declaredValueCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: boolean | null
@@ -9451,6 +9567,7 @@ export type ParcelUpdateWithoutCollectionPointInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9533,6 +9650,7 @@ export type ParcelUncheckedUpdateWithoutCollectionPointInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9610,6 +9728,7 @@ export type ParcelUncheckedUpdateManyWithoutCollectionPointInput = {
   doorstepCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   insuranceApplied?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   addressDeliveryCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pickupPointCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   isMultiParcelPickup?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9781,6 +9900,7 @@ export type ParcelSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   doorstepCost?: boolean
   insuranceCost?: boolean
   insuranceApplied?: boolean
+  declaredValueCost?: boolean
   addressDeliveryCost?: boolean
   pickupPointCost?: boolean
   isMultiParcelPickup?: boolean
@@ -9869,6 +9989,7 @@ export type ParcelSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   doorstepCost?: boolean
   insuranceCost?: boolean
   insuranceApplied?: boolean
+  declaredValueCost?: boolean
   addressDeliveryCost?: boolean
   pickupPointCost?: boolean
   isMultiParcelPickup?: boolean
@@ -9947,6 +10068,7 @@ export type ParcelSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   doorstepCost?: boolean
   insuranceCost?: boolean
   insuranceApplied?: boolean
+  declaredValueCost?: boolean
   addressDeliveryCost?: boolean
   pickupPointCost?: boolean
   isMultiParcelPickup?: boolean
@@ -10025,6 +10147,7 @@ export type ParcelSelectScalar = {
   doorstepCost?: boolean
   insuranceCost?: boolean
   insuranceApplied?: boolean
+  declaredValueCost?: boolean
   addressDeliveryCost?: boolean
   pickupPointCost?: boolean
   isMultiParcelPickup?: boolean
@@ -10061,7 +10184,7 @@ export type ParcelSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ParcelOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "itn" | "itnLegacy" | "internalNumber" | "sequentialNumber" | "shortNumber" | "journeyNumber" | "direction" | "senderId" | "senderAddressId" | "receiverId" | "receiverAddressId" | "senderSnapshot" | "receiverSnapshot" | "tripId" | "shipmentType" | "description" | "declaredValue" | "declaredValueCurrency" | "totalWeight" | "totalVolumetricWeight" | "totalPlacesCount" | "payer" | "paymentMethod" | "paymentInUkraine" | "needsPackaging" | "doorstepDelivery" | "deliveryCost" | "packagingCost" | "doorstepCost" | "insuranceCost" | "insuranceApplied" | "addressDeliveryCost" | "pickupPointCost" | "isMultiParcelPickup" | "parcelMoneyAmount" | "parcelMoneyCost" | "npSurcharge" | "totalCost" | "costCurrency" | "npTtn" | "clientNote" | "listNote" | "npTrackingStatus" | "status" | "createdSource" | "createdById" | "assignedCourierId" | "estimatedDeliveryStart" | "estimatedDeliveryEnd" | "isPaid" | "paidAt" | "invoiceSentToPayerAt" | "photos" | "collectionMethod" | "collectionPointId" | "collectionDate" | "collectionAddress" | "collectedAt" | "collectedById" | "routeTaskStatus" | "routeTaskFailReason" | "routeTaskReschedDate" | "deletedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["parcel"]>
+export type ParcelOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "itn" | "itnLegacy" | "internalNumber" | "sequentialNumber" | "shortNumber" | "journeyNumber" | "direction" | "senderId" | "senderAddressId" | "receiverId" | "receiverAddressId" | "senderSnapshot" | "receiverSnapshot" | "tripId" | "shipmentType" | "description" | "declaredValue" | "declaredValueCurrency" | "totalWeight" | "totalVolumetricWeight" | "totalPlacesCount" | "payer" | "paymentMethod" | "paymentInUkraine" | "needsPackaging" | "doorstepDelivery" | "deliveryCost" | "packagingCost" | "doorstepCost" | "insuranceCost" | "insuranceApplied" | "declaredValueCost" | "addressDeliveryCost" | "pickupPointCost" | "isMultiParcelPickup" | "parcelMoneyAmount" | "parcelMoneyCost" | "npSurcharge" | "totalCost" | "costCurrency" | "npTtn" | "clientNote" | "listNote" | "npTrackingStatus" | "status" | "createdSource" | "createdById" | "assignedCourierId" | "estimatedDeliveryStart" | "estimatedDeliveryEnd" | "isPaid" | "paidAt" | "invoiceSentToPayerAt" | "photos" | "collectionMethod" | "collectionPointId" | "collectionDate" | "collectionAddress" | "collectedAt" | "collectedById" | "routeTaskStatus" | "routeTaskFailReason" | "routeTaskReschedDate" | "deletedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["parcel"]>
 export type ParcelInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   sender?: boolean | Prisma.ClientDefaultArgs<ExtArgs>
   senderAddress?: boolean | Prisma.Parcel$senderAddressArgs<ExtArgs>
@@ -10190,6 +10313,10 @@ export type $ParcelPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
      * from "not checked at all" — important for receipts and audit.
      */
     insuranceApplied: boolean
+    /**
+     * ТЗ docx 27.12.26 (п.1): нарахований «Відсоток за оголошену вартість» (лише без страхування).
+     */
+    declaredValueCost: runtime.Decimal | null
     addressDeliveryCost: runtime.Decimal | null
     /**
      * Pickup-point hand-off fee (per ТЗ — окреме поле тарифу). 0/null when
@@ -10728,6 +10855,7 @@ export interface ParcelFieldRefs {
   readonly doorstepCost: Prisma.FieldRef<"Parcel", 'Decimal'>
   readonly insuranceCost: Prisma.FieldRef<"Parcel", 'Decimal'>
   readonly insuranceApplied: Prisma.FieldRef<"Parcel", 'Boolean'>
+  readonly declaredValueCost: Prisma.FieldRef<"Parcel", 'Decimal'>
   readonly addressDeliveryCost: Prisma.FieldRef<"Parcel", 'Decimal'>
   readonly pickupPointCost: Prisma.FieldRef<"Parcel", 'Decimal'>
   readonly isMultiParcelPickup: Prisma.FieldRef<"Parcel", 'Boolean'>

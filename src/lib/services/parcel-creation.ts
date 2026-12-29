@@ -51,8 +51,6 @@ export interface CreateParcelInput {
   npTtn?: string | null;
   /** When true, user explicitly opted in for insurance — overrides pricing config. */
   insurance?: boolean;
-  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
-  insuranceDeclined?: boolean;
   /**
    * @deprecated Insurance cost is now computed from `insurance` + tariff
    * `insurancePercent`. Field kept so older callers don't break, but its
@@ -242,7 +240,6 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
     declaredValue: input.declaredValue ?? null,
     declaredValueCurrency: declaredCurrencyFor(input.direction),
     insurance: input.insurance === true,
-    insuranceDeclined: input.insuranceDeclined === true,
     needsPackaging: input.needsPackaging ?? false,
     doorstepDelivery: input.doorstepDelivery ?? false,
     isMultiParcelPickup: !!input.isMultiParcelPickup,
@@ -254,9 +251,8 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
   const packagingCost = breakdown?.packagingCost ?? 0;
   const doorstepCost = breakdown?.doorstepCost ?? 0;
   const insuranceCost = breakdown?.insuranceCost ?? 0;
-  // ТЗ docx 21.09.26 (п.4): страхування понад 50 € вмикається автоматично —
-  // прапорець беремо з розрахунку, щоб у посилці стояло insuranceApplied=true.
-  const insuranceAutoApplied = breakdown?.insuranceAutoApplied ?? false;
+  // ТЗ docx 27.12.26 (п.1): без страхування — «Відсоток за оголошену вартість».
+  const declaredValueCost = breakdown?.declaredValueCost ?? 0;
   const addressDeliveryCost = breakdown?.addressDeliveryCost ?? 0;
   const pickupPointCost = breakdown?.pickupPointCost ?? 0;
   const parcelMoneyCost = breakdown?.parcelMoneyCost ?? 0;
@@ -323,7 +319,8 @@ export async function createParcel(input: CreateParcelInput): Promise<CreatedPar
           packagingCost: packagingCost || null,
           doorstepCost: doorstepCost || null,
           insuranceCost: insuranceCost || null,
-          insuranceApplied: input.insurance === true || insuranceAutoApplied,
+          insuranceApplied: input.insurance === true,
+          declaredValueCost: declaredValueCost || null,
           addressDeliveryCost: addressDeliveryCost || null,
           pickupPointCost: pickupPointCost || null,
           isMultiParcelPickup:
@@ -452,8 +449,6 @@ export interface PriceParcelInput {
   declaredValue: number | null;
   declaredValueCurrency: string;
   insurance: boolean;
-  /** ТЗ docx 23.12.26 (п.3): галочку «Страхування», ввімкнену автоматично, знято. */
-  insuranceDeclined?: boolean;
   needsPackaging: boolean;
   doorstepDelivery: boolean;
   isMultiParcelPickup: boolean;
@@ -514,11 +509,11 @@ export async function priceParcel(input: PriceParcelInput): Promise<{
       actualWeight: input.totalWeight,
       volumetricWeight: input.totalVolWeight,
       declaredValue: declaredValueEur,
+      declaredValueUah: input.declaredValueCurrency === 'UAH' ? Number(input.declaredValue ?? 0) : null,
       // ТЗ: insurance/packaging — opt-in checkboxes. Default off when
       // caller didn't pass an explicit boolean. Pricing config gates whether
       // the option is even allowed for the direction.
       insurance: input.insurance,
-      insuranceDeclined: input.insuranceDeclined,
       needsPackaging: input.needsPackaging,
       // ТЗ docx 01.07.26: doorstep — за явним opt-in чекбоксом.
       isDoorstepDelivery: input.doorstepDelivery,

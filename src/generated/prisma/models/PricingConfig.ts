@@ -32,6 +32,8 @@ export type PricingConfigAvgAggregateOutputType = {
   weightCustomFactualFraction: runtime.Decimal | null
   insuranceThreshold: runtime.Decimal | null
   insuranceRate: runtime.Decimal | null
+  declaredValueRate: runtime.Decimal | null
+  declaredValueMinUah: runtime.Decimal | null
   packagingPer10kg: runtime.Decimal | null
   parcelMoneyPercent: runtime.Decimal | null
   parcelMoneyPercentHigh: runtime.Decimal | null
@@ -49,6 +51,8 @@ export type PricingConfigSumAggregateOutputType = {
   weightCustomFactualFraction: runtime.Decimal | null
   insuranceThreshold: runtime.Decimal | null
   insuranceRate: runtime.Decimal | null
+  declaredValueRate: runtime.Decimal | null
+  declaredValueMinUah: runtime.Decimal | null
   packagingPer10kg: runtime.Decimal | null
   parcelMoneyPercent: runtime.Decimal | null
   parcelMoneyPercentHigh: runtime.Decimal | null
@@ -71,6 +75,8 @@ export type PricingConfigMinAggregateOutputType = {
   insuranceThreshold: runtime.Decimal | null
   insuranceRate: runtime.Decimal | null
   insuranceEnabled: boolean | null
+  declaredValueRate: runtime.Decimal | null
+  declaredValueMinUah: runtime.Decimal | null
   packagingEnabled: boolean | null
   packagingPer10kg: runtime.Decimal | null
   parcelMoneyPercent: runtime.Decimal | null
@@ -99,6 +105,8 @@ export type PricingConfigMaxAggregateOutputType = {
   insuranceThreshold: runtime.Decimal | null
   insuranceRate: runtime.Decimal | null
   insuranceEnabled: boolean | null
+  declaredValueRate: runtime.Decimal | null
+  declaredValueMinUah: runtime.Decimal | null
   packagingEnabled: boolean | null
   packagingPer10kg: runtime.Decimal | null
   parcelMoneyPercent: runtime.Decimal | null
@@ -127,6 +135,8 @@ export type PricingConfigCountAggregateOutputType = {
   insuranceThreshold: number
   insuranceRate: number
   insuranceEnabled: number
+  declaredValueRate: number
+  declaredValueMinUah: number
   packagingEnabled: number
   packagingPrices: number
   packagingPer10kg: number
@@ -154,6 +164,8 @@ export type PricingConfigAvgAggregateInputType = {
   weightCustomFactualFraction?: true
   insuranceThreshold?: true
   insuranceRate?: true
+  declaredValueRate?: true
+  declaredValueMinUah?: true
   packagingPer10kg?: true
   parcelMoneyPercent?: true
   parcelMoneyPercentHigh?: true
@@ -171,6 +183,8 @@ export type PricingConfigSumAggregateInputType = {
   weightCustomFactualFraction?: true
   insuranceThreshold?: true
   insuranceRate?: true
+  declaredValueRate?: true
+  declaredValueMinUah?: true
   packagingPer10kg?: true
   parcelMoneyPercent?: true
   parcelMoneyPercentHigh?: true
@@ -193,6 +207,8 @@ export type PricingConfigMinAggregateInputType = {
   insuranceThreshold?: true
   insuranceRate?: true
   insuranceEnabled?: true
+  declaredValueRate?: true
+  declaredValueMinUah?: true
   packagingEnabled?: true
   packagingPer10kg?: true
   parcelMoneyPercent?: true
@@ -221,6 +237,8 @@ export type PricingConfigMaxAggregateInputType = {
   insuranceThreshold?: true
   insuranceRate?: true
   insuranceEnabled?: true
+  declaredValueRate?: true
+  declaredValueMinUah?: true
   packagingEnabled?: true
   packagingPer10kg?: true
   parcelMoneyPercent?: true
@@ -249,6 +267,8 @@ export type PricingConfigCountAggregateInputType = {
   insuranceThreshold?: true
   insuranceRate?: true
   insuranceEnabled?: true
+  declaredValueRate?: true
+  declaredValueMinUah?: true
   packagingEnabled?: true
   packagingPrices?: true
   packagingPer10kg?: true
@@ -366,6 +386,8 @@ export type PricingConfigGroupByOutputType = {
   insuranceThreshold: runtime.Decimal
   insuranceRate: runtime.Decimal
   insuranceEnabled: boolean
+  declaredValueRate: runtime.Decimal
+  declaredValueMinUah: runtime.Decimal
   packagingEnabled: boolean
   packagingPrices: runtime.JsonValue | null
   packagingPer10kg: runtime.Decimal
@@ -419,6 +441,8 @@ export type PricingConfigWhereInput = {
   insuranceThreshold?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFilter<"PricingConfig"> | boolean
+  declaredValueRate?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFilter<"PricingConfig"> | boolean
   packagingPrices?: Prisma.JsonNullableFilter<"PricingConfig">
   packagingPer10kg?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -450,6 +474,8 @@ export type PricingConfigOrderByWithRelationInput = {
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
   insuranceEnabled?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingEnabled?: Prisma.SortOrder
   packagingPrices?: Prisma.SortOrderInput | Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
@@ -484,6 +510,8 @@ export type PricingConfigWhereUniqueInput = Prisma.AtLeast<{
   insuranceThreshold?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFilter<"PricingConfig"> | boolean
+  declaredValueRate?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFilter<"PricingConfig"> | boolean
   packagingPrices?: Prisma.JsonNullableFilter<"PricingConfig">
   packagingPer10kg?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -515,6 +543,8 @@ export type PricingConfigOrderByWithAggregationInput = {
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
   insuranceEnabled?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingEnabled?: Prisma.SortOrder
   packagingPrices?: Prisma.SortOrderInput | Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
@@ -553,6 +583,8 @@ export type PricingConfigScalarWhereWithAggregatesInput = {
   insuranceThreshold?: Prisma.DecimalWithAggregatesFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalWithAggregatesFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolWithAggregatesFilter<"PricingConfig"> | boolean
+  declaredValueRate?: Prisma.DecimalWithAggregatesFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalWithAggregatesFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolWithAggregatesFilter<"PricingConfig"> | boolean
   packagingPrices?: Prisma.JsonNullableWithAggregatesFilter<"PricingConfig">
   packagingPer10kg?: Prisma.DecimalWithAggregatesFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -583,6 +615,8 @@ export type PricingConfigCreateInput = {
   insuranceThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: boolean
+  declaredValueRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -613,6 +647,8 @@ export type PricingConfigUncheckedCreateInput = {
   insuranceThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: boolean
+  declaredValueRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -643,6 +679,8 @@ export type PricingConfigUpdateInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -673,6 +711,8 @@ export type PricingConfigUncheckedUpdateInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -703,6 +743,8 @@ export type PricingConfigCreateManyInput = {
   insuranceThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: boolean
+  declaredValueRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -733,6 +775,8 @@ export type PricingConfigUpdateManyMutationInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -762,6 +806,8 @@ export type PricingConfigUncheckedUpdateManyInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -802,6 +848,8 @@ export type PricingConfigCountOrderByAggregateInput = {
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
   insuranceEnabled?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingEnabled?: Prisma.SortOrder
   packagingPrices?: Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
@@ -827,6 +875,8 @@ export type PricingConfigAvgOrderByAggregateInput = {
   weightCustomFactualFraction?: Prisma.SortOrder
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
   parcelMoneyPercent?: Prisma.SortOrder
   parcelMoneyPercentHigh?: Prisma.SortOrder
@@ -849,6 +899,8 @@ export type PricingConfigMaxOrderByAggregateInput = {
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
   insuranceEnabled?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingEnabled?: Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
   parcelMoneyPercent?: Prisma.SortOrder
@@ -877,6 +929,8 @@ export type PricingConfigMinOrderByAggregateInput = {
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
   insuranceEnabled?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingEnabled?: Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
   parcelMoneyPercent?: Prisma.SortOrder
@@ -900,6 +954,8 @@ export type PricingConfigSumOrderByAggregateInput = {
   weightCustomFactualFraction?: Prisma.SortOrder
   insuranceThreshold?: Prisma.SortOrder
   insuranceRate?: Prisma.SortOrder
+  declaredValueRate?: Prisma.SortOrder
+  declaredValueMinUah?: Prisma.SortOrder
   packagingPer10kg?: Prisma.SortOrder
   parcelMoneyPercent?: Prisma.SortOrder
   parcelMoneyPercentHigh?: Prisma.SortOrder
@@ -985,6 +1041,8 @@ export type PricingConfigCreateWithoutUpdatedByInput = {
   insuranceThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: boolean
+  declaredValueRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1014,6 +1072,8 @@ export type PricingConfigUncheckedCreateWithoutUpdatedByInput = {
   insuranceThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: boolean
+  declaredValueRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1072,6 +1132,8 @@ export type PricingConfigScalarWhereInput = {
   insuranceThreshold?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFilter<"PricingConfig"> | boolean
+  declaredValueRate?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFilter<"PricingConfig"> | boolean
   packagingPrices?: Prisma.JsonNullableFilter<"PricingConfig">
   packagingPer10kg?: Prisma.DecimalFilter<"PricingConfig"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1102,6 +1164,8 @@ export type PricingConfigCreateManyUpdatedByInput = {
   insuranceThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: boolean
+  declaredValueRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1131,6 +1195,8 @@ export type PricingConfigUpdateWithoutUpdatedByInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1160,6 +1226,8 @@ export type PricingConfigUncheckedUpdateWithoutUpdatedByInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1189,6 +1257,8 @@ export type PricingConfigUncheckedUpdateManyWithoutUpdatedByInput = {
   insuranceThreshold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   insuranceEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  declaredValueRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  declaredValueMinUah?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   packagingEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   packagingPrices?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   packagingPer10kg?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1220,6 +1290,8 @@ export type PricingConfigSelect<ExtArgs extends runtime.Types.Extensions.Interna
   insuranceThreshold?: boolean
   insuranceRate?: boolean
   insuranceEnabled?: boolean
+  declaredValueRate?: boolean
+  declaredValueMinUah?: boolean
   packagingEnabled?: boolean
   packagingPrices?: boolean
   packagingPer10kg?: boolean
@@ -1251,6 +1323,8 @@ export type PricingConfigSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   insuranceThreshold?: boolean
   insuranceRate?: boolean
   insuranceEnabled?: boolean
+  declaredValueRate?: boolean
+  declaredValueMinUah?: boolean
   packagingEnabled?: boolean
   packagingPrices?: boolean
   packagingPer10kg?: boolean
@@ -1282,6 +1356,8 @@ export type PricingConfigSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   insuranceThreshold?: boolean
   insuranceRate?: boolean
   insuranceEnabled?: boolean
+  declaredValueRate?: boolean
+  declaredValueMinUah?: boolean
   packagingEnabled?: boolean
   packagingPrices?: boolean
   packagingPer10kg?: boolean
@@ -1313,6 +1389,8 @@ export type PricingConfigSelectScalar = {
   insuranceThreshold?: boolean
   insuranceRate?: boolean
   insuranceEnabled?: boolean
+  declaredValueRate?: boolean
+  declaredValueMinUah?: boolean
   packagingEnabled?: boolean
   packagingPrices?: boolean
   packagingPer10kg?: boolean
@@ -1332,7 +1410,7 @@ export type PricingConfigSelectScalar = {
   updatedAt?: boolean
 }
 
-export type PricingConfigOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "country" | "direction" | "pricePerKg" | "lvivPricePerKg" | "weightType" | "weightCustomFactualFraction" | "insuranceThreshold" | "insuranceRate" | "insuranceEnabled" | "packagingEnabled" | "packagingPrices" | "packagingPer10kg" | "parcelMoneyPercent" | "parcelMoneyPercentHigh" | "parcelMoneyThreshold" | "pickupPointPrice" | "addressDeliveryPrice" | "doorstepEnabled" | "doorstepPrice" | "minMultiPerAddress" | "minBothDirections" | "collectionDays" | "isActive" | "updatedById" | "createdAt" | "updatedAt", ExtArgs["result"]["pricingConfig"]>
+export type PricingConfigOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "country" | "direction" | "pricePerKg" | "lvivPricePerKg" | "weightType" | "weightCustomFactualFraction" | "insuranceThreshold" | "insuranceRate" | "insuranceEnabled" | "declaredValueRate" | "declaredValueMinUah" | "packagingEnabled" | "packagingPrices" | "packagingPer10kg" | "parcelMoneyPercent" | "parcelMoneyPercentHigh" | "parcelMoneyThreshold" | "pickupPointPrice" | "addressDeliveryPrice" | "doorstepEnabled" | "doorstepPrice" | "minMultiPerAddress" | "minBothDirections" | "collectionDays" | "isActive" | "updatedById" | "createdAt" | "updatedAt", ExtArgs["result"]["pricingConfig"]>
 export type PricingConfigInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   updatedBy?: boolean | Prisma.PricingConfig$updatedByArgs<ExtArgs>
 }
@@ -1368,9 +1446,22 @@ export type $PricingConfigPayload<ExtArgs extends runtime.Types.Extensions.Inter
      * При factualFrac = 0.5 поведінка ідентична `average`.
      */
     weightCustomFactualFraction: runtime.Decimal
+    /**
+     * ТЗ docx 27.12.26 (п.1): «Мінімальна оголошена вартість», EUR — до неї включно «Відсоток за
+     * оголошену вартість» не береться (на «Страхування» не впливає; назва колонки — історична).
+     */
     insuranceThreshold: runtime.Decimal
     insuranceRate: runtime.Decimal
     insuranceEnabled: boolean
+    /**
+     * ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» (частка 0..1) — береться, коли
+     * чекбокс «Страхування» НЕ відмічено і оголошена вартість понад мінімальну.
+     */
+    declaredValueRate: runtime.Decimal
+    /**
+     * Та сама мінімальна вартість у гривнях (для Україна→Європа): «до 20€ або до 1000 грн».
+     */
+    declaredValueMinUah: runtime.Decimal
     packagingEnabled: boolean
     packagingPrices: runtime.JsonValue | null
     /**
@@ -1864,6 +1955,8 @@ export interface PricingConfigFieldRefs {
   readonly insuranceThreshold: Prisma.FieldRef<"PricingConfig", 'Decimal'>
   readonly insuranceRate: Prisma.FieldRef<"PricingConfig", 'Decimal'>
   readonly insuranceEnabled: Prisma.FieldRef<"PricingConfig", 'Boolean'>
+  readonly declaredValueRate: Prisma.FieldRef<"PricingConfig", 'Decimal'>
+  readonly declaredValueMinUah: Prisma.FieldRef<"PricingConfig", 'Decimal'>
   readonly packagingEnabled: Prisma.FieldRef<"PricingConfig", 'Boolean'>
   readonly packagingPrices: Prisma.FieldRef<"PricingConfig", 'Json'>
   readonly packagingPer10kg: Prisma.FieldRef<"PricingConfig", 'Decimal'>

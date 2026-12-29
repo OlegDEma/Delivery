@@ -1,5 +1,6 @@
 'use client';
 
+import { NOTE_MAX, limitNoteInput } from '@/lib/constants/note';
 import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -78,8 +79,6 @@ interface ParcelDetail {
   npTtn: string | null;
   /** ТЗ docx 04.10.26: рейсу до країни посилки в базі немає взагалі (з API). */
   noTripForCountry?: boolean;
-  /** ТЗ docx 08.10.26: поріг автострахування (EUR) з тарифу посилки. */
-  insuranceThresholdEur?: number | null;
   /** ТЗ docx 04.10.26 (п.3): нотатка Клієнта, введена при створенні замовлення. */
   clientNote: string | null;
   npTrackingStatus: string | null;
@@ -91,6 +90,8 @@ interface ParcelDetail {
   deliveryCost: number | null;
   packagingCost: number | null;
   insuranceCost: number | null;
+  /** ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість». */
+  declaredValueCost?: number | null;
   addressDeliveryCost: number | null;
   /** Per ТЗ — opt-in checkbox state at creation. */
   insuranceApplied?: boolean;
@@ -782,7 +783,7 @@ export default function ParcelDetailPage() {
             <span className="text-gray-400 mx-1">·</span>
             <PhoneLink phone={parties.receiver.phone} />
             {/* ТЗ docx 08.08.26: WhatsApp/Viber — надіслати підтвердження Отримувачу. */}
-            <PartyShareButtons parcelId={parcel.id} toParty="receiver" phone={parties.receiver.phone} message={confirmationMessage} onSent={() => setConfirmRefreshKey((n) => n + 1)} className="ml-1.5" />
+            <PartyShareButtons parcelId={parcel.id} toParty="receiver" phone={parties.receiver.phone} message={confirmationMessage} notAccepted={parcel.status === 'draft'} onSent={() => setConfirmRefreshKey((n) => n + 1)} className="ml-1.5" />
             {parties.receiver.address && (() => {
               // ТЗ docx 15.07.26 (п.2): у підсумку — ЛИШЕ дані поточного способу
               // доставки. ТЗ docx 26.07.26 (п.1): для accepted+ — зі знімка.
@@ -824,7 +825,7 @@ export default function ParcelDetailPage() {
             <span className="text-gray-400 mx-1">·</span>
             <PhoneLink phone={parties.sender.phone} />
             {/* ТЗ docx 08.08.26: WhatsApp/Viber — надіслати підтвердження Відправнику. */}
-            <PartyShareButtons parcelId={parcel.id} toParty="sender" phone={parties.sender.phone} message={confirmationMessage} onSent={() => setConfirmRefreshKey((n) => n + 1)} className="ml-1.5" />
+            <PartyShareButtons parcelId={parcel.id} toParty="sender" phone={parties.sender.phone} message={confirmationMessage} notAccepted={parcel.status === 'draft'} onSent={() => setConfirmRefreshKey((n) => n + 1)} className="ml-1.5" />
             {parties.sender.address && (() => {
               // ТЗ docx 15.07.26 (п.2): лише дані поточного способу; країну UA у
               // Відправника не показуємо. ТЗ docx 26.07.26 (п.1): accepted+ — зі знімка.
@@ -919,6 +920,7 @@ export default function ParcelDetailPage() {
         savedBreakdown={{
           deliveryCost: parcel.deliveryCost,
           insuranceCost: parcel.insuranceCost,
+          declaredValueCost: parcel.declaredValueCost,
           packagingCost: parcel.packagingCost,
           doorstepCost: parcel.doorstepCost ?? null,
           parcelMoneyCost: parcel.parcelMoneyCost,
@@ -1017,10 +1019,12 @@ export default function ParcelDetailPage() {
           <Label className="text-xs text-gray-600">Нотатка до посилки</Label>
           <Input
             value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            placeholder="Напр. клієнт просив зателефонувати після 18:00"
+            onChange={(e) => setNoteDraft(limitNoteInput(e.target.value))}
+            placeholder="Напр. телефонуйте після 18:00"
             autoFocus
           />
+          {/* ТЗ docx 27.12.26 (п.2а): до 30 знаків — один рядок у списку посилок. */}
+          <div className="text-[11px] text-gray-400 text-right">{noteDraft.length}/{NOTE_MAX}</div>
           <div className="flex gap-2">
             <Button
               size="sm"

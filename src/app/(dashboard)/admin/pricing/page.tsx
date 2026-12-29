@@ -29,8 +29,13 @@ interface ConfigForm {
   weightCustomFactualFraction: string;
   insuranceEnabled: boolean;
   insurancePercent: string;        // displayed as whole-percent (1 = 1%)
-  /** ТЗ docx 08.10.26: оголошена вартість (EUR), до якої ВКЛЮЧНО страхування не нараховується автоматично. */
+  /**
+   * ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість» — без галочки «Страхування».
+   * До мінімальної оголошеної вартості ВКЛЮЧНО (євро / гривні) не береться.
+   */
+  declaredValuePercent: string;
   insuranceThreshold: string;
+  declaredValueMinUah: string;
   packagingEnabled: boolean;
   packagingPer10kg: string;
   /** Per ТЗ §53 — нижній tier «Пакет%» (сума ≤ порогу). */
@@ -62,6 +67,8 @@ interface ApiPricingConfig {
   insuranceEnabled: boolean;
   insuranceRate: string | number;
   insuranceThreshold: string | number;
+  declaredValueRate: string | number;
+  declaredValueMinUah: string | number;
   packagingEnabled: boolean;
   packagingPer10kg: string | number;
   parcelMoneyPercent: string | number;
@@ -89,7 +96,9 @@ function toForm(c: ApiPricingConfig): ConfigForm {
     // DB stores fraction (0..1), UI shows percent (0..100). Round to avoid
     // floating-point noise like 0.029999... → 2.9999999%.
     insurancePercent: ((Number(c.insuranceRate) || 0) * 100).toFixed(2).replace(/\.?0+$/, '') || '0',
+    declaredValuePercent: ((Number(c.declaredValueRate) || 0) * 100).toFixed(2).replace(/\.?0+$/, '') || '0',
     insuranceThreshold: String(c.insuranceThreshold ?? '20'),
+    declaredValueMinUah: String(c.declaredValueMinUah ?? '1000'),
     packagingEnabled: !!c.packagingEnabled,
     packagingPer10kg: String(c.packagingPer10kg ?? '0'),
     parcelMoneyPercent: String(c.parcelMoneyPercent ?? '0'),
@@ -163,7 +172,9 @@ export default function PricingPage() {
       { key: 'doorstepPrice',               label: 'Доставка до порога (€)',       min: 0, max: 1000 },
       { key: 'packagingPer10kg',            label: 'Пакування (€/10кг)',           min: 0, max: 1000 },
       { key: 'insurancePercent',            label: 'Страхування (%)',              min: 0, max: 100 },
+      { key: 'declaredValuePercent',        label: 'Відсоток за оголошену вартість', min: 0, max: 100 },
       { key: 'insuranceThreshold',          label: 'Мінімальна оголошена вартість (EUR)', min: 0, max: 100000 },
+      { key: 'declaredValueMinUah',         label: 'Мінімальна оголошена вартість (грн)', min: 0, max: 10000000 },
       { key: 'parcelMoneyPercent',          label: 'Пакет % (≤ порогу)',           min: 0, max: 100 },
       { key: 'parcelMoneyPercentHigh',      label: 'Пакет % (> порогу)',           min: 0, max: 100 },
       { key: 'parcelMoneyThreshold',        label: 'Поріг суми Пакета (EUR)',      min: 0, max: 1000000 },
@@ -194,8 +205,10 @@ export default function PricingPage() {
         insuranceEnabled:     c.insuranceEnabled,
         // UI is whole-percent; DB stores 0..1 fraction.
         insuranceRate:        (parseNum(c.insurancePercent) ?? 0) / 100,
-        // ТЗ docx 08.10.26: поріг автострахування.
+        // ТЗ docx 27.12.26 (п.1): відсоток за оголошену вартість і мінімум, з якого він береться.
+        declaredValueRate:    (parseNum(c.declaredValuePercent) ?? 0) / 100,
         insuranceThreshold:   parseNum(c.insuranceThreshold),
+        declaredValueMinUah:  parseNum(c.declaredValueMinUah),
         packagingEnabled:     c.packagingEnabled,
         packagingPer10kg:     parseNum(c.packagingPer10kg),
         parcelMoneyPercent:     parseNum(c.parcelMoneyPercent),
@@ -452,6 +465,63 @@ export default function PricingPage() {
               <div className="border-t pt-3 space-y-3">
                 <div className="text-sm font-semibold text-gray-700">Додаткові послуги</div>
 
+                {/* ТЗ docx 27.12.26 (п.1): «в Додаткових послугах перед рядком Страхування додати
+                    рядок „Відсоток за оголошену вартість“», правіше — відсоток і «Мінімальна
+                    оголошена вартість» (перенесена з рядка «Страхування»). Гривневий мінімум —
+                    окремо, бо в ТЗ він названий круглою сумою: «20€ або 1000 грн». */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                  <div className="text-sm">Відсоток за оголошену вартість</div>
+                  <div>
+                    <Label className="text-xs">
+                      % від оголошеної вартості{' '}
+                      <FieldHint text="Береться, коли чекбокс «Страхування» НЕ відмічено, а оголошена вартість вища за мінімальну. Якщо «Страхування» відмічено, діє лише відсоток страхування." />
+                    </Label>
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      aria-label="Відсоток за оголошену вартість"
+                      value={config.declaredValuePercent}
+                      onChange={(e) => update(config.id, 'declaredValuePercent', e.target.value)}
+                    />
+                  </div>
+                  {config.direction === 'ua_to_eu' ? (
+                    <div>
+                      <Label className="text-xs">
+                        Мінімальна оголошена вартість, грн{' '}
+                        <FieldHint text="До цієї суми ВКЛЮЧНО відсоток не береться. У напрямку Україна→Європа вартість оголошують у гривнях (1000 грн ≈ 20 €)." />
+                      </Label>
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step="1"
+                        min="0"
+                        aria-label="Мінімальна оголошена вартість, грн"
+                        value={config.declaredValueMinUah}
+                        onChange={(e) => update(config.id, 'declaredValueMinUah', e.target.value)}
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <Label className="text-xs">
+                        Мінімальна оголошена вартість, EUR{' '}
+                        <FieldHint text="До цієї суми ВКЛЮЧНО відсоток за оголошену вартість не береться." />
+                      </Label>
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        aria-label="Мінімальна оголошена вартість, EUR"
+                        value={config.insuranceThreshold}
+                        onChange={(e) => update(config.id, 'insuranceThreshold', e.target.value)}
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Страхування */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                   <label className="flex items-center gap-2 text-sm">
@@ -474,24 +544,6 @@ export default function PricingPage() {
                       max="100"
                       value={config.insurancePercent}
                       onChange={(e) => update(config.id, 'insurancePercent', e.target.value)}
-                      disabled={!config.insuranceEnabled}
-                    />
-                  </div>
-                  {/* ТЗ docx 08.10.26: «У послузі Страхування треба додати поле, де буде
-                      відображатись величина оголошеної вартості посилки, до якої включно
-                      страхування автоматично не нараховуватиметься». */}
-                  <div>
-                    <Label className="text-xs">
-                      Мінімальна оголошена вартість, EUR{' '}
-                      <FieldHint text="До цієї суми ВКЛЮЧНО страхування автоматично не нараховується (лише якщо клієнт сам відмітив чекбокс). Понад неї — страхування обов'язкове. Для напрямку Україна→Європа — еквівалент у гривнях за курсом НБУ." />
-                    </Label>
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0"
-                      value={config.insuranceThreshold}
-                      onChange={(e) => update(config.id, 'insuranceThreshold', e.target.value)}
                       disabled={!config.insuranceEnabled}
                     />
                   </div>

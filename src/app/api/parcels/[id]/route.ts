@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import type { ParcelStatus } from '@/generated/prisma/enums';
 import type { Prisma } from '@/generated/prisma/client';
 import { calculateParcelCost } from '@/lib/utils/pricing';
-import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { placeVolumetricWeight, roundWeight } from '@/lib/utils/volumetric';
+import { NOTE_MAX, NOTE_TOO_LONG_MESSAGE, cleanNote } from '@/lib/constants/note';
 import { requireRole, requireStaff } from '@/lib/auth/guards';
 import { ADMIN_ROLES } from '@/lib/constants/roles';
 import { parseBody, updateParcelSchema } from '@/lib/validators';
@@ -127,22 +127,6 @@ export async function GET(
     parcel.receiverAddress?.country ?? parcel.receiver?.country,
   );
 
-  // ТЗ docx 08.10.26: поріг автострахування задається в Тарифах. Картка «Деталі»
-  // блокує чекбокс «Страхування» за цим порогом — беремо його з того самого тарифу,
-  // яким PATCH перераховує вартість (країна: рейс → пункт збору → адреса сторони).
-  const tripCountryIfEu = parcel.trip?.country && parcel.trip.country !== 'UA' ? parcel.trip.country : null;
-  const pricingCountry = parcel.direction === 'eu_to_ua'
-    ? (tripCountryIfEu || parcel.collectionPoint?.country || parcel.senderAddress?.country)
-    : (tripCountryIfEu || parcel.receiverAddress?.country);
-  const pricingForThreshold = pricingCountry && pricingCountry !== 'UA'
-    ? await prisma.pricingConfig.findFirst({
-        where: { direction: parcel.direction, country: pricingCountry, isActive: true },
-        orderBy: { createdAt: 'desc' },
-        select: { insuranceThreshold: true },
-      })
-    : null;
-  const insuranceThresholdEur = pricingForThreshold ? Number(pricingForThreshold.insuranceThreshold) : null;
-
   // ТЗ docx 27.11.26: поїздку завершено — зміни заблоковано (для всіх, крім Суперадміна;
   // сторінка ховає кнопки, сервер теж відмовить).
   const journeyCompleted = isTripJourneyCompleted(parcel.trip);
@@ -151,7 +135,6 @@ export async function GET(
     journeyCompleted,
     journeyLocked: journeyCompleted && guard.user.role !== 'super_admin',
     noTripForCountry,
-    insuranceThresholdEur,
     auditLog: auditEntries.map((a) => ({
       id: a.id,
       event: a.event,
@@ -266,6 +249,10 @@ export async function PATCH(
     const partySnapshot = parcel.status === 'draft'
       ? await snapshotParcelParties(prisma, id)
       : null;
+    // ТЗ docx 27.12.26 (п.2а): нотатка — до 30 знаків (службові записи статусу — без обмеження).
+    if (body.status === parcel.status && cleanNote(body.statusNote).length > NOTE_MAX) {
+      return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
+    }
     const statusUpdateData: Prisma.ParcelUpdateInput = {
       status: body.status as ParcelStatus,
       ...(partySnapshot ?? {}),
@@ -650,20 +637,14 @@ export async function PATCH(
             : (parcel.declaredValueCurrency || 'EUR');
           const declaredValueEur = await toEur(Number(declaredValue) || 0, declaredCurrency);
           const pricingInput = buildPricingInput(pricing);
-          // ТЗ docx 23.12.26 (п.3): Клієнт зняв автоматичну галочку «Страхування» — у посилці
-          // лишається «без страхування» при вартості понад поріг. Перерахунок (вага, адреса,
-          // правка Працівника) не вмикає його знову; увімкнути можна лише галочкою.
-          const storedDeclaredEur = await toEur(Number(parcel.declaredValue) || 0, parcel.declaredValueCurrency || 'EUR');
-          const insuranceDeclined = !insuranceApplied && !parcel.insuranceApplied
-            && storedDeclaredEur > (pricingInput.insuranceAutoThresholdEur ?? INSURANCE_AUTO_THRESHOLD_EUR);
           const breakdown = calculateParcelCost(
             pricingInput,
             {
               actualWeight: totalWeight,
               volumetricWeight: totalVolWeight,
               declaredValue: declaredValueEur,
+              declaredValueUah: declaredCurrency === 'UAH' ? Number(declaredValue) || 0 : null,
               insurance: !!insuranceApplied,
-              insuranceDeclined,
               needsPackaging: !!needsPackaging,
               isDoorstepDelivery: !!doorstepDelivery,
               isAddressDelivery,
@@ -691,8 +672,8 @@ export async function PATCH(
           );
           updateData.deliveryCost = breakdown.deliveryCost;
           updateData.insuranceCost = breakdown.insuranceCost;
-          // Вартість стала понад поріг — страхування ввімкнулось саме; прапорець має це показувати.
-          if (breakdown.insuranceAutoApplied) updateData.insuranceApplied = true;
+          // ТЗ docx 27.12.26 (п.1): або страхування, або відсоток за оголошену вартість.
+          updateData.declaredValueCost = breakdown.declaredValueCost;
           updateData.packagingCost = breakdown.packagingCost;
           updateData.doorstepCost = breakdown.doorstepCost;
           updateData.addressDeliveryCost = breakdown.addressDeliveryCost;

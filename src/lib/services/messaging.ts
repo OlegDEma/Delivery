@@ -186,6 +186,8 @@ export async function sendConfirmation(args: SendConfirmationArgs): Promise<{
     },
   });
   if (!parcel) throw new Error('PARCEL_NOT_FOUND');
+  // ТЗ docx 27.12.26 (п.2в): підтвердження — лише після «Прийнято до перевезення».
+  if (parcel.status === 'draft') throw new Error('PARCEL_NOT_ACCEPTED');
 
   const parties = parcelParties(parcel);
   const target = args.toParty === 'sender' ? parties.sender : parties.receiver;

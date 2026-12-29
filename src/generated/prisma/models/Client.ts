@@ -36,6 +36,8 @@ export type ClientMinAggregateOutputType = {
   organizationName: string | null
   country: $Enums.Country | null
   notes: string | null
+  importSource: string | null
+  importedAt: Date | null
   createdById: string | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -54,6 +56,8 @@ export type ClientMaxAggregateOutputType = {
   organizationName: string | null
   country: $Enums.Country | null
   notes: string | null
+  importSource: string | null
+  importedAt: Date | null
   createdById: string | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -72,6 +76,8 @@ export type ClientCountAggregateOutputType = {
   organizationName: number
   country: number
   notes: number
+  importSource: number
+  importedAt: number
   createdById: number
   createdAt: number
   updatedAt: number
@@ -92,6 +98,8 @@ export type ClientMinAggregateInputType = {
   organizationName?: true
   country?: true
   notes?: true
+  importSource?: true
+  importedAt?: true
   createdById?: true
   createdAt?: true
   updatedAt?: true
@@ -110,6 +118,8 @@ export type ClientMaxAggregateInputType = {
   organizationName?: true
   country?: true
   notes?: true
+  importSource?: true
+  importedAt?: true
   createdById?: true
   createdAt?: true
   updatedAt?: true
@@ -128,6 +138,8 @@ export type ClientCountAggregateInputType = {
   organizationName?: true
   country?: true
   notes?: true
+  importSource?: true
+  importedAt?: true
   createdById?: true
   createdAt?: true
   updatedAt?: true
@@ -219,6 +231,8 @@ export type ClientGroupByOutputType = {
   organizationName: string | null
   country: $Enums.Country | null
   notes: string | null
+  importSource: string | null
+  importedAt: Date | null
   createdById: string | null
   createdAt: Date
   updatedAt: Date
@@ -258,6 +272,8 @@ export type ClientWhereInput = {
   organizationName?: Prisma.StringNullableFilter<"Client"> | string | null
   country?: Prisma.EnumCountryNullableFilter<"Client"> | $Enums.Country | null
   notes?: Prisma.StringNullableFilter<"Client"> | string | null
+  importSource?: Prisma.StringNullableFilter<"Client"> | string | null
+  importedAt?: Prisma.DateTimeNullableFilter<"Client"> | Date | string | null
   createdById?: Prisma.UuidNullableFilter<"Client"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Client"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Client"> | Date | string
@@ -282,6 +298,8 @@ export type ClientOrderByWithRelationInput = {
   organizationName?: Prisma.SortOrderInput | Prisma.SortOrder
   country?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
+  importSource?: Prisma.SortOrderInput | Prisma.SortOrder
+  importedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -309,6 +327,8 @@ export type ClientWhereUniqueInput = Prisma.AtLeast<{
   organizationName?: Prisma.StringNullableFilter<"Client"> | string | null
   country?: Prisma.EnumCountryNullableFilter<"Client"> | $Enums.Country | null
   notes?: Prisma.StringNullableFilter<"Client"> | string | null
+  importSource?: Prisma.StringNullableFilter<"Client"> | string | null
+  importedAt?: Prisma.DateTimeNullableFilter<"Client"> | Date | string | null
   createdById?: Prisma.UuidNullableFilter<"Client"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Client"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Client"> | Date | string
@@ -333,6 +353,8 @@ export type ClientOrderByWithAggregationInput = {
   organizationName?: Prisma.SortOrderInput | Prisma.SortOrder
   country?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
+  importSource?: Prisma.SortOrderInput | Prisma.SortOrder
+  importedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -357,6 +379,8 @@ export type ClientScalarWhereWithAggregatesInput = {
   organizationName?: Prisma.StringNullableWithAggregatesFilter<"Client"> | string | null
   country?: Prisma.EnumCountryNullableWithAggregatesFilter<"Client"> | $Enums.Country | null
   notes?: Prisma.StringNullableWithAggregatesFilter<"Client"> | string | null
+  importSource?: Prisma.StringNullableWithAggregatesFilter<"Client"> | string | null
+  importedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Client"> | Date | string | null
   createdById?: Prisma.UuidNullableWithAggregatesFilter<"Client"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Client"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Client"> | Date | string
@@ -375,6 +399,8 @@ export type ClientCreateInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -398,6 +424,8 @@ export type ClientUncheckedCreateInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -421,6 +449,8 @@ export type ClientUpdateInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -444,6 +474,8 @@ export type ClientUncheckedUpdateInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -467,6 +499,8 @@ export type ClientCreateManyInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -485,6 +519,8 @@ export type ClientUpdateManyMutationInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -502,6 +538,8 @@ export type ClientUncheckedUpdateManyInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -530,6 +568,8 @@ export type ClientCountOrderByAggregateInput = {
   organizationName?: Prisma.SortOrder
   country?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  importSource?: Prisma.SortOrder
+  importedAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -548,6 +588,8 @@ export type ClientMaxOrderByAggregateInput = {
   organizationName?: Prisma.SortOrder
   country?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  importSource?: Prisma.SortOrder
+  importedAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -566,6 +608,8 @@ export type ClientMinOrderByAggregateInput = {
   organizationName?: Prisma.SortOrder
   country?: Prisma.SortOrder
   notes?: Prisma.SortOrder
+  importSource?: Prisma.SortOrder
+  importedAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -722,6 +766,8 @@ export type ClientCreateWithoutCreatedByInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -744,6 +790,8 @@ export type ClientUncheckedCreateWithoutCreatedByInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -795,6 +843,8 @@ export type ClientScalarWhereInput = {
   organizationName?: Prisma.StringNullableFilter<"Client"> | string | null
   country?: Prisma.EnumCountryNullableFilter<"Client"> | $Enums.Country | null
   notes?: Prisma.StringNullableFilter<"Client"> | string | null
+  importSource?: Prisma.StringNullableFilter<"Client"> | string | null
+  importedAt?: Prisma.DateTimeNullableFilter<"Client"> | Date | string | null
   createdById?: Prisma.UuidNullableFilter<"Client"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Client"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Client"> | Date | string
@@ -813,6 +863,8 @@ export type ClientCreateWithoutAddressesInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -835,6 +887,8 @@ export type ClientUncheckedCreateWithoutAddressesInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -873,6 +927,8 @@ export type ClientUpdateWithoutAddressesInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -895,6 +951,8 @@ export type ClientUncheckedUpdateWithoutAddressesInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -917,6 +975,8 @@ export type ClientCreateWithoutSentParcelsInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -939,6 +999,8 @@ export type ClientUncheckedCreateWithoutSentParcelsInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -966,6 +1028,8 @@ export type ClientCreateWithoutReceivedParcelsInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -988,6 +1052,8 @@ export type ClientUncheckedCreateWithoutReceivedParcelsInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1026,6 +1092,8 @@ export type ClientUpdateWithoutSentParcelsInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1048,6 +1116,8 @@ export type ClientUncheckedUpdateWithoutSentParcelsInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1081,6 +1151,8 @@ export type ClientUpdateWithoutReceivedParcelsInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1103,6 +1175,8 @@ export type ClientUncheckedUpdateWithoutReceivedParcelsInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1125,6 +1199,8 @@ export type ClientCreateWithoutRouteTasksInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -1147,6 +1223,8 @@ export type ClientUncheckedCreateWithoutRouteTasksInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1185,6 +1263,8 @@ export type ClientUpdateWithoutRouteTasksInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1207,6 +1287,8 @@ export type ClientUncheckedUpdateWithoutRouteTasksInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1229,6 +1311,8 @@ export type ClientCreateWithoutClaimsInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -1251,6 +1335,8 @@ export type ClientUncheckedCreateWithoutClaimsInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdById?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1289,6 +1375,8 @@ export type ClientUpdateWithoutClaimsInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1311,6 +1399,8 @@ export type ClientUncheckedUpdateWithoutClaimsInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1333,6 +1423,8 @@ export type ClientCreateManyCreatedByInput = {
   organizationName?: string | null
   country?: $Enums.Country | null
   notes?: string | null
+  importSource?: string | null
+  importedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -1350,6 +1442,8 @@ export type ClientUpdateWithoutCreatedByInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1372,6 +1466,8 @@ export type ClientUncheckedUpdateWithoutCreatedByInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1394,6 +1490,8 @@ export type ClientUncheckedUpdateManyWithoutCreatedByInput = {
   organizationName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableEnumCountryFieldUpdateOperationsInput | $Enums.Country | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  importedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1478,6 +1576,8 @@ export type ClientSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   organizationName?: boolean
   country?: boolean
   notes?: boolean
+  importSource?: boolean
+  importedAt?: boolean
   createdById?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1503,6 +1603,8 @@ export type ClientSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   organizationName?: boolean
   country?: boolean
   notes?: boolean
+  importSource?: boolean
+  importedAt?: boolean
   createdById?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1522,6 +1624,8 @@ export type ClientSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   organizationName?: boolean
   country?: boolean
   notes?: boolean
+  importSource?: boolean
+  importedAt?: boolean
   createdById?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1541,13 +1645,15 @@ export type ClientSelectScalar = {
   organizationName?: boolean
   country?: boolean
   notes?: boolean
+  importSource?: boolean
+  importedAt?: boolean
   createdById?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   deletedAt?: boolean
 }
 
-export type ClientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "phone" | "phoneNormalized" | "firstName" | "lastName" | "middleName" | "email" | "clientType" | "organizationName" | "country" | "notes" | "createdById" | "createdAt" | "updatedAt" | "deletedAt", ExtArgs["result"]["client"]>
+export type ClientOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "phone" | "phoneNormalized" | "firstName" | "lastName" | "middleName" | "email" | "clientType" | "organizationName" | "country" | "notes" | "importSource" | "importedAt" | "createdById" | "createdAt" | "updatedAt" | "deletedAt", ExtArgs["result"]["client"]>
 export type ClientInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   createdBy?: boolean | Prisma.Client$createdByArgs<ExtArgs>
   addresses?: boolean | Prisma.Client$addressesArgs<ExtArgs>
@@ -1586,6 +1692,11 @@ export type $ClientPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     organizationName: string | null
     country: $Enums.Country | null
     notes: string | null
+    /**
+     * Звідки перенесено картку («nova_poshta» — імпорт із Нової пошти); null — створено в програмі.
+     */
+    importSource: string | null
+    importedAt: Date | null
     createdById: string | null
     createdAt: Date
     updatedAt: Date
@@ -2030,6 +2141,8 @@ export interface ClientFieldRefs {
   readonly organizationName: Prisma.FieldRef<"Client", 'String'>
   readonly country: Prisma.FieldRef<"Client", 'Country'>
   readonly notes: Prisma.FieldRef<"Client", 'String'>
+  readonly importSource: Prisma.FieldRef<"Client", 'String'>
+  readonly importedAt: Prisma.FieldRef<"Client", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"Client", 'String'>
   readonly createdAt: Prisma.FieldRef<"Client", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Client", 'DateTime'>

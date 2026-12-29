@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { importSourceLabel } from '@/lib/constants/import-source';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -76,6 +77,9 @@ interface ClientDetail {
   country: string | null;
   clientType: string;
   notes: string | null;
+  /** Картку перенесено з іншої бази («nova_poshta») і коли. */
+  importSource?: string | null;
+  importedAt?: string | null;
   addresses: Address[];
   sentParcels: ParcelRef[];
   receivedParcels: ParcelRef[];
@@ -210,6 +214,11 @@ export default function ClientDetailPage() {
           <div className="text-sm text-gray-500">{client.phone}</div>
           {client.country && (
             <Badge variant="secondary" className="mt-1">{COUNTRY_LABELS[client.country as CountryCode]}</Badge>
+          )}
+          {importSourceLabel(client.importSource) && (
+            <Badge variant="outline" className="mt-1 ml-1 border-red-300 text-red-700">
+              {importSourceLabel(client.importSource)}{client.importedAt ? ` · перенесено ${formatDate(client.importedAt)}` : ''}
+            </Badge>
           )}
         </div>
         <Button variant="outline" size="sm" onClick={() => setEditing(!editing)}>

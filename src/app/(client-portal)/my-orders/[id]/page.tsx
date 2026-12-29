@@ -67,6 +67,8 @@ interface ParcelDetail {
   totalCost: number | null;
   deliveryCost: number | null;
   insuranceCost: number | null;
+  /** ТЗ docx 27.12.26 (п.1): «Відсоток за оголошену вартість». */
+  declaredValueCost?: number | null;
   packagingCost: number | null;
   doorstepCost: number | null;
   parcelMoneyAmount: number | null;
@@ -446,6 +448,7 @@ export default function MyOrderDetailPage() {
         savedBreakdown={{
           deliveryCost: parcel.deliveryCost,
           insuranceCost: parcel.insuranceCost,
+          declaredValueCost: parcel.declaredValueCost,
           packagingCost: parcel.packagingCost,
           doorstepCost: parcel.doorstepCost,
           parcelMoneyCost: parcel.parcelMoneyCost,
@@ -494,7 +497,7 @@ export default function MyOrderDetailPage() {
           у будь-кого, хто створює посилку. Реалізація стандартна» — ті самі кнопки, що в
           Працівника. Після «Доставлено» фото видаляються автоматично, тож тоді кнопок немає. */}
       {!isTerminal(parcel.status) ? (
-        <OrderExtras orderId={parcel.id} photos={parcel.photos} onChanged={fetchParcel} />
+        <OrderExtras orderId={parcel.id} photos={parcel.photos} note={parcel.clientNote} onChanged={fetchParcel} />
       ) : parcel.photos?.length ? (
         <div className="flex gap-2 flex-wrap">
           {parcel.photos.map((url, i) => (

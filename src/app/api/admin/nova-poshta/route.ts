@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth/guards';
 import { ROLES } from '@/lib/constants/roles';
 import { logger } from '@/lib/logger';
+import { normalizePhone } from '@/lib/utils/phone';
 import { encryptSecret } from '@/lib/crypto/secret';
 import { getContactPersons, getSenderCounterparty, npErrorText } from '@/lib/nova-poshta/client';
 import { resolveWarehouse } from '@/lib/nova-poshta/resolve';
@@ -85,7 +86,9 @@ export async function PATCH(request: NextRequest) {
       Object.assign(data, {
         apiKeyEncrypted: encryptSecret(newKey), apiKeyLast4: newKey.slice(-4),
         senderRef: current.senderRef, senderName: current.senderName,
-        contactRef: current.contactRef, contactName: current.contactName, contactPhone: current.phone,
+        contactRef: current.contactRef, contactName: current.contactName,
+        // Телефон, вписаний вручну (ТЗ 27.12.26), новий ключ того самого кабінету не затирає.
+        contactPhone: current.contactRef === s.contactRef && s.contactPhone ? s.contactPhone : current.phone,
       });
       if (!s.warehouseRef) {
         const w = await resolveWarehouse(DEFAULT_SENDER_CITY, DEFAULT_SENDER_WAREHOUSE);
@@ -108,6 +111,16 @@ export async function PATCH(request: NextRequest) {
         senderRef: picked.senderRef, senderName: picked.senderName,
         contactRef: picked.contactRef, contactName: picked.contactName, contactPhone: picked.phone,
       });
+    }
+
+    // ТЗ docx 27.12.26 (коментар до 23.12.26): телефон Відправника в накладних можна змінити тут.
+    const phone = str('contactPhone');
+    if (phone !== undefined) {
+      const digits = normalizePhone(phone);
+      if (!/^380\d{9}$/.test(digits)) {
+        return NextResponse.json({ error: 'Телефон Відправника — український номер: +380 і ще 9 цифр' }, { status: 400 });
+      }
+      data.contactPhone = digits;
     }
 
     const city = str('cityName');

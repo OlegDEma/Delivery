@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth/guards';
 import { isUuid } from '@/lib/validators/common';
 import { lockIfParcelTripCompleted } from '@/lib/trips/completed-lock';
 import { logger } from '@/lib/logger';
+import { NOTE_MAX, NOTE_TOO_LONG_MESSAGE, cleanNote } from '@/lib/constants/note';
 
 /**
  * ТЗ docx 19.11.26: «при редагуванні створеної раніше посилки мають бути доступні абсолютно
@@ -14,14 +15,6 @@ import { logger } from '@/lib/logger';
  * «Додати нотатку» (`parcel_status_history.is_note`). Тут Працівник додає нову нотатку (POST)
  * або виправляє текст наявної (PATCH). Друкуються вони у «Примітках» списку рейсу.
  */
-
-const NOTE_MAX = 500;
-/** Нотатка Клієнта з форми замовлення — колонка VarChar(150). */
-const CLIENT_NOTE_MAX = 150;
-
-function cleanText(raw: unknown): string {
-  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
-}
 
 async function loadParcel(id: string) {
   return prisma.parcel.findFirst({ where: { id, deletedAt: null }, select: { id: true, status: true, clientNote: true } });
@@ -41,9 +34,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (locked) return locked;
 
   const body: { text?: unknown } | null = await request.json().catch(() => null);
-  const text = cleanText(body?.text);
+  const text = cleanNote(body?.text);
   if (!text) return NextResponse.json({ error: 'Введіть текст примітки' }, { status: 400 });
-  if (text.length > NOTE_MAX) return NextResponse.json({ error: `Примітка — не більше ${NOTE_MAX} знаків` }, { status: 400 });
+  if (text.length > NOTE_MAX) return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
 
   const entry = await prisma.parcelStatusHistory.create({
     data: { parcelId: id, status: parcel.status, changedById: guard.user.userId, notes: text, isNote: true },
@@ -67,12 +60,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const body: { entryId?: unknown; text?: unknown } | null = await request.json().catch(() => null);
   const entryId = typeof body?.entryId === 'string' ? body.entryId : '';
-  const text = cleanText(body?.text);
+  const text = cleanNote(body?.text);
 
   if (entryId === 'client') {
-    if (text.length > CLIENT_NOTE_MAX) {
-      return NextResponse.json({ error: `Нотатка Клієнта — не більше ${CLIENT_NOTE_MAX} знаків` }, { status: 400 });
-    }
+    if (text.length > NOTE_MAX) return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
     await prisma.parcel.update({ where: { id }, data: { clientNote: text || null } });
     logger.audit('parcel.note_edited', { parcelId: id, userId: guard.user.userId, entry: 'client' });
     return NextResponse.json({ ok: true });
@@ -84,7 +75,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     select: { id: true },
   });
   if (!entry) return NextResponse.json({ error: 'Нотатку не знайдено' }, { status: 404 });
-  if (text.length > NOTE_MAX) return NextResponse.json({ error: `Примітка — не більше ${NOTE_MAX} знаків` }, { status: 400 });
+  if (text.length > NOTE_MAX) return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
 
   if (!text) {
     // Порожній текст — нотатку прибрано (у списку рейсу її більше немає).

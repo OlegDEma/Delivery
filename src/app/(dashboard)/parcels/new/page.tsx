@@ -25,7 +25,6 @@ import { effectiveTripStatus } from '@/lib/trips/schedule';
 import { type CollectionState } from '@/components/parcels/collection-block';
 import { PhoneInput } from '@/components/shared/phone-input';
 import { isPickupPointPricing, isAddressDeliveryPricing } from '@/lib/utils/pricing-flags';
-import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { BarcodeScanButton } from '@/components/shared/barcode-scan-button';
 import type { NpSenderFromLabel } from '@/lib/utils/np-waybill-ocr';
 import { tripRouteLabel } from '@/lib/constants/countries';
@@ -195,14 +194,6 @@ export default function NewParcelPage() {
   }
   const [declaredValue, setDeclaredValue] = useState('');
   const [insurance, setInsurance] = useState(false);
-  // ТЗ docx 21.09.26 (п.4): понад 50 € оголошеної вартості (для UA→EU —
-  // гривневий еквівалент) страхування вмикається автоматично на сервері.
-  // Прапорець приходить з «Розрахунку вартості» — блокуємо чекбокс, щоб
-  // оператор не знімав те, що вже враховано в сумі.
-  const [insuranceAuto, setInsuranceAuto] = useState(false);
-  // ТЗ docx 08.10.26: поріг автострахування — з тарифу напрямку (через калькулятор);
-  // константа — лише значення, поки тариф ще не завантажено.
-  const [insuranceThresholdEur, setInsuranceThresholdEur] = useState(INSURANCE_AUTO_THRESHOLD_EUR);
 
   // «Пакет» (per ТЗ) — sender's cash transfer to receiver. The amount is NOT
   // a delivery cost; the calculator computes a % fee from it instead. Empty
@@ -690,7 +681,7 @@ export default function NewParcelPage() {
         description: description || undefined,
         declaredValue: declaredValue ? Number(declaredValue) : undefined,
         declaredValueCurrency: declaredCurrency,
-        insurance: insurance || insuranceAuto,
+        insurance,
         parcelMoneyAmount:
           parcelMoneyEnabled && Number(parcelMoneyAmount) > 0
             ? Number(parcelMoneyAmount)
@@ -1192,8 +1183,6 @@ export default function NewParcelPage() {
           declaredValue={Number(declaredValue) || 0}
           declaredValueCurrency={declaredCurrency}
           insurance={insurance}
-          onInsuranceAutoApplied={setInsuranceAuto}
-          onInsuranceThreshold={setInsuranceThresholdEur}
           needsPackaging={needsPackaging || places.some(p => p.needsPackaging)}
           isDoorstepDelivery={canDoorstep && doorstepDelivery}
           isAddressDelivery={isAddressDeliveryPricing({ direction, receiverDeliveryMethod: recvDeliveryMethod })}
@@ -1218,8 +1207,7 @@ export default function NewParcelPage() {
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="insurance-cb"
-                  checked={insurance || insuranceAuto}
-                  disabled={insuranceAuto}
+                  checked={insurance}
                   onCheckedChange={(c) => setInsurance(c === true)}
                 />
                 <Label htmlFor="insurance-cb" className="text-sm font-medium cursor-pointer">
@@ -1227,17 +1215,13 @@ export default function NewParcelPage() {
                   <FieldHint text="При активації до вартості посилки додається % від Оголошеної вартості." />
                 </Label>
               </div>
-              {insuranceAuto && (
-                <div className="mt-1 text-xs text-amber-700">
-                  Обовʼязкове: оголошена вартість перевищує {insuranceThresholdEur} € (ТЗ 08.10.26).
-                </div>
-              )}
               <div className="mt-1 text-xs text-gray-500">
-                {insurance || insuranceAuto
+                {insurance
                   ? (Number(declaredValue) > 0
                       ? `Сума страхування рахується автоматично — див. блок «Розрахунок вартості» вище.`
                       : 'Вкажіть оголошену вартість, щоб розрахувати страхування.')
-                  : 'Не застраховано.'}
+                  // ТЗ docx 27.12.26 (п.1): без галочки понад мінімальну вартість діє інший відсоток.
+                  : 'Не застраховано. Понад мінімальну оголошену вартість береться «Відсоток за оголошену вартість».'}
               </div>
             </div>
 

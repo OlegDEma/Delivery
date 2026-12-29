@@ -1,10 +1,9 @@
 'use client';
 
-import { useImperativeHandle, useEffect, useState, type Ref } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { declaredCurrencyFor, declaredCurrencyLabel } from '@/lib/constants/declared-currency';
 import { toast } from 'sonner';
 import type { ParcelEditHandle } from './parcel-places-card';
-import { INSURANCE_AUTO_THRESHOLD_EUR } from '@/lib/constants/insurance';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,8 +38,6 @@ interface ParcelDetailsCardProps {
     assignedCourier: { id: string; fullName: string } | null;
     estimatedDeliveryStart: string | null;
     estimatedDeliveryEnd: string | null;
-    /** ТЗ docx 08.10.26: поріг автострахування (EUR) з тарифу посилки; null — тарифу нема. */
-    insuranceThresholdEur?: number | null;
     /** ТЗ docx 09.10.26: для назви напрямку з конкретною країною («Україна → Нідерланди»). */
     trip?: { country: string } | null;
     collectionPoint?: { country: string } | null;
@@ -64,42 +61,6 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
   const [paymentInUkraine, setPaymentInUkraine] = useState(parcel.paymentInUkraine);
   const [needsPackaging, setNeedsPackaging] = useState(parcel.needsPackaging);
   const [insuranceApplied, setInsuranceApplied] = useState(!!parcel.insuranceApplied);
-  /**
-   * ТЗ docx 21.09.26 (п.4): понад 50 € оголошеної вартості страхування
-   * вмикається автоматично (для гривні — еквівалент за курсом НБУ).
-   * Аудит 04.10.26: у формах створення/редагування чекбокс уже блокувався, а
-   * ось у цій картці його можна було зняти — сервер усе одно нараховував
-   * страхування, тож екран суперечив рахунку. Курс тягнемо лише коли він
-   * справді потрібен (оголошена вартість у гривнях).
-   */
-  const [uahPerEur, setUahPerEur] = useState<number | null>(null);
-  const declaredIsUah = (parcel.declaredValueCurrency ?? 'EUR') === 'UAH';
-  useEffect(() => {
-    if (!declaredIsUah || uahPerEur !== null) return;
-    let active = true;
-    fetch('/api/nbu-rate')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (active && d?.rate) setUahPerEur(Number(d.rate)); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [declaredIsUah, uahPerEur]);
-  const declaredEur = (() => {
-    const raw = Number(declaredValue);
-    if (!Number.isFinite(raw) || raw <= 0) return 0;
-    if (!declaredIsUah) return raw;
-    return uahPerEur ? raw / uahPerEur : 0;
-  })();
-  // ТЗ docx 08.10.26: поріг — з Тарифів (як і в розрахунку на сервері).
-  const insuranceThresholdEur = parcel.insuranceThresholdEur ?? INSURANCE_AUTO_THRESHOLD_EUR;
-  // ТЗ docx 23.12.26 (п.3): Клієнт зняв автоматичну галочку (вартість понад поріг, а страхування
-  // в посилці немає) — його вибір поважаємо: не вмикаємо самі і не блокуємо галочку.
-  const storedDeclaredEur = (() => {
-    const raw = Number(parcel.declaredValue) || 0;
-    if (!declaredIsUah) return raw;
-    return uahPerEur ? raw / uahPerEur : 0;
-  })();
-  const insuranceDeclined = !parcel.insuranceApplied && storedDeclaredEur > insuranceThresholdEur;
-  const insuranceAutoApplied = !insuranceDeclined && declaredEur > insuranceThresholdEur;
   // Stored as string so user can clear the field while editing (per fix
   // applied to admin tariffs editor — `Number('')` would snap back to 0).
   const [parcelMoneyAmount, setParcelMoneyAmount] = useState(
@@ -144,8 +105,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
           paymentMethod,
           paymentInUkraine,
           needsPackaging,
-          // ТЗ docx 21.09.26 (п.4): понад поріг — страхування йде на сервер як увімкнене.
-          insuranceApplied: insuranceApplied || insuranceAutoApplied,
+          insuranceApplied,
           parcelMoneyAmount: parcelMoneyAmount && Number(parcelMoneyAmount) > 0
             ? Number(parcelMoneyAmount)
             : null,
@@ -315,32 +275,18 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
             при створенні, але на детальній сторінці tab-структури немає). */}
         {editing ? (
           <label className="flex items-center gap-2 text-sm py-1">
-            {/* ТЗ docx 08.10.26: понад поріг (20 €) — вмикається саме і зняти не можна. */}
+            {/* ТЗ docx 27.12.26 (п.1): страхування — лише за чекбоксом, саме не вмикається. */}
             <Checkbox
-              checked={insuranceApplied || insuranceAutoApplied}
-              disabled={insuranceAutoApplied}
+              checked={insuranceApplied}
               onCheckedChange={(c) => setInsuranceApplied(c === true)}
             />
             Страхування
-            {insuranceAutoApplied && (
-              <span className="text-xs text-gray-500">
-                (обовʼязкове: оголошена вартість понад {insuranceThresholdEur} €)
-              </span>
-            )}
-            {insuranceDeclined && !insuranceApplied && (
-              <span className="text-xs text-gray-500">(оформлено без страхування)</span>
-            )}
           </label>
-        ) : insuranceDeclined ? (
-          // ТЗ docx 23.12.26 (п.3): вартість понад поріг, а страхування немає — показуємо явно.
+        ) : (
+          // ТЗ docx 27.12.26 (п.1): від цього залежить, який відсоток узято, — показуємо завжди.
           <div className="flex justify-between">
             <span className="text-gray-500">Страхування</span>
-            <span>Ні</span>
-          </div>
-        ) : parcel.insuranceApplied && (
-          <div className="flex justify-between">
-            <span className="text-gray-500">Страхування</span>
-            <span>Так</span>
+            <span>{parcel.insuranceApplied ? 'Так' : 'Ні'}</span>
           </div>
         )}
 
