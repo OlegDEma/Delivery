@@ -23,8 +23,18 @@ export type SmsLogModel = runtime.Types.Result.DefaultSelection<Prisma.$SmsLogPa
 
 export type AggregateSmsLog = {
   _count: SmsLogCountAggregateOutputType | null
+  _avg: SmsLogAvgAggregateOutputType | null
+  _sum: SmsLogSumAggregateOutputType | null
   _min: SmsLogMinAggregateOutputType | null
   _max: SmsLogMaxAggregateOutputType | null
+}
+
+export type SmsLogAvgAggregateOutputType = {
+  fxRate: runtime.Decimal | null
+}
+
+export type SmsLogSumAggregateOutputType = {
+  fxRate: runtime.Decimal | null
 }
 
 export type SmsLogMinAggregateOutputType = {
@@ -36,6 +46,8 @@ export type SmsLogMinAggregateOutputType = {
   body: string | null
   channel: string | null
   kind: string | null
+  fxRate: runtime.Decimal | null
+  fxSource: string | null
   provider: string | null
   status: string | null
   errorMessage: string | null
@@ -52,6 +64,8 @@ export type SmsLogMaxAggregateOutputType = {
   body: string | null
   channel: string | null
   kind: string | null
+  fxRate: runtime.Decimal | null
+  fxSource: string | null
   provider: string | null
   status: string | null
   errorMessage: string | null
@@ -68,6 +82,8 @@ export type SmsLogCountAggregateOutputType = {
   body: number
   channel: number
   kind: number
+  fxRate: number
+  fxSource: number
   provider: number
   status: number
   errorMessage: number
@@ -76,6 +92,14 @@ export type SmsLogCountAggregateOutputType = {
   _all: number
 }
 
+
+export type SmsLogAvgAggregateInputType = {
+  fxRate?: true
+}
+
+export type SmsLogSumAggregateInputType = {
+  fxRate?: true
+}
 
 export type SmsLogMinAggregateInputType = {
   id?: true
@@ -86,6 +110,8 @@ export type SmsLogMinAggregateInputType = {
   body?: true
   channel?: true
   kind?: true
+  fxRate?: true
+  fxSource?: true
   provider?: true
   status?: true
   errorMessage?: true
@@ -102,6 +128,8 @@ export type SmsLogMaxAggregateInputType = {
   body?: true
   channel?: true
   kind?: true
+  fxRate?: true
+  fxSource?: true
   provider?: true
   status?: true
   errorMessage?: true
@@ -118,6 +146,8 @@ export type SmsLogCountAggregateInputType = {
   body?: true
   channel?: true
   kind?: true
+  fxRate?: true
+  fxSource?: true
   provider?: true
   status?: true
   errorMessage?: true
@@ -164,6 +194,18 @@ export type SmsLogAggregateArgs<ExtArgs extends runtime.Types.Extensions.Interna
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: SmsLogAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: SmsLogSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: SmsLogMinAggregateInputType
@@ -194,6 +236,8 @@ export type SmsLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   _count?: SmsLogCountAggregateInputType | true
+  _avg?: SmsLogAvgAggregateInputType
+  _sum?: SmsLogSumAggregateInputType
   _min?: SmsLogMinAggregateInputType
   _max?: SmsLogMaxAggregateInputType
 }
@@ -207,12 +251,16 @@ export type SmsLogGroupByOutputType = {
   body: string
   channel: string
   kind: string
+  fxRate: runtime.Decimal | null
+  fxSource: string | null
   provider: string | null
   status: string
   errorMessage: string | null
   sentById: string | null
   createdAt: Date
   _count: SmsLogCountAggregateOutputType | null
+  _avg: SmsLogAvgAggregateOutputType | null
+  _sum: SmsLogSumAggregateOutputType | null
   _min: SmsLogMinAggregateOutputType | null
   _max: SmsLogMaxAggregateOutputType | null
 }
@@ -244,6 +292,8 @@ export type SmsLogWhereInput = {
   body?: Prisma.StringFilter<"SmsLog"> | string
   channel?: Prisma.StringFilter<"SmsLog"> | string
   kind?: Prisma.StringFilter<"SmsLog"> | string
+  fxRate?: Prisma.DecimalNullableFilter<"SmsLog"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.StringNullableFilter<"SmsLog"> | string | null
   provider?: Prisma.StringNullableFilter<"SmsLog"> | string | null
   status?: Prisma.StringFilter<"SmsLog"> | string
   errorMessage?: Prisma.StringNullableFilter<"SmsLog"> | string | null
@@ -260,6 +310,8 @@ export type SmsLogOrderByWithRelationInput = {
   body?: Prisma.SortOrder
   channel?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  fxRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  fxSource?: Prisma.SortOrderInput | Prisma.SortOrder
   provider?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -279,6 +331,8 @@ export type SmsLogWhereUniqueInput = Prisma.AtLeast<{
   body?: Prisma.StringFilter<"SmsLog"> | string
   channel?: Prisma.StringFilter<"SmsLog"> | string
   kind?: Prisma.StringFilter<"SmsLog"> | string
+  fxRate?: Prisma.DecimalNullableFilter<"SmsLog"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.StringNullableFilter<"SmsLog"> | string | null
   provider?: Prisma.StringNullableFilter<"SmsLog"> | string | null
   status?: Prisma.StringFilter<"SmsLog"> | string
   errorMessage?: Prisma.StringNullableFilter<"SmsLog"> | string | null
@@ -295,14 +349,18 @@ export type SmsLogOrderByWithAggregationInput = {
   body?: Prisma.SortOrder
   channel?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  fxRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  fxSource?: Prisma.SortOrderInput | Prisma.SortOrder
   provider?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
   sentById?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.SmsLogCountOrderByAggregateInput
+  _avg?: Prisma.SmsLogAvgOrderByAggregateInput
   _max?: Prisma.SmsLogMaxOrderByAggregateInput
   _min?: Prisma.SmsLogMinOrderByAggregateInput
+  _sum?: Prisma.SmsLogSumOrderByAggregateInput
 }
 
 export type SmsLogScalarWhereWithAggregatesInput = {
@@ -317,6 +375,8 @@ export type SmsLogScalarWhereWithAggregatesInput = {
   body?: Prisma.StringWithAggregatesFilter<"SmsLog"> | string
   channel?: Prisma.StringWithAggregatesFilter<"SmsLog"> | string
   kind?: Prisma.StringWithAggregatesFilter<"SmsLog"> | string
+  fxRate?: Prisma.DecimalNullableWithAggregatesFilter<"SmsLog"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.StringNullableWithAggregatesFilter<"SmsLog"> | string | null
   provider?: Prisma.StringNullableWithAggregatesFilter<"SmsLog"> | string | null
   status?: Prisma.StringWithAggregatesFilter<"SmsLog"> | string
   errorMessage?: Prisma.StringNullableWithAggregatesFilter<"SmsLog"> | string | null
@@ -333,6 +393,8 @@ export type SmsLogCreateInput = {
   body: string
   channel?: string
   kind?: string
+  fxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: string | null
   provider?: string | null
   status: string
   errorMessage?: string | null
@@ -349,6 +411,8 @@ export type SmsLogUncheckedCreateInput = {
   body: string
   channel?: string
   kind?: string
+  fxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: string | null
   provider?: string | null
   status: string
   errorMessage?: string | null
@@ -365,6 +429,8 @@ export type SmsLogUpdateInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   channel?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.StringFieldUpdateOperationsInput | string
+  fxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -381,6 +447,8 @@ export type SmsLogUncheckedUpdateInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   channel?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.StringFieldUpdateOperationsInput | string
+  fxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -397,6 +465,8 @@ export type SmsLogCreateManyInput = {
   body: string
   channel?: string
   kind?: string
+  fxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: string | null
   provider?: string | null
   status: string
   errorMessage?: string | null
@@ -413,6 +483,8 @@ export type SmsLogUpdateManyMutationInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   channel?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.StringFieldUpdateOperationsInput | string
+  fxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -429,6 +501,8 @@ export type SmsLogUncheckedUpdateManyInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   channel?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.StringFieldUpdateOperationsInput | string
+  fxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -445,11 +519,17 @@ export type SmsLogCountOrderByAggregateInput = {
   body?: Prisma.SortOrder
   channel?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  fxRate?: Prisma.SortOrder
+  fxSource?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrder
   sentById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type SmsLogAvgOrderByAggregateInput = {
+  fxRate?: Prisma.SortOrder
 }
 
 export type SmsLogMaxOrderByAggregateInput = {
@@ -461,6 +541,8 @@ export type SmsLogMaxOrderByAggregateInput = {
   body?: Prisma.SortOrder
   channel?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  fxRate?: Prisma.SortOrder
+  fxSource?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrder
@@ -477,11 +559,17 @@ export type SmsLogMinOrderByAggregateInput = {
   body?: Prisma.SortOrder
   channel?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  fxRate?: Prisma.SortOrder
+  fxSource?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrder
   sentById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type SmsLogSumOrderByAggregateInput = {
+  fxRate?: Prisma.SortOrder
 }
 
 
@@ -495,6 +583,8 @@ export type SmsLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   body?: boolean
   channel?: boolean
   kind?: boolean
+  fxRate?: boolean
+  fxSource?: boolean
   provider?: boolean
   status?: boolean
   errorMessage?: boolean
@@ -511,6 +601,8 @@ export type SmsLogSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   body?: boolean
   channel?: boolean
   kind?: boolean
+  fxRate?: boolean
+  fxSource?: boolean
   provider?: boolean
   status?: boolean
   errorMessage?: boolean
@@ -527,6 +619,8 @@ export type SmsLogSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   body?: boolean
   channel?: boolean
   kind?: boolean
+  fxRate?: boolean
+  fxSource?: boolean
   provider?: boolean
   status?: boolean
   errorMessage?: boolean
@@ -543,6 +637,8 @@ export type SmsLogSelectScalar = {
   body?: boolean
   channel?: boolean
   kind?: boolean
+  fxRate?: boolean
+  fxSource?: boolean
   provider?: boolean
   status?: boolean
   errorMessage?: boolean
@@ -550,7 +646,7 @@ export type SmsLogSelectScalar = {
   createdAt?: boolean
 }
 
-export type SmsLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "parcelId" | "passengerId" | "toParty" | "toPhone" | "body" | "channel" | "kind" | "provider" | "status" | "errorMessage" | "sentById" | "createdAt", ExtArgs["result"]["smsLog"]>
+export type SmsLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "parcelId" | "passengerId" | "toParty" | "toPhone" | "body" | "channel" | "kind" | "fxRate" | "fxSource" | "provider" | "status" | "errorMessage" | "sentById" | "createdAt", ExtArgs["result"]["smsLog"]>
 
 export type $SmsLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "SmsLog"
@@ -573,6 +669,14 @@ export type $SmsLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
      * Вид повідомлення — 'invoice' (рахунок) | 'confirmation' (підтвердження посилки).
      */
     kind: string
+    /**
+     * ТЗ docx 30.12.26 (п.7): курс (грн за 1 EUR), за яким виставлено рахунок у гривнях.
+     */
+    fxRate: runtime.Decimal | null
+    /**
+     * Звідки курс: 'cash' (готівковий) | 'interbank' (міжбанк) | 'nbu' (НБУ) | 'reserve'.
+     */
+    fxSource: string | null
     /**
      * Provider name once we wire one up (e.g. «turbosms», «smsclub», «twilio»). Null
      * while we still run the stub-only sender (logs without external call).
@@ -1013,6 +1117,8 @@ export interface SmsLogFieldRefs {
   readonly body: Prisma.FieldRef<"SmsLog", 'String'>
   readonly channel: Prisma.FieldRef<"SmsLog", 'String'>
   readonly kind: Prisma.FieldRef<"SmsLog", 'String'>
+  readonly fxRate: Prisma.FieldRef<"SmsLog", 'Decimal'>
+  readonly fxSource: Prisma.FieldRef<"SmsLog", 'String'>
   readonly provider: Prisma.FieldRef<"SmsLog", 'String'>
   readonly status: Prisma.FieldRef<"SmsLog", 'String'>
   readonly errorMessage: Prisma.FieldRef<"SmsLog", 'String'>

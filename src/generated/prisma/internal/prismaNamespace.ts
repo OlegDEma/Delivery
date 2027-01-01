@@ -2944,6 +2944,8 @@ export const SmsLogScalarFieldEnum = {
   body: 'body',
   channel: 'channel',
   kind: 'kind',
+  fxRate: 'fxRate',
+  fxSource: 'fxSource',
   provider: 'provider',
   status: 'status',
   errorMessage: 'errorMessage',

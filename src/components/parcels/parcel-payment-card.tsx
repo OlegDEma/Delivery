@@ -32,6 +32,8 @@ interface ParcelPaymentCardProps {
   onUpdate: () => void;
   /** ТЗ docx 03.11.26 (п.3): рейс завершено — оплату не приймаємо і не скасовуємо. */
   locked?: boolean;
+  /** ТЗ docx 30.12.26 (п.6): без власної картки й заголовка — усередині картки з деталями. */
+  embedded?: boolean;
 }
 
 interface PaymentEntry {
@@ -43,11 +45,13 @@ interface PaymentEntry {
   description: string | null;
   createdAt: string;
   receivedBy: { fullName: string } | null;
+  /** ТЗ docx 30.12.26 (п.7): курс рахунку, за яким платили (лише Суперадміну). */
+  rateNote?: string;
 }
 
 const METHOD_LABELS: Record<string, string> = { cash: 'Готівка', cashless: 'Безготівка' };
 
-export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPaymentCardProps) {
+export function ParcelPaymentCard({ parcel, onUpdate, locked = false, embedded = false }: ParcelPaymentCardProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState<PaymentEntry[]>([]);
@@ -126,17 +130,14 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
     }
   }
 
-  const totalPaid = history
-    .filter(h => h.paymentType === 'income')
-    .reduce((s, h) => s + Number(h.amount), 0);
+  // Валюта — та, якою платили: рахунок у гривнях (оплата в Україні) раніше показувався як «2 440 EUR».
+  const paidByCurrency = new Map<string, number>();
+  for (const h of history) {
+    if (h.paymentType === 'income') paidByCurrency.set(h.currency, (paidByCurrency.get(h.currency) ?? 0) + Number(h.amount));
+  }
+  const totalPaid = [...paidByCurrency].filter(([, sum]) => sum > 0).map(([cur, sum]) => formatCurrency(sum, cur)).join(' + ');
 
-  return (
-    <>
-      <Card>
-        <CardHeader className="py-2 px-3">
-          <CardTitle className="text-sm">💰 Оплата</CardTitle>
-        </CardHeader>
-        <CardContent className="px-3 pb-3 pt-0 space-y-2">
+  const body = (<>
           {/* Summary */}
           <div className="flex items-center justify-between text-sm">
             <span className="text-gray-500">До оплати (вартість послуг)</span>
@@ -167,7 +168,7 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-sm font-medium text-green-800">
-                    ✅ Оплачено {totalPaid > 0 ? formatCurrency(totalPaid, 'EUR') : ''}
+                    ✅ Оплачено {totalPaid}
                   </div>
                   {parcel.paidAt && (
                     <div className="text-xs text-green-700">
@@ -214,6 +215,7 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
                         {h.paymentType === 'income' ? '+' : '-'}{formatAmount(Number(h.amount))} {h.currency}
                         <span className="text-gray-400 ml-1">({METHOD_LABELS[h.paymentMethod] || h.paymentMethod})</span>
                       </div>
+                      {h.rateNote && <div className="text-gray-700">{h.rateNote}</div>}
                       {h.description && <div className="text-gray-500">{h.description}</div>}
                     </div>
                     <div className="text-right text-gray-400 shrink-0">
@@ -225,8 +227,18 @@ export function ParcelPaymentCard({ parcel, onUpdate, locked = false }: ParcelPa
               </div>
             </div>
           )}
-        </CardContent>
+  </>);
+
+  return (
+    <>
+      {embedded ? <div className="space-y-1.5">{body}</div> : (
+      <Card>
+        <CardHeader className="py-2 px-3">
+          <CardTitle className="text-sm">💰 Оплата</CardTitle>
+        </CardHeader>
+        <CardContent className="px-3 pb-3 pt-0 space-y-2">{body}</CardContent>
       </Card>
+      )}
 
       {/* Accept payment dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

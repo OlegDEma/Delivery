@@ -3,12 +3,14 @@
 interface AddressLinkProps {
   address: string;
   className?: string;
+  /** Текст для пошуку на карті, якщо він повніший за видимий (ТЗ 30.12.26: країну не показуємо). */
+  mapQuery?: string;
 }
 
-export function AddressLink({ address, className }: AddressLinkProps) {
+export function AddressLink({ address, className, mapQuery }: AddressLinkProps) {
   if (!address) return null;
 
-  const query = encodeURIComponent(address);
+  const query = encodeURIComponent(mapQuery || address);
 
   return (
     <a

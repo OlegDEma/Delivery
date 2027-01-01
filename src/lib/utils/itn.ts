@@ -166,3 +166,16 @@ export function withPlacesCount(internalNumber: string, totalPlaces: number): st
   if (!m) return internalNumber;
   return `${m[1]} ${totalPlaces > 1 ? `1/${totalPlaces}` : '1'}${m[2]}`;
 }
+
+/**
+ * ТЗ docx 30.12.26 (п.1): «Якщо змінюється населений пункт Отримувача, то в назві посилки він
+ * теж повинен змінитись». Замінюємо лише місто у внутрішньому номері: «13 Khelmond 1/2,
+ * 28.12.2026» → «13 Helmond 1/2, 28.12.2026»; порядковий номер, місця й дата — як були.
+ * Міста немає або формат номера інший — не чіпаємо.
+ */
+export function withCity(internalNumber: string, city: string | null | undefined): string {
+  const next = city?.replace(/\s+/g, ' ').trim();
+  if (!next) return internalNumber;
+  const m = /^(\d+)\s+.*\S(\s+\d+(?:\/\d+)?,\s*\d{2}\.\d{2}\.\d{4})$/.exec(internalNumber);
+  return m ? `${m[1]} ${next}${m[2]}` : internalNumber;
+}

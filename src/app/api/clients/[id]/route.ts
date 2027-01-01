@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { syncDraftTitlesCity } from '@/lib/parcels/sync-title-city';
 import { prisma } from '@/lib/prisma';
 import { normalizePhone, withCountryCode } from '@/lib/utils/phone';
 import { capitalize } from '@/lib/utils/format';
@@ -360,6 +361,8 @@ export async function PATCH(
         : exists;
     } else {
       saved = await prisma.clientAddress.update({ where: { id: body.addressId }, data: merged });
+      // ТЗ docx 30.12.26 (п.1): змінене місто Отримувача — і в назвах посилок на цю адресу.
+      if (merged.city !== exists.city) await syncDraftTitlesCity(prisma, body.addressId, merged.city);
     }
     return NextResponse.json(saved);
   }

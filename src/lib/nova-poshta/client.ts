@@ -1,3 +1,5 @@
+import { loadNpSettings, npSettingsApiKey } from '@/lib/nova-poshta/settings';
+
 // NP_API_URL у середовищі — лише для перевірок на підставному сервері (без реальних накладних).
 const NP_API_URL = process.env.NP_API_URL || 'https://api.novaposhta.ua/v2.0/json/';
 
@@ -357,14 +359,22 @@ export function splitNpFullName(full: string | null | undefined) {
  */
 export async function getNpTtnSender(ttn: string): Promise<NpTtnSender | null> {
   const number = ttn.replace(/\D/g, '');
-  // Трекінг працює і без ключа API (перевірено 08.11.26); ПІБ і телефон Відправника НП
-  // віддає саме тому, що в запиті — телефон отримувача цієї ТТН.
-  const res = await npCall<NPStatusFull>('TrackingDocument', 'getStatusDocuments', {
-    Documents: [{ DocumentNumber: number, Phone: NP_RECIPIENT_PHONE }],
-  }, { keyOptional: true });
-  const d = res.data?.[0];
-  // StatusCode 3 — «Номер не знайдено».
-  if (!res.success || !d || d.StatusCode === '3') return null;
+  const ask = async (phone: string, key?: string) => {
+    const r = await npCall<NPStatusFull>('TrackingDocument', 'getStatusDocuments', {
+      Documents: [{ DocumentNumber: number, Phone: phone }],
+    }, { keyOptional: true, ...(key ? { apiKey: key } : {}) });
+    const row = r.data?.[0];
+    // StatusCode 3 — «Номер не знайдено».
+    return r.success && row && row.StatusCode !== '3' ? row : null;
+  };
+  // ТЗ docx 30.12.26 (п.12): з ключем API кабінету і БЕЗ телефону НП віддає справжнього
+  // Відправника (перевірено 30.12.26 на накладних, що їдуть до нас). Із нашим телефоном у запиті
+  // для частини накладних приходили дані самого ФОП — через це форма й лишалась порожньою.
+  // Ключа немає або він не спрацював — давній спосіб: без ключа, з телефоном отримувача ТТН.
+  const key = npSettingsApiKey(await loadNpSettings()) || process.env.NP_API_KEY;
+  const byKey = key ? await ask('', key).catch(() => null) : null;
+  const d = byKey?.PhoneSender ? byKey : (await ask(NP_RECIPIENT_PHONE)) ?? byKey;
+  if (!d) return null;
   const name = splitNpFullName(d.SenderFullNameEW || d.SenderFullName || d.CounterpartySenderDescription);
   const phoneDigits = (d.PhoneSender ?? '').replace(/\D/g, '');
   const warehouseText = d.WarehouseSender || d.SenderAddress || null;

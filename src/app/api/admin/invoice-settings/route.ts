@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { createClient } from '@/lib/supabase/server';
 import { getNbuEurRate } from '@/lib/utils/nbu-rate';
+import { invoiceUahPerEur } from '@/lib/utils/cash-rate';
+import { rateNote } from '@/lib/constants/rate-source';
 
 /**
  * GET / PATCH /api/admin/invoice-settings
@@ -41,7 +43,9 @@ export async function GET() {
     getNbuEurRate(),
     new Promise<null>(resolve => setTimeout(() => resolve(null), 1500)),
   ]);
-  return NextResponse.json({ ...row, nbuRateNow });
+  // ТЗ docx 30.12.26 (п.7): який курс і звідки піде в рахунок просто зараз — Суперадміну.
+  const q = profile.role === 'super_admin' ? await invoiceUahPerEur() : null;
+  return NextResponse.json({ ...row, nbuRateNow, invoiceRateNow: q ? rateNote(q.rate, q.source) : '' });
 }
 
 export async function PATCH(request: NextRequest) {

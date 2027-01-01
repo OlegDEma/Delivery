@@ -100,7 +100,7 @@ export function useParcelExtrasDraft() {
 
 export type ParcelExtrasDraft = ReturnType<typeof useParcelExtrasDraft>;
 
-/** ТЗ docx 27.12.26 (п.2а): скільки з 30 знаків нотатки використано. */
+/** ТЗ docx 30.12.26 (п.10): скільки з 40 знаків нотатки використано. */
 function NoteCounter({ text }: { text: string }) {
   const over = text.length > NOTE_MAX;
   return <div className={`text-[11px] text-right mt-0.5 ${over ? 'text-amber-700' : 'text-gray-400'}`}>{text.length}/{NOTE_MAX}</div>;
@@ -132,7 +132,7 @@ export function ParcelExtrasEditor({ draft }: { draft: ParcelExtrasDraft }) {
       <div>
         <Label className="text-sm">
           {notes.length ? 'Нова примітка' : 'Примітка'}{' '}
-          <FieldHint text="Друкується у списку посилок рейсу (графа «Примітка»). Текст до знаку «!» виділяється жирним — напр. «Крихке! дзвонити після 18». До 30 знаків — щоб уміщалась в один рядок." />
+          <FieldHint text="Друкується у списку посилок рейсу (графа «Примітка»). Текст до знаку «!» виділяється жирним — напр. «Крихке! дзвонити після 18». До 40 знаків — щоб уміщалась в один рядок." />
         </Label>
         <Textarea
           value={draft.newNote}

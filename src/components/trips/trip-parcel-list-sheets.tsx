@@ -13,10 +13,10 @@ import { NoteText } from '@/components/shared/note-text';
  *
  *   Номер    | Місто ЄС + індекс   | Вулиця, № будинку                 | Об'ємна вага  | Місто UA + індекс
  *   посилки  | Телефон ЄС          | Прізвище ім'я (ЄС)       Вартість | Фактична вага | Телефон UA
- *            | Нотатка (30 знаків — один рядок) | Опис місця (місць)
+ *            | Опис місця (місць)  | Нотатка (40 знаків — один рядок)
  *
  *  - номер — локальний номер посилки в рейсі («106», «106/3»);
- *  - місто ЄС — в оригіналі; телефон — на 12 цифр (австрійський); телефон платника — жирний;
+ *  - місто ЄС — в оригіналі; телефон — на 12 цифр (австрійський), не жирний (ТЗ 30.12.26);
  *  - вартість — до оплати в євро (оплачена — «оплачено»);
  *  - опис місць — з «Опису місця» кожного місця; не вміщується — третій рядок вищий;
  *  - ваги — загальні по посилці, цілими числами (ТЗ 27.11.26);
@@ -55,8 +55,6 @@ export interface TripListRecord {
   uaCity: string;
   uaPostal: string;
   uaPhone: string;
-  /** Чий телефон жирним — платника. */
-  payerSide: 'eu' | 'ua';
 }
 export interface TripListGhost {
   kind: 'ghost';
@@ -85,10 +83,11 @@ const W_C2 = 4.3; // місто ЄС / телефон (12 цифр)
 const W_C4 = 1.5;
 const W_C5 = 3.9;
 const W_C3 = 19 - W_NUM - W_C2 - W_C4 - W_C5; // вулиця / ПІБ
-// Третій рядок ділиться інакше: нотатка на 30 знаків 12 кеглем — близько 6,5 см (жирна ширша).
-const W_NOTE = 7.8;
-const W_C3A = W_NOTE - W_C2; // частина графи «вулиця / ПІБ» під нотаткою
+// Третій рядок ділиться інакше. ТЗ docx 30.12.26 (п.11): зліва — опис місця, справа — нотатка;
+// нотатка на 40 знаків (п.10) 12 кеглем, жирна, — до 9,5 см.
+const W_NOTE = 9.8;
 const W_DESC = 19 - W_NUM - W_NOTE;
+const W_C3A = W_DESC - W_C2; // частина графи «вулиця / ПІБ» під описом місця
 const CELL_PAD_PX = 8; // 3pt × 2 з кожного боку + запас
 
 const cmToPx = (cm: number) => (cm / 2.54) * 96;
@@ -278,7 +277,7 @@ export function TripParcelListSheets({ title, rows }: { title: string; rows: Tri
                     <tr>
                       <td className="r1">
                         <div className="one" data-fit="" data-label={`${row.label} — телефон у ЄС`}>
-                          {row.payerSide === 'eu' ? <b>{row.euPhone}</b> : row.euPhone}
+                          {row.euPhone}
                         </div>
                       </td>
                       <td colSpan={2} className="r1">
@@ -290,21 +289,21 @@ export function TripParcelListSheets({ title, rows }: { title: string; rows: Tri
                       <td className="r1 w">{row.factWeight}</td>
                       <td className="r1">
                         <div className="one" data-fit="" data-label={`${row.label} — телефон в Україні`}>
-                          {row.payerSide === 'ua' ? <b>{row.uaPhone}</b> : row.uaPhone}
+                          {row.uaPhone}
                         </div>
                       </td>
                     </tr>
                     {lay.lowerLines > 0 && (
                       <tr>
                         <td colSpan={2} className="multi" style={{ height: `${lay.lowerLines * LINE_PT + PAD_PT}pt` }}>
+                          <div className="clip" style={{ maxHeight: `${lay.lowerLines * LINE_PT}pt` }}>{row.placesText}</div>
+                        </td>
+                        <td colSpan={3} className="multi">
                           <div className="clip" style={{ maxHeight: `${lay.lowerLines * LINE_PT}pt` }}>
                             {row.notes.map((n, i) => (
                               <span key={i}>{i > 0 && '; '}<NoteText text={n} /></span>
                             ))}
                           </div>
-                        </td>
-                        <td colSpan={3} className="multi">
-                          <div className="clip" style={{ maxHeight: `${lay.lowerLines * LINE_PT}pt` }}>{row.placesText}</div>
                         </td>
                       </tr>
                     )}

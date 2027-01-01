@@ -8,6 +8,7 @@ import { isUuid } from '@/lib/validators/common';
 import { logger } from '@/lib/logger';
 import { lockIfTripCompleted } from '@/lib/trips/completed-lock';
 import { formatAmount } from '@/lib/utils/format';
+import { rateNote } from '@/lib/constants/rate-source';
 
 // Payments within this tolerance (0.5 EUR / UAH) of totalCost are accepted
 // without warning. Larger deviations are blocked unless caller passes
@@ -158,5 +159,16 @@ export async function GET(
     orderBy: { createdAt: 'desc' },
   });
 
-  return NextResponse.json(entries);
+  // ТЗ docx 30.12.26 (п.7): Суперадміну біля оплати — за яким курсом був рахунок, що їй передував.
+  const invoices = guard.user.role === 'super_admin' && entries.length
+    ? await prisma.smsLog.findMany({
+        where: { parcelId: id, kind: 'invoice', status: { not: 'failed' }, fxRate: { not: null } },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, fxRate: true, fxSource: true },
+      })
+    : [];
+  return NextResponse.json(entries.map((e) => {
+    const inv = invoices.find((i) => i.createdAt <= e.createdAt);
+    return { ...e, rateNote: inv ? rateNote(inv.fxRate, inv.fxSource) : '' };
+  }));
 }

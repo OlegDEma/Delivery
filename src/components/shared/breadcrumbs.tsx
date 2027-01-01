@@ -1,6 +1,8 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 interface BreadcrumbItem {
   label: string;
@@ -9,11 +11,14 @@ interface BreadcrumbItem {
 
 interface BreadcrumbsProps {
   items: BreadcrumbItem[];
+  /** ТЗ docx 30.12.26 (п.6): замість останнього пункту шляху — свій вміст (ІТН і ТТН посилки). */
+  children?: ReactNode;
+  className?: string;
 }
 
-export function Breadcrumbs({ items }: BreadcrumbsProps) {
+export function Breadcrumbs({ items, children, className }: BreadcrumbsProps) {
   return (
-    <nav className="flex flex-wrap items-center gap-1.5 text-sm text-gray-400 mb-3">
+    <nav className={cn('flex flex-wrap items-center gap-1.5 text-sm text-gray-400 mb-3', className)}>
       {items.map((item, i) => (
         <span key={i} className="flex items-center gap-1.5">
           {i > 0 && <span>/</span>}
@@ -26,6 +31,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
           )}
         </span>
       ))}
+      {children && <><span>/</span>{children}</>}
     </nav>
   );
 }

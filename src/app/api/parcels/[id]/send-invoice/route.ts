@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth/guards';
 import { isUuid } from '@/lib/validators/common';
 import { sendInvoice, invoiceChannelConfigured } from '@/lib/services/invoice-sms';
 import { logger } from '@/lib/logger';
+import { isRateSource, rateNote } from '@/lib/constants/rate-source';
 
 /**
  * POST /api/parcels/[id]/send-invoice
@@ -25,7 +26,7 @@ export async function POST(
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: 'Невалідний id' }, { status: 400 });
 
-  let body: { toParty?: string; overridePhone?: string; channel?: string; mode?: string };
+  let body: { toParty?: string; overridePhone?: string; channel?: string; mode?: string; quote?: { rate?: unknown; source?: unknown } };
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: 'Очікується JSON body' }, { status: 400 }); }
 
@@ -39,8 +40,15 @@ export async function POST(
     return NextResponse.json({ error: 'channel must be sms|viber|whatsapp' }, { status: 400 });
   }
 
+  // ТЗ docx 30.12.26 (п.7): курс із показаного тексту (вікно рахунку) — лише у формі, яку ми самі
+  // віддали в GET; щось інше ігноруємо й беремо курс заново.
+  const rate = Number(body.quote?.rate);
+  const quote = isRateSource(body.quote?.source) && rate >= 10 && rate <= 500
+    ? { rate, source: body.quote.source } : undefined;
+
   try {
     const result = await sendInvoice({
+      quote,
       parcelId: id,
       toParty: body.toParty,
       overridePhone: body.overridePhone,
@@ -88,6 +96,10 @@ export async function GET(
     return NextResponse.json({
       body: preview.body,
       phone: preview.phone,
+      iban: preview.iban,
+      quote: preview.quote,
+      // ТЗ docx 30.12.26 (п.7): помітку про джерело курсу бачить лише Суперадмін.
+      rateNote: preview.quote && guard.user.role === 'super_admin' ? rateNote(preview.quote.rate, preview.quote.source) : '',
       configured: {
         sms: invoiceChannelConfigured('sms'),
         viber: invoiceChannelConfigured('viber'),

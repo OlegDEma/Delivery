@@ -93,7 +93,7 @@ export const createParcelSchema = z.object({
   /** ТЗ docx 08.10.26: ТТН з паперової декларації НП (UA→EU), введений/відсканований Працівником. */
   npTtn: z.string().trim().max(50).optional().nullable(),
   /** ТЗ docx 19.11.26: «Примітка» з форми створення (стає нотаткою посилки). */
-  // ТЗ docx 27.12.26 (п.2а): нотатка — до 30 знаків.
+  // ТЗ docx 30.12.26 (п.10): нотатка — до 40 знаків.
   note: z.string().trim().max(NOTE_MAX, NOTE_TOO_LONG_MESSAGE).optional().nullable(),
 });
 

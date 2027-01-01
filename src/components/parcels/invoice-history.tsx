@@ -16,6 +16,8 @@ interface MessageHistoryEntry {
   sentBy: string | null;
   createdAt: string;
   bodyPreview: string;
+  /** ТЗ docx 30.12.26 (п.7): «Курс 48,80 · готівковий» — приходить лише Суперадміну. */
+  rateNote?: string;
 }
 
 interface InvoiceHistoryProps {
@@ -93,6 +95,7 @@ export function InvoiceHistory({ parcelId, kind, refreshKey }: InvoiceHistoryPro
               </span>
             </div>
             <div className="text-gray-500 truncate" title={e.bodyPreview}>{e.bodyPreview}</div>
+            {e.rateNote && <div className="text-gray-700">{e.rateNote}</div>}
             <div className="flex items-center justify-between text-gray-400">
               <span>
                 {formatDateTime(e.createdAt)}

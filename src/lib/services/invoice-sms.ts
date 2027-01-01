@@ -26,6 +26,7 @@ import { formatAmount } from '@/lib/utils/format';
 import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 import { dispatch, isChannelConfigured, type MessageChannel } from '@/lib/services/messaging';
 import { invoiceUahPerEur } from '@/lib/utils/cash-rate';
+import type { InvoiceRateSource } from '@/lib/constants/rate-source';
 
 export interface InvoiceContext {
   /** Recipient party — who's getting the SMS. */
@@ -62,6 +63,21 @@ const DEFAULT_TEMPLATE =
   'Дякуємо!';
 
 /**
+ * ТЗ docx 30.12.26 (п.8): «IBAN — в один рядок, без перенесення, щоб його можна було скопіювати».
+ * Номер рахунку — без пробілів (інакше телефон ламає рядок по них) і на окремому рядку, хай як
+ * його вписано в шаблоні: «…, IBAN {{iban}} ({{bankName}}).» → «…⏎IBAN:⏎UA…⏎Банк: …».
+ */
+function ibanOnOwnLine(tpl: string): string {
+  return tpl.replace(
+    /([^\n]*?)[ \t,;]*(?:IBAN)?[ \t]*:?[ \t]*\{\{iban\}\}[ \t]*([^\n]*)/gi,
+    (_, before: string, after: string) => {
+      const tail = after.replace(/^[\s,;.)]+/, '').replace(/^\(?\{\{bankName\}\}\)?\.?$/i, 'Банк: {{bankName}}');
+      return [before.trimEnd(), 'IBAN:', '{{iban}}', tail].filter(Boolean).join('\n');
+    },
+  );
+}
+
+/**
  * Substitute `{{placeholder}}` markers with values from the context. Missing
  * values render as an empty string so a partially-configured bank doesn't
  * crash the send — the operator gets visibility via the SMS log instead.
@@ -73,7 +89,8 @@ export function renderInvoiceTemplate(
 ): string {
   // ТЗ docx 04.11.26 (п.7): у шаблоні після {{amount}} стоїть «EUR» — для рахунку в гривнях
   // валюта має бути «грн». Підставляємо {{currency}} на місце написаної вручну валюти.
-  const tpl = ((template && template.trim()) || DEFAULT_TEMPLATE)
+  const raw = ((template && template.trim()) || DEFAULT_TEMPLATE);
+  const tpl = (bank.iban?.trim() ? ibanOnOwnLine(raw) : raw)
     .replace(/\{\{amount\}\}(\s*)(?:EUR|€|євро)/gi, '{{amount}}$1{{currency}}');
   const data: Record<string, string> = {
     name: ctx.name,
@@ -85,7 +102,7 @@ export function renderInvoiceTemplate(
     internalNumber: ctx.internalNumber,
     npTtn: ctx.npTtn ?? '',
     bankName: bank.bankName ?? '',
-    iban: bank.iban ?? '',
+    iban: (bank.iban ?? '').replace(/\s+/g, ''),
     accountHolder: bank.accountHolder ?? '',
     swift: bank.swift ?? '',
   };
@@ -167,6 +184,11 @@ export interface SendInvoiceArgs {
   mode?: 'auto' | 'manual';
   /** Лише сформувати текст (для вікна «Надіслати рахунок»), нічого не надсилати й не писати. */
   preview?: boolean;
+  /**
+   * ТЗ docx 30.12.26 (п.7): курс, за яким сформовано текст у вікні «Надіслати рахунок». Працівник
+   * надсилає саме той текст — тож і в журнал іде той самий курс, а не новий, узятий за мить.
+   */
+  quote?: { rate: number; source: InvoiceRateSource };
 }
 
 /** Чи має канал реального провайдера (сервер шле сам) — для рахунку. */
@@ -189,6 +211,10 @@ export async function sendInvoice(args: SendInvoiceArgs): Promise<{
   phone: string;
   status: SendResult['status'];
   errorMessage?: string;
+  /** Курс рахунку в гривнях; null — рахунок у євро. */
+  quote: { rate: number; source: InvoiceRateSource } | null;
+  /** IBAN без пробілів — для кнопки «Копіювати IBAN». */
+  iban: string;
 }> {
   const parcel = await prisma.parcel.findUnique({
     where: { id: args.parcelId },
@@ -216,9 +242,11 @@ export async function sendInvoice(args: SendInvoiceArgs): Promise<{
 
   const settings = await prisma.invoiceSettings.findFirst({ where: { isSingleton: true } });
   // ТЗ docx 04.11.26 (п.7): «При виборі оплати в Україні рахунок повинен виставлятись лише в
-  // гривнях» — сума в євро × курс продажу євро в обмінниках (запасний — курс НБУ).
+  // гривнях» — сума в євро × курс на момент виставлення (ТЗ 30.12.26 п.7, див. cash-rate).
   const inUah = !!parcel.paymentInUkraine;
-  const uahRate = inUah ? (await invoiceUahPerEur()).rate : 1;
+  const quote = inUah ? (args.quote ?? await invoiceUahPerEur()) : null;
+  const uahRate = quote?.rate ?? 1;
+  const iban = (settings?.iban ?? '').replace(/\s+/g, '');
   const body = renderInvoiceTemplate(
     settings?.smsTemplate ?? null,
     {
@@ -242,7 +270,7 @@ export async function sendInvoice(args: SendInvoiceArgs): Promise<{
   );
 
   if (args.preview) {
-    return { ok: true, smsLogId: '', body, phone, status: 'queued' };
+    return { ok: true, smsLogId: '', body, phone, status: 'queued', quote, iban };
   }
 
   const channel: MessageChannel = args.channel ?? 'sms';
@@ -269,6 +297,8 @@ export async function sendInvoice(args: SendInvoiceArgs): Promise<{
       provider: result.provider,
       status: result.status,
       errorMessage: result.errorMessage ?? null,
+      fxRate: quote?.rate ?? null,
+      fxSource: quote?.source ?? null,
       sentById: args.sentById,
     },
   });
@@ -289,5 +319,7 @@ export async function sendInvoice(args: SendInvoiceArgs): Promise<{
     phone,
     status: result.status,
     errorMessage: result.errorMessage,
+    quote,
+    iban,
   };
 }

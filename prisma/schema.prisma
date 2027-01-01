@@ -931,6 +931,10 @@ model SmsLog {
   channel      String   @default("sms")
   /// Вид повідомлення — 'invoice' (рахунок) | 'confirmation' (підтвердження посилки).
   kind         String   @default("invoice")
+  /// ТЗ docx 30.12.26 (п.7): курс (грн за 1 EUR), за яким виставлено рахунок у гривнях.
+  fxRate       Decimal? @map("fx_rate") @db.Decimal(10, 4)
+  /// Звідки курс: 'cash' (готівковий) | 'interbank' (міжбанк) | 'nbu' (НБУ) | 'reserve'.
+  fxSource     String?  @map("fx_source") @db.VarChar(20)
   /// Provider name once we wire one up (e.g. «turbosms», «smsclub», «twilio»). Null
   /// while we still run the stub-only sender (logs without external call).
   provider     String?

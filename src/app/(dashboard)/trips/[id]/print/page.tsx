@@ -31,7 +31,6 @@ interface PrintParcel {
   /** ТЗ docx 19.11.26: вартість до оплати (EUR), платник, ваги, опис місць. */
   totalCost: number | string | null;
   isPaid: boolean;
-  payer: 'sender' | 'receiver';
   totalWeight: number | string | null;
   totalVolumetricWeight: number | string | null;
   places?: { placeNumber: number; description: string | null }[];
@@ -86,6 +85,10 @@ function placesText(p: PrintParcel): string {
   const places = (p.places ?? []).filter((pl) => pl.description?.trim());
   if (!places.length) return '';
   if ((p.places ?? []).length === 1) return places[0].description!.trim();
+  // ТЗ docx 30.12.26 (п.11): посилка із «загальними параметрами» — опис один на всі місця,
+  // тож друкуємо його один раз, а не біля кожного місця.
+  const texts = places.map((pl) => pl.description!.trim().toLowerCase());
+  if (places.length === p.places!.length && texts.every((t) => t === texts[0])) return places[0].description!.trim();
   return places.map((pl) => `${pl.placeNumber}) ${pl.description!.trim()}`).join('; ');
 }
 
@@ -95,7 +98,7 @@ function placesText(p: PrintParcel): string {
  * рядки «Перенесена до рейсу …» на місці свого номера.
  *
  * ТЗ docx 19.11.26: новий вигляд запису — за зразком клієнта (див.
- * components/trips/trip-parcel-list-sheets); телефон платника — жирним. Маршрутний лист
+ * components/trips/trip-parcel-list-sheets); телефони — звичайним шрифтом (ТЗ 30.12.26). Маршрутний лист
  * друкується як раніше.
  */
 export default function TripPrintListPage() {
@@ -132,7 +135,6 @@ function TripPrintList() {
     const uaSide = euSide === 'receiver' ? 'sender' : 'receiver';
     const eu = parties[euSide];
     const ua = parties[uaSide];
-    const payer = p.payer === 'receiver' ? 'receiver' : 'sender';
     const numLabel = p.journeyNumber != null ? formatLocalNumber(p.journeyNumber, p.totalPlacesCount) : '';
     return {
       num: p.journeyNumber,
@@ -160,7 +162,6 @@ function TripPrintList() {
         // ТЗ docx 27.11.26: поштовий код — справа від назви міста.
         uaPostal: (ua.address?.postalCode || '').toUpperCase(),
         uaPhone: withCountryCode(ua.phone, ua.address?.country),
-        payerSide: payer === euSide ? 'eu' : 'ua',
       },
     };
   });

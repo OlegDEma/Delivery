@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/auth/guards';
 import { prisma } from '@/lib/prisma';
+import { rateNote } from '@/lib/constants/rate-source';
 import { isUuid } from '@/lib/validators/common';
 
 /**
@@ -56,6 +57,8 @@ export async function GET(
       errorMessage: r.errorMessage,
       sentBy: r.sentById ? opMap.get(r.sentById) ?? null : null,
       createdAt: r.createdAt,
+      // ТЗ docx 30.12.26 (п.7): який курс використано — лише для Суперадміна.
+      rateNote: guard.user.role === 'super_admin' ? rateNote(r.fxRate, r.fxSource) : '',
       // Truncate body in the listing — full body stays in DB for forensic.
       bodyPreview: r.body.length > 80 ? r.body.slice(0, 80) + '…' : r.body,
     }))

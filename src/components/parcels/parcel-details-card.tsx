@@ -1,6 +1,6 @@
 'use client';
 
-import { useImperativeHandle, useState, type Ref } from 'react';
+import { useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
 import { declaredCurrencyFor, declaredCurrencyLabel } from '@/lib/constants/declared-currency';
 import { toast } from 'sonner';
 import type { ParcelEditHandle } from './parcel-places-card';
@@ -47,9 +47,16 @@ interface ParcelDetailsCardProps {
   onUpdate: () => void;
   /** Блокує редагування деталей — після accepted_for_transport_* */
   readOnly?: boolean;
+  /**
+   * ТЗ docx 30.12.26 (п.6): на сторінці посилки Працівника — без заголовка «Деталі» і рядків
+   * «Напрямок», «Вид відправлення», «Опис», «Страхування»; оплата (children) — у цій самій
+   * картці, без окремого заголовка й проміжку. Кабінет Клієнта показує картку як раніше.
+   */
+  compact?: boolean;
+  children?: ReactNode;
 }
 
-export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: ParcelDetailsCardProps) {
+export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false, compact = false, children }: ParcelDetailsCardProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -124,7 +131,8 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
   }
 
   return (
-    <Card>
+    <Card className={compact ? 'gap-0 py-2' : undefined}>
+      {!compact && (
       <CardHeader className="py-2 px-3 flex flex-row items-center justify-between">
         <CardTitle className="text-sm">Деталі</CardTitle>
         {/* ТЗ §E4: редагування відкривається ЄДИНОЮ кнопкою «Редагувати» у
@@ -140,12 +148,15 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
           </div>
         )}
       </CardHeader>
-      <CardContent className="px-3 pb-3 pt-0 text-sm space-y-1">
+      )}
+      <CardContent className={compact ? 'px-3 text-sm space-y-0.5' : 'px-3 pb-3 pt-0 text-sm space-y-1'}>
+        {!compact && (
         <div className="flex justify-between">
           <span className="text-gray-500">Напрямок</span>
           {/* ТЗ docx 09.10.26 (п.3 загальних): у конкретній посилці — конкретна країна. */}
           <span>{parcelRouteLabel(parcel)}</span>
         </div>
+        )}
 
         {/* Вид відправлення — ТЗ §E4: при редагуванні повертаємось до полів
             вкладки «Відправлення». ТЗ docx 12.07.26 (п.2): у read-режимі теж
@@ -162,7 +173,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
               </SelectContent>
             </Select>
           </div>
-        ) : (
+        ) : !compact && (
           <div className="flex justify-between">
             <span className="text-gray-500">Вид відправлення</span>
             <span>{SHIPMENT_LABELS[parcel.shipmentType] || parcel.shipmentType}</span>
@@ -175,7 +186,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
             <Label className="text-xs text-gray-500">Опис</Label>
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className="text-sm" />
           </div>
-        ) : parcel.description && (
+        ) : !compact && parcel.description && (
           <div className="flex justify-between gap-2">
             <span className="text-gray-500 shrink-0">Опис</span>
             <span className="text-right">{parcel.description}</span>
@@ -245,7 +256,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
           </div>
         ) : (
           <div className="flex justify-between">
-            <span className="text-gray-500">Оплата</span>
+            <span className="text-gray-500">Спосіб оплати</span>
             <span>
               {METHOD_LABELS[parcel.paymentMethod]}
               {parcel.paymentInUkraine ? ' (в Україні)' : ''}
@@ -282,7 +293,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
             />
             Страхування
           </label>
-        ) : (
+        ) : !compact && (
           // ТЗ docx 27.12.26 (п.1): від цього залежить, який відсоток узято, — показуємо завжди.
           <div className="flex justify-between">
             <span className="text-gray-500">Страхування</span>
@@ -366,6 +377,7 @@ export function ParcelDetailsCard({ ref, parcel, onUpdate, readOnly = false }: P
             )}
           </>
         )}
+        {children}
       </CardContent>
     </Card>
   );

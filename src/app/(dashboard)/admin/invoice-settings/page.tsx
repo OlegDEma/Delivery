@@ -18,11 +18,13 @@ interface InvoiceSettings {
   uahPerEur: string | number;
   /** ТЗ docx 12.07.26: поточний курс НБУ (грн за 1 EUR), підтягується GET-ом. */
   nbuRateNow?: number | null;
+  /** ТЗ docx 30.12.26 (п.7): «Курс 48,80 · готівковий» — за яким курсом рахунок був би зараз (Суперадмін). */
+  invoiceRateNow?: string;
 }
 
 const PLACEHOLDERS_HELP = [
   '{{name}} — Прізвище Ім\'я платника',
-  '{{amount}} — сума до оплати (EUR; при «Оплата в Україні» — у гривнях за курсом продажу євро)',
+  '{{amount}} — сума до оплати (EUR; при «Оплата в Україні» — у гривнях за готівковим курсом продажу євро)',
   // ТЗ docx 04.11.26 (п.7): «EUR» після {{amount}} у шаблоні сам замінюється на «грн».
   '{{currency}} — валюта суми: EUR або грн',
   // ТЗ docx 07.10.26: правила формування ІТН затверджено — {{itn}} знову в списку
@@ -91,7 +93,8 @@ export default function InvoiceSettingsPage() {
         Реквізити банку та шаблон рахунку, який надсилається платнику (SMS, Viber або
         WhatsApp — кнопкою рахунку біля Отримувача / Відправника в посилці, або чекбоксом
         «Відправити рахунок» у формі посилки). При «Оплата в Україні» сума — у гривнях
-        за курсом продажу євро в обмінниках (якщо недоступний — за курсом НБУ).
+        за готівковим курсом продажу євро у Львові на момент рахунку (недоступний — верхній
+        курс міжбанку, далі — курс НБУ).
       </p>
 
       <Card>
@@ -144,11 +147,17 @@ export default function InvoiceSettingsPage() {
           <CardTitle className="text-base">Курс обміну</CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-4 pt-0 space-y-3">
+          {settings.invoiceRateNow && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+              <span className="font-medium">Рахунок у гривнях зараз</span>
+              <span className="font-semibold">{settings.invoiceRateNow}</span>
+            </div>
+          )}
           {/* ТЗ docx 12.07.26: за курс береться курс НАЦБАНКУ на момент
               виставлення рахунку — автоматично, редагувати не потрібно. */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-blue-900 font-medium">Курс НБУ (застосовується автоматично)</span>
+              <span className="text-blue-900 font-medium">Курс НБУ (для оголошеної вартості)</span>
               <span className="font-mono font-semibold text-blue-800">
                 {settings.nbuRateNow
                   ? `${Number(settings.nbuRateNow).toFixed(2)} грн / 1 EUR`

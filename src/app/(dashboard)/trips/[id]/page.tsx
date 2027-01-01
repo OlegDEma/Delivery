@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -22,15 +21,17 @@ import { euSideParty, euAddressLine } from '@/lib/parcels/eu-side';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { ROLES } from '@/lib/constants/roles';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { CompactDateInput } from '@/components/shared/compact-date-input';
+import { LocalNumber } from '@/components/parcels/local-number';
 import { formatJourneyNumber, formatLocalNumber } from '@/lib/utils/journey-number';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
 import { formatDate } from '@/lib/utils/format';
-import { displayParcelNumber, withoutOrdinal, withNpTtn } from '@/lib/parcels/display-number';
+import { displayParcelNumber, withoutOrdinal } from '@/lib/parcels/display-number';
 // ТЗ docx 12.10.26: телефони завжди з кодом країни.
 import { withCountryCode } from '@/lib/utils/phone';
 import { orderTripItems, leadOfRecord, TRIP_GROUP_MODES, type TripGroupMode } from '@/lib/parcels/trip-grouping';
 // ТЗ docx 27.11.26: статус, початок і завершення рейсу — автоматично за розкладом.
-import { effectiveTripStatus, formatSchedulePoint, tripWindow, TRIP_STATUS_LABELS, TRIP_STATUS_COLORS } from '@/lib/trips/schedule';
+import { effectiveTripStatus, TRIP_STATUS_LABELS, TRIP_STATUS_COLORS } from '@/lib/trips/schedule';
 
 
 interface TripPartyAddr { country: string | null; city: string; street: string | null; building: string | null; postalCode: string | null; npWarehouseNum: string | null }
@@ -49,6 +50,9 @@ interface TripParcel {
   totalPlacesCount: number;
   needsPackaging: boolean;
   declaredValue: number | null;
+  /** ТЗ docx 30.12.26 (п.2): колір локального номера — за оплатою. */
+  isPaid: boolean;
+  paymentInUkraine: boolean;
   collectionMethod: string | null;
   collectionAddress: string | null;
   /** ТЗ docx 04.10.26: «Створена клієнтом/водієм/…». */
@@ -225,10 +229,12 @@ export default function TripDetailPage() {
   if (!trip) return <div className="text-center py-12 text-red-500">Рейс не знайдено</div>;
   // ТЗ docx 27.11.26: статус і рамки рейсу — за розкладом («зараз»), а не збережене значення.
   const tripStatus = effectiveTripStatus(trip);
-  const tripWin = tripWindow(trip);
 
   const totalWeight = trip.parcels.reduce((s, p) => s + (Number(p.totalWeight) || 0), 0);
   const totalPlaces = trip.parcels.reduce((s, p) => s + p.totalPlacesCount, 0);
+  // ТЗ docx 30.12.26 (п.2): скільки не оплачено — тими ж кольорами, що й номери (заразом легенда).
+  const unpaidUa = trip.parcels.filter((p) => !p.isPaid && p.paymentInUkraine).length;
+  const unpaidOther = trip.parcels.filter((p) => !p.isPaid && !p.paymentInUkraine).length;
 
   // ТЗ docx 11.10.26: список рейсу за номерами в поїздці; на місці посилки, яку
   // перенесли/прибрали, лишається рядок «Перенесена до рейсу …» з тим самим номером.
@@ -269,13 +275,17 @@ export default function TripDetailPage() {
             {TRIP_STATUS_LABELS[tripStatus]}
           </Badge>
         </div>
-        {/* ТЗ docx 27.11.26: «Конкретизувати відображення початку та завершення» рейсу. */}
-        {tripWin && (
-          <div className="text-xs text-gray-600 space-y-0.5">
-            <div><span className="text-gray-400">Початок:</span> {formatSchedulePoint(tripWin.start)} · {tripWin.start.place}</div>
-            <div><span className="text-gray-400">Завершення:</span> {formatSchedulePoint(tripWin.end)} · {tripWin.end.place}</div>
-          </div>
-        )}
+        {/* ТЗ docx 30.12.26 (п.4): рядки «Початок / Завершення» прибрано; на їхньому місці —
+            групування списку (ТЗ 26.10.26: Місто, Індекс, Номер), і воно теж завжди на екрані. */}
+        <div className="flex items-center gap-1.5 text-sm">
+          <span className="text-gray-500">Групувати:</span>
+          {TRIP_GROUP_MODES.map((m) => (
+            <button key={m.value} type="button" onClick={() => setGroupMode(m.value)}
+              className={`px-2 py-1 rounded border text-xs ${groupMode === m.value ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-gray-300 hover:bg-gray-50'}`}>
+              {m.label}
+            </button>
+          ))}
+        </div>
         {trip.notes && <div className="text-sm text-gray-400 mt-1">{trip.notes}</div>}
         <div className="flex gap-2 mt-2 flex-wrap">
           {/* ТЗ docx 09.10.26 (п.1): посилка, створена з рейсу, одразу прив'язується до нього. */}
@@ -311,17 +321,18 @@ export default function TripDetailPage() {
             Статус рейсу змінюється автоматично за розкладом (див. «Статуси поїздок і рейсів» у розділі «Рейси»).
           </p>
           {/* Дати рейсу — редагування (ТЗ docx 29.06.26 «Рейси» §2) */}
-          <div className="flex gap-2 items-end border-t pt-3">
-            <div className="flex-1">
+          {/* ТЗ docx 30.12.26 (п.5): дати компактно — «05.01.27» (рідне поле на смартфоні обрізалось). */}
+          <div className="flex flex-wrap gap-2 items-end border-t pt-3">
+            <div>
               <Label className="text-xs">Дата виїзду *</Label>
-              <Input type="date" value={depDate} onChange={(e) => setDepDate(e.target.value)} />
+              <CompactDateInput value={depDate} onChange={setDepDate} ariaLabel="Дата виїзду" />
             </div>
-            <div className="flex-1">
+            <div>
               <Label className="text-xs">Дата прибуття</Label>
-              <Input type="date" value={arrDate} onChange={(e) => setArrDate(e.target.value)} />
+              <CompactDateInput value={arrDate} onChange={setArrDate} ariaLabel="Дата прибуття" />
             </div>
-            <Button onClick={handleSaveDates} disabled={saving || !depDate} size="sm" variant="outline">
-              Зберегти дати
+            <Button onClick={handleSaveDates} disabled={saving || !depDate} className="h-8" variant="outline">
+              Зберегти
             </Button>
           </div>
 
@@ -496,24 +507,19 @@ export default function TripDetailPage() {
 
       {/* Parcels list */}
       <Card>
-        <CardHeader className="py-3 px-4 flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="px-3 md:px-4 flex flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <CardTitle className="text-base">Посилки рейсу</CardTitle>
-          {/* ТЗ docx 26.10.26: «Створити можливість групування в Рейсах як і в Маршрутах»
-              (ті самі віконечка: Місто, Індекс, Номер посилки). */}
-          <div className="flex items-center gap-1.5 text-sm">
-            <span className="text-gray-500">Групувати:</span>
-            {TRIP_GROUP_MODES.map((m) => (
-              <button key={m.value} type="button" onClick={() => setGroupMode(m.value)}
-                className={`px-2 py-1 rounded border text-xs ${groupMode === m.value ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-gray-300 hover:bg-gray-50'}`}>
-                {m.label}
-              </button>
-            ))}
-          </div>
+          {unpaidUa + unpaidOther > 0 && (
+            <span className="text-xs text-gray-500">
+              Не оплачено: <span className="text-blue-600 font-medium">в Україні {unpaidUa}</span>
+              {' · '}<span className="text-red-600 font-medium">інші {unpaidOther}</span>
+            </span>
+          )}
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {/* ТЗ docx 27.11.26 (відповідь клієнта 03.12): масова зміна статусу — Суперадмін. */}
           {isSuperAdmin && trip.parcels.length > 0 && (
-            <div className="px-4 pb-2 flex flex-wrap items-center gap-2 text-sm border-b">
+            <div className="px-3 md:px-4 pb-2 flex flex-wrap items-center gap-2 text-sm border-b">
               <label className="flex items-center gap-2 cursor-pointer">
                 <Checkbox
                   checked={trip.parcels.length > 0 && trip.parcels.every((p) => selectedIds.has(p.id))}
@@ -555,7 +561,7 @@ export default function TripDetailPage() {
               if (row.kind === 'ghost') {
                 const g = row.ghost;
                 return (
-                  <div key={`g-${g.id}`} className="px-4 py-2 flex items-center gap-2 bg-gray-50 text-sm text-gray-500">
+                  <div key={`g-${g.id}`} className="px-3 md:px-4 py-1.5 md:py-2 flex items-center gap-2 bg-gray-50 text-sm text-gray-500">
                     <span className="text-xs bg-gray-200 px-1.5 py-0.5 rounded font-mono">{formatJourneyNumber(row.num)}</span>
                     <span>
                       {g.toTrip
@@ -575,7 +581,7 @@ export default function TripDetailPage() {
               const eu = euSideParty(p);
               const euCountry = eu.address?.country || trip.country;
               return (
-              <div key={p.id} className="px-4 py-3 flex items-start justify-between hover:bg-gray-50">
+              <div key={p.id} className="px-3 py-1.5 md:px-4 md:py-3 flex items-start justify-between hover:bg-gray-50">
                 {isSuperAdmin && (
                   <div className="pt-0.5 pr-2 shrink-0">
                     <Checkbox
@@ -590,53 +596,76 @@ export default function TripDetailPage() {
                   </div>
                 )}
                 <Link href={`/parcels/${p.id}`} className="flex-1 min-w-0">
-                  <div className="flex items-start gap-2">
-                    {/* ТЗ docx 11.10.26: номер у поїздці. ТЗ docx 12.10.26: номер є з моменту
-                        прив'язки до рейсу (і в «Створеної»); старий порядковий номер прибрано.
-                        «без №» лишається лише для рейсів поза поїздкою. */}
-                    {/* ТЗ docx 03.11.26 (Рейси, п.2): першим у рядку — те, за чим групуємо:
-                        «Номер» — локальний номер (з кількістю місць «106/3», п.3 «Посилка»),
-                        «Місто» — місто, «Індекс» — індекс. */}
-                    {(() => {
-                      const localNo = formatLocalNumber(p.journeyNumber, p.totalPlacesCount);
-                      const { lead, rest } = leadOfRecord(eu.address, groupMode, localNo);
-                      return (<>
-                        {groupMode === 'number' ? (
-                          localNo ? (
-                            // ТЗ docx 27.11.26: Україна → Європа — після локального номера через пробіл ТТН.
-                            <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono font-semibold shrink-0">{withNpTtn(localNo, p.direction, p.npTtn)}</span>
-                          ) : (
-                            <span className="text-[10px] text-gray-400 shrink-0 pt-0.5" title="Рейс не прив'язаний до поїздки — номер у поїздці не присвоюється">без №</span>
-                          )
-                        ) : lead ? (
+                  {/* ТЗ docx 11.10.26 / 12.10.26: номер у поїздці є з моменту прив'язки до рейсу;
+                      «без №» — лише для рейсів поза поїздкою.
+                      ТЗ docx 03.11.26 (Рейси, п.2): першим у рядку — те, за чим групуємо.
+                      ТЗ docx 27.11.26: Україна → Європа — поруч із номером ТТН.
+                      ТЗ docx 30.12.26 (п.2): номер більший за ТТН, жирний, кольором оплати. */}
+                  {(() => {
+                    const localNo = formatLocalNumber(p.journeyNumber, p.totalPlacesCount);
+                    const { lead, rest } = leadOfRecord(eu.address, groupMode, localNo);
+                    const ttn = p.direction === 'ua_to_eu' && p.npTtn ? p.npTtn : '';
+                    const numberTag = localNo ? (
+                      <span className="shrink-0 inline-flex items-baseline gap-2">
+                        <LocalNumber value={localNo} payment={p} />
+                        {ttn && <span className="font-mono text-xs text-gray-700">{ttn}</span>}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-gray-400 shrink-0" title="Рейс не прив'язаний до поїздки — номер у поїздці не присвоюється">без №</span>
+                    );
+                    const postal = (eu.address?.postalCode ?? '').trim().toUpperCase();
+                    const city = (eu.address?.city ?? '').trim();
+                    const street = [eu.address?.street, eu.address?.building].filter(Boolean).join(' ').trim();
+                    return (<>
+                      {/* ТЗ docx 30.12.26 (п.3): на смартфоні — два щільні рядки: «номер ТТН індекс»,
+                          під номером — «місто вулиця будинок». */}
+                      <div className="md:hidden text-sm leading-5 text-gray-900">
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                          {groupMode === 'number' ? (<>
+                            {numberTag}
+                            {postal && <span className="shrink-0">{postal}</span>}
+                          </>) : (<>
+                            {lead && <span className="font-semibold">{lead}</span>}
+                            <span className="ml-auto">{numberTag}</span>
+                          </>)}
+                        </div>
+                        <div className="break-words">
+                          {groupMode === 'number'
+                            ? ([city, street].filter(Boolean).join(', ') || (postal ? '' : 'Адресу не вказано'))
+                            : (rest || (lead ? '' : 'Адресу не вказано'))}
+                        </div>
+                      </div>
+                      <div className="hidden md:flex items-baseline gap-2">
+                        {groupMode === 'number' ? numberTag : lead ? (
                           <span className="text-sm font-semibold text-gray-900 shrink-0">{lead}</span>
                         ) : null}
                         <span className="text-sm text-gray-900 min-w-0 break-words">
-                          {(groupMode === 'number' ? euAddressLine(eu.address) : rest) || (lead ? '' : 'Адресу не вказано')}
+                          {(groupMode === 'number' ? euAddressLine(eu.address) : rest) || (lead && groupMode !== 'number' ? '' : 'Адресу не вказано')}
                         </span>
-                        {groupMode !== 'number' && localNo && (
-                          <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded font-mono font-semibold shrink-0 ml-auto">{withNpTtn(localNo, p.direction, p.npTtn)}</span>
-                        )}
-                      </>);
-                    })()}
-                  </div>
-                  <div className="text-xs text-gray-900 mt-0.5">
+                        {groupMode !== 'number' && localNo && <span className="ml-auto">{numberTag}</span>}
+                      </div>
+                    </>);
+                  })()}
+                  <div className="text-xs text-gray-900 md:mt-0.5">
                     <span className="font-medium">{eu.roleLabel}:</span>{' '}
                     {[
                       withCountryCode(eu.party.phone, euCountry),
                       [eu.party.lastName, eu.party.firstName].filter(Boolean).join(' '),
-                      p.direction === 'eu_to_ua' ? `${trip.country}-UA` : `UA-${trip.country}`,
-                    ].filter(Boolean).join(' · ')}
+                    ].filter(Boolean).join(' · ')}<span className="hidden md:inline">{` · ${p.direction === 'eu_to_ua' ? `${trip.country}-UA` : `UA-${trip.country}`}`}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                     <span className="font-mono text-xs text-gray-500">{withoutOrdinal(p.internalNumber)}</span>
+                    {/* ТЗ docx 30.12.26 (п.3): на смартфоні вага й місця — тут, без окремої колонки. */}
+                    <span className="md:hidden text-xs text-gray-500">
+                      {p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'} · {p.totalPlacesCount} м.
+                    </span>
                     <Badge className={`text-xs ${STATUS_COLORS[p.status]}`}>
                       {statusLabel(p.status, { tripCountry: trip.country, direction: p.direction, createdSource: p.createdSource, createdByRole: p.createdBy?.role })}
                     </Badge>
                   </div>
                 </Link>
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="text-right text-sm">
+                  <div className="hidden md:block text-right text-sm">
                     <div>{p.totalWeight ? formatWeight(Number(p.totalWeight)) : '—'}</div>
                     <div className="text-xs text-gray-400">{p.totalPlacesCount} м.</div>
                   </div>
@@ -646,7 +675,7 @@ export default function TripDetailPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-red-400 hover:text-red-600"
+                      className="h-6 px-2 md:h-7 text-red-400 hover:text-red-600"
                       title="Видалити посилку з рейсу"
                       onClick={(e) => { e.preventDefault(); setRemoveTarget(p); }}
                     >

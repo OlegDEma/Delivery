@@ -55,7 +55,11 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ body: string; phone: string; configured: Record<ChannelKey, boolean> } | null>(null);
+  const [preview, setPreview] = useState<{
+    body: string; phone: string; configured: Record<ChannelKey, boolean>;
+    /** ТЗ docx 30.12.26 (п.7–8): курс тексту (повертаємо серверу в журнал), помітка Суперадміну, IBAN. */
+    quote?: { rate: number; source: string } | null; rateNote?: string; iban?: string;
+  } | null>(null);
   const [error, setError] = useState('');
   const autoOpenedRef = useRef(false);
   // Порожнє або недописане поле телефону («+380») — лишаємо телефон платника з картки.
@@ -95,7 +99,7 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
     const res = await fetch(`/api/parcels/${parcelId}/send-invoice`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ toParty, channel, mode, ...(phoneOverride ? { overridePhone: phoneOverride } : {}) }),
+      body: JSON.stringify({ toParty, channel, mode, ...(preview?.quote ? { quote: preview.quote } : {}), ...(phoneOverride ? { overridePhone: phoneOverride } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Помилка');
@@ -166,6 +170,20 @@ export function SendInvoiceButton({ parcelId, toParty, disabled, lastSentAt, onS
           {preview && (
             <>
               <pre className="text-xs bg-gray-50 border rounded p-2 whitespace-pre-wrap max-h-60 overflow-y-auto font-sans">{preview.body}</pre>
+              {(preview.iban || preview.rateNote) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+                  {preview.iban ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => {
+                      navigator.clipboard.writeText(preview.iban!)
+                        .then(() => toast.success('IBAN скопійовано'))
+                        .catch(() => toast.error('Не вдалося скопіювати'));
+                    }}>
+                      Копіювати IBAN
+                    </Button>
+                  ) : <span />}
+                  {preview.rateNote && <span>{preview.rateNote}</span>}
+                </div>
+              )}
               <div className="text-xs text-gray-500">Надіслати через:</div>
               <div className="flex flex-wrap gap-2">
                 {CHANNELS.map((ch) => (

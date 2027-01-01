@@ -177,7 +177,7 @@ export async function PUT(
   // читаємо з копії тіла.
   const raw: { clientNote?: unknown; handedOver?: unknown } | null = await request.clone().json().catch(() => null);
   const clientNote = cleanNote(raw?.clientNote) || null;
-  // ТЗ docx 27.12.26 (п.2а): до 30 знаків; давню довшу нотатку без змін не чіпаємо.
+  // ТЗ docx 30.12.26 (п.10): до 40 знаків; давню довшу нотатку без змін не чіпаємо.
   if (clientNote && clientNote.length > NOTE_MAX && clientNote !== cleanNote(parcel.clientNote)) {
     return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
   }

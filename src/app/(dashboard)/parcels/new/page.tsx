@@ -18,6 +18,7 @@ import { PlacesEditor, usePlacesDraft } from '@/components/parcels/places-editor
 import { ParcelExtrasEditor, useParcelExtrasDraft } from '@/components/parcels/parcel-extras-editor';
 import { handleFlowEnter, focusFlowElement, focusInvalidField } from '@/lib/ui/focus-flow';
 import { FieldHint } from '@/components/shared/field-hint';
+import { SameReceiverNotice } from '@/components/parcels/same-receiver-notice';
 import { Breadcrumbs } from '@/components/shared/breadcrumbs';
 import { type TripOption } from '@/components/parcels/trip-selector';
 import { effectiveTripStatus } from '@/lib/trips/schedule';
@@ -927,6 +928,9 @@ export default function NewParcelPage() {
                 Тому окремий інлайн-блок із цим питанням тут прибрано. */}
           </CardContent>
         </Card>
+
+        {/* ТЗ docx 30.12.26 (п.13): у рейсі вже є посилки цьому Отримувачу — той самий / інший Відправник. */}
+        <SameReceiverNotice receiverId={receiver?.id} senderId={sender?.id} tripId={effectiveTripId} />
 
         {/* ТЗ docx 04.11.26 (п.6): форма Відправника, заповнена даними з Нової пошти. */}
         {/* ТЗ docx 27.11.26: відкривається, коли вже обрано Отримувача (курсор спершу — у його пошуку). */}

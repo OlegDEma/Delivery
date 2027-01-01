@@ -30,20 +30,21 @@ export interface PartyAddrLike {
  */
 export function summarizePartyAddress(
   a: PartyAddrLike,
-  opts?: { hideCountryForUA?: boolean },
+  // ТЗ docx 30.12.26 (п.6): compact — «місто, індекс, вулиця будинок», без країни.
+  opts?: { hideCountryForUA?: boolean; compact?: boolean },
 ): { main: string; suffix: string } {
   const method = a.deliveryMethod || 'address';
   const countryLabel = a.country ? (COUNTRY_LABELS[a.country as CountryCode] || a.country) : '';
-  const showCountry = !!countryLabel && !(opts?.hideCountryForUA && a.country === 'UA');
+  const showCountry = !!countryLabel && !opts?.compact && !(opts?.hideCountryForUA && a.country === 'UA');
   // Індекс (поштовий код) — релевантний для не-UA сторони (ТЗ docx 01.07.26).
   const showPostal = !!a.postalCode && a.country !== 'UA';
 
-  let main = [showCountry ? countryLabel : null, a.city].filter(Boolean).join(', ');
+  let main = [showCountry ? countryLabel : null, a.city, opts?.compact && showPostal ? a.postalCode : null].filter(Boolean).join(', ');
   if (method === 'address') {
     if (a.street) main += `, ${a.street}`;
     if (a.building) main += ` ${a.building}`;
   }
-  if (showPostal) main += `, ${a.postalCode}`;
+  if (showPostal && !opts?.compact) main += `, ${a.postalCode}`;
 
   const suffix: string[] = [];
   if (method === 'address') {

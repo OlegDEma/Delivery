@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // ТЗ docx 04.10.26 (п.3): нотатка Клієнта (ТЗ 27.12.26: до 30 знаків). Читаємо з копії
+  // ТЗ docx 04.10.26 (п.3): нотатка Клієнта (ТЗ 30.12.26: до 40 знаків). Читаємо з копії
   // тіла запиту — спільна схема clientOrderSchema поле не описує і відкидає.
   // ТЗ docx 08.10.26: так само — підтвердження «вже передав посилку» (UA→EU).
   const raw: { clientNote?: unknown; handedOver?: unknown; draftId?: unknown } | null = await request.clone().json().catch(() => null);

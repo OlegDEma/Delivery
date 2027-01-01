@@ -1,49 +1,74 @@
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getNbuEurRate } from '@/lib/utils/nbu-rate';
+import type { InvoiceRateSource } from '@/lib/constants/rate-source';
 
 /**
- * ТЗ docx 04.11.26 (п.7, скріншот до «Реквізити рахунку»): «При виборі оплати в Україні
- * рахунок повинен виставлятись лише в гривнях … шляхом множення суми в євро до оплати
- * за посилку на поточний курс продажу євро у обмінниках, або, якщо це неможливо, — на
- * курс НБУ. Перше краще».
+ * Курс для рахунку в гривнях — на момент виставлення рахунку.
  *
- * Курс продажу в обмінниках — готівковий курс продажу EUR ПриватБанку (публічний API без
- * ключа, оновлюється протягом дня). Недоступний → курс НБУ → резервний курс з «Реквізитів
- * для рахунку» (uahPerEur) → 42. Кеш у памʼяті процесу — 30 хв.
+ * ТЗ docx 30.12.26 (п.7), порядок джерел:
+ *   1) готівковий курс ПРОДАЖУ євро у Львові — minfin.com.ua/ua/currency/lvov/eur/;
+ *   2) недоступний → верхній курс (ПРОДАЖ) міжбанку — minfin.com.ua/ua/currency/mb/eur/;
+ *   3) недоступний → курс НБУ.
+ * Якщо недоступне все — резервний курс із «Реквізитів для рахунку» (uahPerEur) → 42.
+ * (Раніше, ТЗ 04.11.26 п.7, першим був готівковий курс ПриватБанку.)
+ *
+ * Відкритого API для цих сторінок немає, тож читаємо число зі сторінки. Кеш — лише хвилина:
+ * щоб вікно рахунку, відкрите двічі поспіль, не смикало сайт, а курс лишався «на момент».
  */
-const CACHE_TTL_MS = 30 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 5000;
+const CACHE_TTL_MS = 60 * 1000;
+const FETCH_TIMEOUT_MS = 4000;
 
-let cached: { rate: number; at: number } | null = null;
+const PAGES = {
+  cash: 'https://minfin.com.ua/ua/currency/lvov/eur/',
+  interbank: 'https://minfin.com.ua/ua/currency/mb/eur/',
+} as const;
 
-async function fetchCashEurSale(): Promise<number | null> {
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.rate;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    const res = await fetch('https://api.privatbank.ua/p24api/pubinfo?exchange&coursid=5', {
-      signal: controller.signal, cache: 'no-store',
-    });
-    clearTimeout(timer);
-    if (!res.ok) return cached?.rate ?? null;
-    const list = (await res.json()) as { ccy?: string; sale?: string }[];
-    const rate = Number(list.find((r) => r.ccy === 'EUR')?.sale);
-    if (!Number.isFinite(rate) || rate <= 0) return cached?.rate ?? null;
-    cached = { rate, at: Date.now() };
-    return rate;
-  } catch (e) {
-    logger.warn('cash_rate.fetch_failed', { error: e instanceof Error ? e.message : String(e) });
-    return cached?.rate ?? null;
-  }
+/**
+ * Курс продажу зі сторінки Мінфіну. Без тегів таблиця виглядає як
+ * «…|Купівля|Продаж|EUR|48,45|-0.05|48,80|-0.00|…» (курси — з комою, зміни за день — з крапкою):
+ * перше число — купівля, друге — продаж. null — сторінка інша, ніж очікуємо.
+ */
+export function parseMinfinSale(html: string): number | null {
+  const text = html
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<[^>]+>/g, '|')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/[\s|]*\|[\s|]*/g, '|');
+  const row = /Купівля\|Продаж\|EUR\|(.{0,250})/.exec(text)?.[1];
+  if (!row) return null;
+  const [buy, sale] = [...row.matchAll(/(?<![\d.,])\d{2,3},\d{2,4}(?![\d.,])/g)].map((m) => Number(m[0].replace(',', '.')));
+  if (!buy || !sale) return null;
+  // Захист від випадкового числа: продаж не нижчий за купівлю і не відірваний від неї.
+  if (sale < buy || sale > buy * 1.2) return null;
+  return sale;
 }
 
-export type InvoiceRateSource = 'cash' | 'nbu' | 'reserve';
+const cache = new Map<keyof typeof PAGES, { rate: number | null; at: number }>();
+
+async function fetchMinfinSale(kind: keyof typeof PAGES): Promise<number | null> {
+  const hit = cache.get(kind);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.rate;
+  let rate: number | null = null;
+  try {
+    const res = await fetch(PAGES[kind], {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), cache: 'no-store',
+    });
+    if (res.ok) rate = parseMinfinSale(await res.text());
+    if (!rate) logger.warn('invoice_rate.source_unavailable', { kind, status: res.status });
+  } catch (e) {
+    logger.warn('invoice_rate.source_unavailable', { kind, error: e instanceof Error ? e.message : String(e) });
+  }
+  cache.set(kind, { rate, at: Date.now() });
+  return rate;
+}
 
 /** Курс для рахунку в гривнях (грн за 1 EUR) і звідки він узятий. */
 export async function invoiceUahPerEur(): Promise<{ rate: number; source: InvoiceRateSource }> {
-  const cash = await fetchCashEurSale();
+  const cash = await fetchMinfinSale('cash');
   if (cash) return { rate: cash, source: 'cash' };
+  const interbank = await fetchMinfinSale('interbank');
+  if (interbank) return { rate: interbank, source: 'interbank' };
   const nbu = await getNbuEurRate();
   if (nbu && Number.isFinite(nbu) && nbu > 0) return { rate: nbu, source: 'nbu' };
   const settings = await prisma.invoiceSettings.findFirst({ where: { isSingleton: true }, select: { uahPerEur: true } });

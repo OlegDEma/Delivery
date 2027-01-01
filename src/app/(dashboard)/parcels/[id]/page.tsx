@@ -37,7 +37,7 @@ import { TripSelector, type TripOption } from '@/components/parcels/trip-selecto
 import { toast } from 'sonner';
 import { compressImageForUpload, PHOTO_TOO_LARGE_MESSAGE } from '@/lib/utils/image-compress';
 import { isPickupPointPricing } from '@/lib/utils/pricing-flags';
-import { displayParcelNumber, messageParcelLabel, parcelCityLabel } from '@/lib/parcels/display-number';
+import { messageParcelLabel, parcelCityLabel } from '@/lib/parcels/display-number';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
 import { formatItn } from '@/lib/utils/itn';
 import { NO_TRIP_MESSAGE, OPERATOR_PHONE } from '@/lib/parcels/no-trip';
@@ -47,9 +47,9 @@ import { STAFF_TRANSFER_STATUSES } from '@/lib/parcels/transfer-rules';
 import { formatLocalNumber } from '@/lib/utils/journey-number';
 import { tripRouteLabel, parcelRouteLabel } from '@/lib/constants/countries';
 import { NpTtnCreate } from '@/components/parcels/np-ttn-create';
-import { NpTrackingLink } from '@/components/shared/np-tracking-link';
 import { isValidNpTtn } from '@/lib/parcels/ttn-reminder';
 import { TtnFoundBanner } from '@/components/parcels/ttn-found-banner';
+import { SameReceiverNotice } from '@/components/parcels/same-receiver-notice';
 import { ClientServiceNote } from '@/components/clients/client-service-note';
 
 interface ParcelDetail {
@@ -187,6 +187,7 @@ export default function ParcelDetailPage() {
   const [npTtn, setNpTtn] = useState('');
   const [editTtn, setEditTtn] = useState(false);
   const [editTrip, setEditTrip] = useState(false);
+  const [confirmDelivered, setConfirmDelivered] = useState(false);
   // ТЗ docx 09.10.26 (п.2): перенесення на інший рейс — «Ви дійсно хочете перенести посилку?»
   const [transferTripId, setTransferTripId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
@@ -323,6 +324,30 @@ export default function ParcelDetailPage() {
     setSaving(false);
   }
 
+  // ТЗ docx 30.12.26 (п.6): «Доставлено» зі сторінки посилки — лише для оплаченої.
+  async function handleDelivered() {
+    if (!parcel?.isPaid) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/parcels/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: parcel.direction === 'eu_to_ua' ? 'delivered_ua' : 'delivered_eu' }),
+      });
+      if (res.ok) toast.success('Статус змінено: «Доставлено»');
+      else {
+        const d = await res.json().catch(() => ({}));
+        toast.error(d.error || 'Не вдалося змінити статус');
+      }
+      await fetchParcel();
+    } catch {
+      toast.error('Немає звʼязку з сервером. Спробуйте ще раз.');
+    } finally {
+      setSaving(false);
+      setConfirmDelivered(false);
+    }
+  }
+
   async function handleSaveNpTtn() {
     setSaving(true);
     const res = await fetch(`/api/parcels/${id}`, {
@@ -374,6 +399,10 @@ export default function ParcelDetailPage() {
   // для «Створена». Усі місця з ПІБ/тел/адресою беруть звідси.
   const parties = parcelParties(parcel);
   const isDraft = parcel.status === 'draft';
+  // ТЗ docx 30.12.26 (п.6): індекс Отримувача — у заголовку поруч із містом.
+  const receiverPostal = (parties.receiver.address?.postalCode ?? '').trim().toUpperCase();
+  // Кінцевий статус «Доставлено» для напрямку — лише якщо з поточного статусу він дозволений.
+  const deliveredStatus = nextStatuses.find((x) => x === (parcel.direction === 'eu_to_ua' ? 'delivered_ua' : 'delivered_eu')) ?? null;
 
   // ТЗ docx 08.08.26: текст ПІДТВЕРДЖЕННЯ (зведення посилки) для WhatsApp/Viber —
   // ЛИШЕ деталі відправлення (сторони, місця, вартість, напрямок), БЕЗ блоку
@@ -425,19 +454,45 @@ export default function ParcelDetailPage() {
     (parcel.createdSource === 'client_web' || parcel.createdSource === 'client_telegram');
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="max-w-3xl space-y-2">
       {/* ТЗ docx 12.10.26 «Переходи між сторінками»: шлях Посилки / Рейс (дата і куди) /
           номер посилки і місто — клік по Рейсу повертає в той самий рейс без меню. */}
       {/* ТЗ docx 04.11.26 (п.4): та сама чорна кнопка «Створити» — праворуч від шляху, щоб від
           перегляду посилки одразу переходити до створення наступної, минаючи інші закладки. */}
       <div className="flex items-start justify-between gap-2">
-        <Breadcrumbs items={[
+        {/* ТЗ docx 30.12.26 (п.6): назву посилки зі шляху прибрано (вона в заголовку нижче) — на її
+            місці ІТН і ТТН. ТЗ docx 03.11.26 (п.4): поруч у рядок, ІТН — першим. */}
+        <Breadcrumbs className="mb-0 min-w-0" items={[
           { label: 'Посилки', href: '/parcels' },
           ...(parcel.trip
             ? [{ label: `Рейс: ${formatDate(parcel.trip.departureDate)}(${parcel.trip.country})`, href: `/trips/${parcel.trip.id}` }]
             : []),
-          { label: displayParcelNumber(parcel.internalNumber, parcel.journeyNumber) },
-        ]} />
+        ]}>
+          <span className="inline-flex items-center gap-1 text-gray-700 whitespace-nowrap">
+            ІТН <span className="font-mono font-medium">{formatItn(parcel.itn)}</span>
+            <CopyButton text={parcel.itn} />
+          </span>
+          {parcel.npTtn ? (
+            <span className="inline-flex items-center gap-1 text-gray-700 whitespace-nowrap">
+              ТТН <span className="font-mono">{parcel.npTtn}</span>
+              <CopyButton text={parcel.npTtn} />
+              {canEditTtn && (
+                <button
+                  type="button"
+                  onClick={() => setEditTtn((v) => !v)}
+                  className="text-blue-600 hover:text-blue-800 inline-flex items-center"
+                  aria-label="Редагувати ТТН"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </span>
+          ) : !canEditTtn ? null : (
+            <button type="button" onClick={() => setEditTtn((v) => !v)} className="text-blue-600 hover:underline">
+              + ТТН
+            </button>
+          )}
+        </Breadcrumbs>
         <CreateParcelButton />
       </div>
 
@@ -472,6 +527,11 @@ export default function ParcelDetailPage() {
         </div>
       )}
 
+      {/* ТЗ docx 30.12.26 (п.13): при прийнятті — чи є в рейсі ще посилки цьому Отримувачу. */}
+      {isDraft && (
+        <SameReceiverNotice receiverId={parcel.receiver.id} senderId={parcel.sender.id} tripId={parcel.trip?.id} excludeId={parcel.id} />
+      )}
+
       {/* Header — ІТН та ТТН поряд у самому верху (за ТЗ). */}
       <div>
         {/* ТЗ docx 03.11.26 (Посилка, п.2–4): першим — локальний номер посилки («№ 106», з
@@ -487,20 +547,11 @@ export default function ParcelDetailPage() {
             </span>
           )}
           <h1 className="text-xl font-bold font-mono">
+            {/* ТЗ docx 30.12.26 (п.6): дату рейсу (є у шляху) й олівець прибрано — замість них
+                поштовий індекс Отримувача, якщо він є. */}
             {parcelCityLabel(parcel.internalNumber)}
-            {parcel.trip && <> {formatDate(parcel.trip.departureDate)}({parcel.trip.country})</>}
+            {receiverPostal && <> {receiverPostal}</>}
           </h1>
-          {!tripCompleted && (
-          <button
-            type="button"
-            onClick={() => setEditTrip((v) => !v)}
-            className="text-blue-600 hover:text-blue-800 inline-flex items-center"
-            title="Редагувати рейс/кур'єра"
-            aria-label="Редагувати рейс/кур'єра"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-          )}
           {(isSuperAdmin || !isDraft) && (
             <Badge className={STATUS_COLORS[parcel.status]}>
               {statusLabel(parcel.status, {
@@ -509,11 +560,27 @@ export default function ParcelDetailPage() {
               })}
             </Badge>
           )}
+          {/* ТЗ docx 30.12.26 (п.6): «Доставлено» — одразу тут, лише для оплаченої посилки. */}
+          {deliveredStatus && !tripCompleted && (
+            parcel.isPaid ? (
+              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={saving} onClick={() => setConfirmDelivered(true)}>
+                ✓ Доставлено
+              </Button>
+            ) : (
+              <Button
+                size="sm" variant="outline" className="text-gray-400" aria-disabled="true"
+                title="Доступно після оплати"
+                onClick={() => toast.info('«Доставлено» можна поставити лише для оплаченої посилки — спершу прийміть оплату.')}
+              >
+                ✓ Доставлено
+              </Button>
+            )
+          )}
         </div>
         {/* ТЗ docx 04.10.26: рейсу до цієї країни в базі немає взагалі.
             Якщо рейс є, але стара посилка (до автоприв'язки) ще не прив'язана, — нейтральний рядок. */}
         {!parcel.trip && !parcel.noTripForCountry && (
-          <div className="text-sm text-gray-500 mb-1">Рейс ще не призначено — призначте олівцем біля номера.</div>
+          <div className="text-sm text-gray-500 mb-1">Рейс ще не призначено.</div>
         )}
         {!parcel.trip && parcel.noTripForCountry && (
           <div className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1 mb-1">
@@ -521,45 +588,33 @@ export default function ParcelDetailPage() {
             <a href={`tel:${OPERATOR_PHONE}`} className="font-medium underline">{OPERATOR_PHONE}</a>
           </div>
         )}
-        {/* ТЗ docx 03.11.26 (Посилка, п.4): «ТТН та ІТН відображати поруч в рядок. ІТН має йти
-            першим». Код країни і кількість місць (ТЗ 17.08.26) — лише Суперадміну. */}
-        <div className="text-sm text-gray-700 mb-1 flex items-center gap-1.5 flex-wrap">
-          {isSuperAdmin && (<>
-            {destCC && <><span className="font-medium">{destCC}</span><span className="text-gray-300">·</span></>}
-            <span>{placesLabel(parcel.totalPlacesCount)}</span>
-            <span className="text-gray-300">·</span>
-          </>)}
-          <span>ІТН <span className="font-mono font-medium">{formatItn(parcel.itn)}</span></span>
-          <CopyButton text={parcel.itn} />
-          <span className="text-gray-300">·</span>
-          {parcel.npTtn ? (
-            <>
-              <span>ТТН <span className="font-mono">{parcel.npTtn}</span></span>
-              <CopyButton text={parcel.npTtn} />
-              {canEditTtn && (
-              <button
-                type="button"
-                onClick={() => setEditTtn((v) => !v)}
-                className="text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                aria-label="Редагувати ТТН"
-              >
-                <Pencil className="w-3 h-3" />
-              </button>
-              )}
-              <NpTrackingLink ttn={parcel.npTtn} className="text-xs" />
-            </>
-          ) : !canEditTtn ? null : (
-            <button
-              type="button"
-              onClick={() => setEditTtn((v) => !v)}
-              className="text-blue-600 hover:underline"
-            >
-              + ТТН
-            </button>
+        {/* ТЗ docx 30.12.26 (п.6): «Перенести» і «Друк етикетки» — на місці, яке звільнили ІТН/ТТН;
+            «Повторити» прибрано. Посилці без рейсу та сама кнопка дає його призначити
+            (раніше — олівець біля номера). ТЗ docx 09.10.26 (п.2): перенесення — зі статусів
+            «Створена», «Прийнято до перевезення», «В дорозі». */}
+        <div className="flex gap-1.5 flex-wrap mb-1">
+          {!tripCompleted && !editTrip && (!parcel.trip || STAFF_TRANSFER_STATUSES.includes(parcel.status)) && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setEditTrip(true)}>
+              {parcel.trip ? '⇄ Перенести на інший рейс' : 'Призначити рейс'}
+            </Button>
+          )}
+          <Link href={`/parcels/${parcel.id}/print`}>
+            <Button variant="outline" size="sm">Друк етикетки</Button>
+          </Link>
+          {/* ТЗ-docx 03.06.2026 (Bug 1): «Редагувати» відкриває форму створення посилки з введеними
+              даними (/parcels/[id]/edit). Прихована, коли посилку заблоковано. */}
+          {!isEditLocked && (
+            <Link href={`/parcels/${parcel.id}/edit`}>
+              <Button variant="outline" size="sm">
+                <Pencil className="w-3.5 h-3.5 mr-1" /> Редагувати
+              </Button>
+            </Link>
           )}
         </div>
         {isSuperAdmin && (
-          <div className="text-xs text-gray-500 flex items-center gap-2 flex-wrap">
+          <div className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap">
+            {/* ТЗ docx 03.11.26 (п.4): код країни і кількість місць — лише Суперадміну. */}
+            <span>{[destCC, placesLabel(parcel.totalPlacesCount)].filter(Boolean).join(' · ')} ·</span>
             <span>{formatDateTime(parcel.createdAt)}</span>
             {parcel.createdBy && <span className="text-gray-400">· {parcel.createdBy.fullName}</span>}
           </div>
@@ -575,15 +630,15 @@ export default function ParcelDetailPage() {
         {/* ТЗ docx 26.10.26: «Примітку для списку» прибрано — у «Примітки» друкованого
             списку йдуть нотатки посилки (нотатка Клієнта і «Додати нотатку»). */}
 
-        {/* ТЗ docx 09.10.26 (п.2): окрема кнопка перенесення на інший рейс
-            («Прийнято до перевезення» / «В дорозі»; до прийняття — теж). */}
-        {parcel.trip && !tripCompleted && STAFF_TRANSFER_STATUSES.includes(parcel.status) && !editTrip && (
-          <div className="mt-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => setEditTrip(true)}>
-              ⇄ Перенести на інший рейс
-            </Button>
-          </div>
-        )}
+        <ConfirmDialog
+          open={confirmDelivered}
+          title="Посилку доставлено?"
+          description="Після «Доставлено» статус більше не змінюється."
+          confirmLabel="Так, доставлено"
+          busy={saving}
+          onConfirm={handleDelivered}
+          onCancel={() => setConfirmDelivered(false)}
+        />
 
         <ConfirmDialog
           open={!!transferTripId}
@@ -598,13 +653,14 @@ export default function ParcelDetailPage() {
           onCancel={() => setTransferTripId(null)}
         />
 
-        {/* Редактор рейсу/кур'єра — відкривається олівцем у шапці (ТЗ docx 04.10.26). */}
+        {/* Редактор рейсу/кур'єра — відкривається кнопкою «Перенести» / «Призначити рейс». */}
         <div className="text-sm">
           {editTrip && (
-            <div className="mt-3 space-y-2 border-t pt-3">
-              {parcel.trip && (
-                <div className="text-xs text-gray-500">Оберіть рейс, на який перенести посилку:</div>
-              )}
+            <div className="mt-2 space-y-2 border-t pt-2">
+              <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+                <span>{parcel.trip ? 'Оберіть рейс, на який перенести посилку:' : 'Оберіть рейс для посилки:'}</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setEditTrip(false)}>Закрити</Button>
+              </div>
               <TripSelector
                 // ТЗ docx 09.10.26: перенесення — лише на рейс до тієї ж країни.
                 trips={parcel.trip ? trips.filter((t) => t.country === parcel.trip!.country) : trips}
@@ -670,29 +726,6 @@ export default function ParcelDetailPage() {
           />
         )}
 
-        <div className="flex gap-2 mt-2 flex-wrap">
-          {/* ТЗ-docx 03.06.2026 (Bug 1): «При натисканні кнопки 'Редагувати'
-              відкривається ФОРМА СТВОРЕННЯ ПОСИЛКИ зі всіма полями та
-              вікнами, з введеними даними». Не inline-картки — окрема
-              сторінка /parcels/[id]/edit. Прихована коли посилку
-              заблоковано (accepted, не Суперадмін). */}
-          {!isEditLocked && (
-            <Link href={`/parcels/${parcel.id}/edit`}>
-              <Button variant="outline" size="sm">
-                <Pencil className="w-3.5 h-3.5 mr-1" /> Редагувати
-              </Button>
-            </Link>
-          )}
-          <Link href={`/parcels/${parcel.id}/print`}>
-            <Button variant="outline" size="sm">Друк етикетки</Button>
-          </Link>
-          <Link href={`/parcels/new?repeat=${parcel.id}`}>
-            <Button variant="outline" size="sm">Повторити</Button>
-          </Link>
-          {/* ТЗ docx 17.08.26: верхню кнопку «Поділитись WA Vb SMS» прибрано як
-              непотрібну — підтвердження надсилається месенджерами біля кожної
-              сторони (Отримувач/Відправник) нижче. */}
-        </div>
       </div>
 
       {/* ТЗ docx 03.11.26 (Посилка, п.5): рядок «Редагувати дані цієї посилки може лише той, хто
@@ -757,7 +790,7 @@ export default function ParcelDetailPage() {
             {/* min-w-[14rem] так щоб довгі лейбли «Прийнято до перевезення в Україну»
                 не обрізалися ні в trigger, ні в dropdown (SelectContent наслідує
                 ширину trigger через --anchor-width). */}
-            <SelectTrigger className="h-8 text-sm min-w-[14rem] flex-1 max-w-[20rem]">
+            <SelectTrigger className="h-8 text-sm min-w-0 sm:min-w-[14rem] flex-1 max-w-[20rem]">
               <SelectValue>{newStatus ? statusLabel(newStatus, { tripCountry: parcel.trip?.country, destCountry: parcel.receiverAddress?.country, direction: parcel.direction }) : 'Виберіть…'}</SelectValue>
             </SelectTrigger>
             <SelectContent className="min-w-[14rem]">
@@ -775,87 +808,62 @@ export default function ParcelDetailPage() {
       {/* Відправник / Отримувач — компактно, з кнопкою олівця для редагування
           (per ТЗ: «можна редагувати дані Отримувача або Відправника» навіть
           після lock на вагу/розміри). Label-color відрізняє сторони. */}
-      <div className="text-sm space-y-1.5 py-2 border-y">
-        <div className="flex items-baseline gap-2">
-          <span className="text-blue-600 font-bold shrink-0 w-24 text-xs uppercase tracking-wide">Отримувач</span>
-          <div className="min-w-0 flex-1">
-            <span className="font-medium">{parties.receiver.lastName} {parties.receiver.firstName}</span>
-            <span className="text-gray-400 mx-1">·</span>
-            <PhoneLink phone={parties.receiver.phone} />
-            {/* ТЗ docx 08.08.26: WhatsApp/Viber — надіслати підтвердження Отримувачу. */}
-            <PartyShareButtons parcelId={parcel.id} toParty="receiver" phone={parties.receiver.phone} message={confirmationMessage} notAccepted={parcel.status === 'draft'} onSent={() => setConfirmRefreshKey((n) => n + 1)} className="ml-1.5" />
-            {parties.receiver.address && (() => {
-              // ТЗ docx 15.07.26 (п.2): у підсумку — ЛИШЕ дані поточного способу
-              // доставки. ТЗ docx 26.07.26 (п.1): для accepted+ — зі знімка.
-              const s = summarizePartyAddress(parties.receiver.address);
-              return (
-                <span className="text-xs text-gray-500 ml-2">
-                  <AddressLink address={s.main} />{s.suffix}
-                </span>
-              );
-            })()}
-            {/* ТЗ docx 25.08.26: дані Отримувача/Відправника редаговні у ВСІХ посилках,
-                НЕЗАЛЕЖНО ВІД СТАТУСУ (правило заморозки 26.07 на сторони не діє). */}
-            {canEditParties && !tripCompleted && (
-              <ParcelPartyEdit
-                parcelId={parcel.id}
-                role="receiver"
-                direction={parcel.direction as 'eu_to_ua' | 'ua_to_eu'}
-                party={parcel.receiver}
-                address={parcel.receiverAddress ? { ...parcel.receiverAddress, id: parcel.receiverAddressId } : null}
-                onSaved={fetchParcel}
-              />
-            )}
-            {/* ТЗ: чекбокс «Відправити рахунок» — справа від значка
-                редагувати, для уже створеної але ще не доставленої посилки. */}
-            <SendInvoiceButton
-              parcelId={parcel.id}
-              toParty="receiver"
-              disabled={parcel.status === 'delivered_ua' || parcel.status === 'delivered_eu'}
-              onSent={() => setInvoiceRefreshKey((k) => k + 1)}
-            />
-            {/* ТЗ docx 27.11.26: службова примітка до Клієнта — видно щоразу, коли він у посилці. */}
-            <ClientServiceNote note={parcel.receiver.notes} compact />
-          </div>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-green-600 font-bold shrink-0 w-24 text-xs uppercase tracking-wide">Відправник</span>
-          <div className="min-w-0 flex-1">
-            <span className="font-medium">{parties.sender.lastName} {parties.sender.firstName}</span>
-            <span className="text-gray-400 mx-1">·</span>
-            <PhoneLink phone={parties.sender.phone} />
-            {/* ТЗ docx 08.08.26: WhatsApp/Viber — надіслати підтвердження Відправнику. */}
-            <PartyShareButtons parcelId={parcel.id} toParty="sender" phone={parties.sender.phone} message={confirmationMessage} notAccepted={parcel.status === 'draft'} onSent={() => setConfirmRefreshKey((n) => n + 1)} className="ml-1.5" />
-            {parties.sender.address && (() => {
-              // ТЗ docx 15.07.26 (п.2): лише дані поточного способу; країну UA у
-              // Відправника не показуємо. ТЗ docx 26.07.26 (п.1): accepted+ — зі знімка.
-              const s = summarizePartyAddress(parties.sender.address, { hideCountryForUA: true });
-              return (
-                <span className="text-xs text-gray-500 ml-2">
-                  <AddressLink address={s.main} />{s.suffix}
-                </span>
-              );
-            })()}
-            {/* ТЗ docx 25.08.26: те саме для Відправника — редагування без огляду на статус. */}
-            {canEditParties && !tripCompleted && (
-              <ParcelPartyEdit
-                parcelId={parcel.id}
-                role="sender"
-                direction={parcel.direction as 'eu_to_ua' | 'ua_to_eu'}
-                party={parcel.sender}
-                address={parcel.senderAddress ? { ...parcel.senderAddress, id: parcel.senderAddressId } : null}
-                onSaved={fetchParcel}
-              />
-            )}
-            <SendInvoiceButton
-              parcelId={parcel.id}
-              toParty="sender"
-              disabled={parcel.status === 'delivered_ua' || parcel.status === 'delivered_eu'}
-              onSent={() => setInvoiceRefreshKey((k) => k + 1)}
-            />
-            <ClientServiceNote note={parcel.sender.notes} compact />
-          </div>
-        </div>
+      {/* ТЗ docx 30.12.26 (п.6): дві колонки — зліва сторона й під нею адреса (без країни), справа
+          ПІБ і телефон, під ними — WA / Vb / SMS, олівець і рахунок. */}
+      <div className="text-sm space-y-1.5 py-1.5 border-y">
+        {(['receiver', 'sender'] as const).map((side) => {
+          const party = parties[side];
+          const live = parcel[side];
+          const liveAddress = side === 'receiver' ? parcel.receiverAddress : parcel.senderAddress;
+          const liveAddressId = side === 'receiver' ? parcel.receiverAddressId : parcel.senderAddressId;
+          // ТЗ docx 15.07.26 (п.2): лише дані поточного способу доставки; 26.07.26 (п.1): для
+          // accepted+ — зі знімка.
+          const addr = party.address ? summarizePartyAddress(party.address, { compact: true }) : null;
+          return (
+            <div key={side} className="grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)] sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-x-3">
+              <div className="min-w-0">
+                <div className={`${side === 'receiver' ? 'text-blue-600' : 'text-green-600'} font-bold text-xs leading-5 uppercase tracking-wide`}>
+                  {side === 'receiver' ? 'Отримувач' : 'Відправник'}
+                </div>
+                {party.address && addr && (
+                  <div className="text-xs text-gray-700 break-words">
+                    <AddressLink address={addr.main} mapQuery={summarizePartyAddress(party.address).main} />{addr.suffix}
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-2 leading-5">
+                  <span className="font-medium">{party.lastName} {party.firstName}</span>
+                  <PhoneLink phone={party.phone} />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  {/* ТЗ docx 08.08.26: WhatsApp / Viber / SMS — надіслати підтвердження цій стороні. */}
+                  <PartyShareButtons parcelId={parcel.id} toParty={side} phone={party.phone} message={confirmationMessage} notAccepted={parcel.status === 'draft'} onSent={() => setConfirmRefreshKey((n) => n + 1)} />
+                  {/* ТЗ docx 25.08.26: дані сторін редаговні у ВСІХ посилках, незалежно від статусу. */}
+                  {canEditParties && !tripCompleted && (
+                    <ParcelPartyEdit
+                      parcelId={parcel.id}
+                      role={side}
+                      direction={parcel.direction as 'eu_to_ua' | 'ua_to_eu'}
+                      party={live}
+                      address={liveAddress ? { ...liveAddress, id: liveAddressId } : null}
+                      onSaved={fetchParcel}
+                    />
+                  )}
+                  {/* Рахунок — для створеної, але ще не доставленої посилки. */}
+                  <SendInvoiceButton
+                    parcelId={parcel.id}
+                    toParty={side}
+                    disabled={parcel.status === 'delivered_ua' || parcel.status === 'delivered_eu'}
+                    onSent={() => setInvoiceRefreshKey((k) => k + 1)}
+                  />
+                </div>
+                {/* ТЗ docx 27.11.26: службова примітка до Клієнта — видно щоразу, коли він у посилці. */}
+                <ClientServiceNote note={live.notes} compact />
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* ТЗ docx 01.07.26 (C4): при перегляді показуємо ОБРАНИЙ пункт збору
@@ -932,11 +940,10 @@ export default function ParcelDetailPage() {
         readOnly={isEditLocked}
       />
 
-      {/* Details — read-only. Редагування через /edit. */}
-      <ParcelDetailsCard parcel={parcel} onUpdate={fetchParcel} readOnly={isEditLocked} />
-
-      {/* Payment card */}
-      <ParcelPaymentCard parcel={parcel} onUpdate={fetchParcel} locked={tripCompleted} />
+      {/* Деталі й оплата — одна картка (ТЗ docx 30.12.26 п.6). Редагування через /edit. */}
+      <ParcelDetailsCard parcel={parcel} onUpdate={fetchParcel} readOnly={isEditLocked} compact>
+        <ParcelPaymentCard parcel={parcel} onUpdate={fetchParcel} locked={tripCompleted} embedded />
+      </ParcelDetailsCard>
 
       {/* Invoice history — only renders when ≥1 SMS sent for this parcel. */}
       <InvoiceHistory parcelId={parcel.id} kind="invoice" refreshKey={invoiceRefreshKey} />
@@ -965,13 +972,11 @@ export default function ParcelDetailPage() {
             onSent={() => setInvoiceRefreshKey((k) => k + 1)}
           />
         </Suspense>
-      </div>
 
       {/* Фото і нотатки — компактні кнопки-дії (замість повноцінних карток).
           ТЗ docx 03.11.26 (п.3): у завершеному рейсі — без змін. */}
-      {!tripCompleted && (
-      <div className="flex gap-2 flex-wrap">
-        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded-md bg-white cursor-pointer hover:bg-gray-50 transition-colors">
+      {!tripCompleted && (<>
+        <label className="inline-flex items-center gap-1.5 px-2.5 h-7 text-[0.8rem] font-medium border rounded-lg bg-white cursor-pointer hover:bg-gray-50 transition-colors">
           <Camera className="w-4 h-4 text-gray-500" />
           Додати фото
           {parcel.photos?.length ? (
@@ -1008,8 +1013,8 @@ export default function ParcelDetailPage() {
         <Button size="sm" variant="outline" onClick={() => { setNoteDraft(''); setNoteOpen(true); }}>
           <StickyNote className="w-4 h-4 mr-1" /> Додати нотатку
         </Button>
+      </>)}
       </div>
-      )}
 
       {/* ТЗ docx 28.09.26: нотатка додається полем у сторінці (не нативним
           prompt, який на смартфоні може бути заблокований), а помилка сервера
@@ -1023,7 +1028,7 @@ export default function ParcelDetailPage() {
             placeholder="Напр. телефонуйте після 18:00"
             autoFocus
           />
-          {/* ТЗ docx 27.12.26 (п.2а): до 30 знаків — один рядок у списку посилок. */}
+          {/* ТЗ docx 27.12.26 (п.2а), 30.12.26 (п.10): до 40 знаків — один рядок у списку посилок. */}
           <div className="text-[11px] text-gray-400 text-right">{noteDraft.length}/{NOTE_MAX}</div>
           <div className="flex gap-2">
             <Button

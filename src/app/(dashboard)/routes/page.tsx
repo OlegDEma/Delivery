@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,8 @@ import { parcelNumberWithJourney } from '@/lib/parcels/display-number';
 import { formatJourneyNumber, formatLocalNumber } from '@/lib/utils/journey-number';
 import { leadOfRecord } from '@/lib/parcels/trip-grouping';
 import { CreateParcelButton } from '@/components/parcels/create-parcel-button';
+import { LocalNumber, ParcelNumberLine } from '@/components/parcels/local-number';
+import type { PaymentColorInput } from '@/lib/parcels/payment-color';
 import { withCountryCode } from '@/lib/utils/phone';
 import type { PrintListRow } from '@/components/shared/print-list-sheets';
 import { parcelListNote, parcelListNotes, type NoteEntry } from '@/lib/parcels/list-note';
@@ -45,6 +47,9 @@ interface RouteItem {
   direction: string;
   totalWeight: number | null;
   totalPlacesCount: number;
+  /** ТЗ docx 30.12.26 (п.2): колір локального номера — за оплатою. */
+  isPaid: boolean;
+  paymentInUkraine: boolean;
   /** ТЗ docx 20.10.26 / 26.10.26: стовпчик «Примітки» у друкованому МЛ — нотатки посилки (isNote). */
   statusHistory?: NoteEntry[];
   clientNote?: string | null;
@@ -155,7 +160,7 @@ export default function RoutesPage() {
     routeSheetId?: string | null;
     // ТЗ docx 11.09.26: посилка, створена з цієї ручної адреси.
     createdParcelId?: string | null;
-    createdParcel?: { id: string; internalNumber: string; journeyNumber?: number | null } | null;
+    createdParcel?: { id: string; internalNumber: string; journeyNumber?: number | null; isPaid?: boolean; paymentInUkraine?: boolean } | null;
   }[]>([]);
   // ТЗ docx 08.08.26 (v12): операційне вікно для РУЧНИХ адрес у листі (статус/причина
   // зберігаються на самому RouteTask, бо посилки немає). Ключ — id задачі.
@@ -725,10 +730,10 @@ export default function RoutesPage() {
    *  • Отримувач → номер уже створеної посилки (для адреси з посилки — її номер);
    *  • Пасажир → нічого.
    */
-  function parcelSlot(t: ManualTask): { kind: 'number'; text: string; href: string } | { kind: 'create' } | null {
+  function parcelSlot(t: ManualTask): { kind: 'number'; node: ReactNode; href: string } | { kind: 'create' } | null {
     const v = addressView(t);
-    if (v.parcel) return { kind: 'number', text: parcelNumberWithJourney(v.parcel.internalNumber, v.parcel.journeyNumber), href: `/parcels/${v.parcel.id}` };
-    if (t.createdParcel) return { kind: 'number', text: parcelNumberWithJourney(t.createdParcel.internalNumber, t.createdParcel.journeyNumber), href: `/parcels/${t.createdParcel.id}` };
+    if (v.parcel) return { kind: 'number', node: <ParcelNumberLine internalNumber={v.parcel.internalNumber} journeyNumber={v.parcel.journeyNumber} payment={v.payment} />, href: `/parcels/${v.parcel.id}` };
+    if (t.createdParcel) return { kind: 'number', node: <ParcelNumberLine internalNumber={t.createdParcel.internalNumber} journeyNumber={t.createdParcel.journeyNumber} payment={v.payment} />, href: `/parcels/${t.createdParcel.id}` };
     if (v.status === 'Відправник') return { kind: 'create' };
     return null;
   }
@@ -783,6 +788,7 @@ export default function RoutesPage() {
         number: parcelNumberWithJourney(p.internalNumber, p.journeyNumber),
         parts: a ? { postalCode: a.postalCode, city: a.city, street: a.street, building: a.building } : null,
         localNo: formatLocalNumber(p.journeyNumber, p.totalPlacesCount),
+        payment: { isPaid: p.isPaid, paymentInUkraine: p.paymentInUkraine },
       };
     }
     return {
@@ -796,17 +802,20 @@ export default function RoutesPage() {
       number: null as string | null,
       parts: { postalCode: t.postalCode, city: t.manualCity, street: t.manualStreet || t.addressText, building: t.manualStreet ? t.manualBuilding : null },
       localNo: formatLocalNumber(t.createdParcel?.journeyNumber),
+      payment: { isPaid: t.createdParcel?.isPaid, paymentInUkraine: t.createdParcel?.paymentInUkraine },
     };
   }
   /**
    * ТЗ docx 03.11.26 (Посилка п.2, Рейси п.2): у записі першим іде те, за чим групуємо —
    * «Місто» → місто, «Індекс» → індекс, «Номер» → локальний номер посилки («106/3»).
+   * ТЗ docx 30.12.26 (п.2): номер — більший, жирний і кольором оплати; у групуваннях
+   * «Місто» / «Індекс» він так само виділений у рядку з номером посилки (ParcelNumberLine).
    */
-  function recordLine(parts: ReturnType<typeof addressView>['parts'], localNo: string) {
-    if (!parts) return <>{localNo ? <b className="font-mono mr-1">{localNo}</b> : null}Адресу не вказано</>;
+  function recordLine(parts: ReturnType<typeof addressView>['parts'], localNo: string, payment: PaymentColorInput) {
+    if (!parts) return <>{localNo ? <LocalNumber value={localNo} payment={payment} className="mr-1" /> : null}Адресу не вказано</>;
     const { lead, rest } = leadOfRecord(parts, groupMode, localNo);
     if (!lead) return <>{rest || 'Адресу не вказано'}</>;
-    return <><b className={groupMode === 'number' ? 'font-mono font-semibold' : 'font-semibold'}>{lead}</b>{rest ? <>{groupMode === 'number' ? ' · ' : ', '}{rest}</> : null}</>;
+    return <>{groupMode === 'number' ? <LocalNumber value={lead} payment={payment} /> : <b className="font-semibold">{lead}</b>}{rest ? <>{groupMode === 'number' ? ' · ' : ', '}{rest}</> : null}</>;
   }
 
   // Дані ручної адреси → префіл форми створення посилки (ТЗ 21.08 «Створити посилку»).
@@ -1117,9 +1126,9 @@ export default function RoutesPage() {
                         {/* ТЗ docx 11.09.26 (п.3): номер — чорний у посилки, помаранчевий у ручної. */}
                         <span className={`text-xs font-mono shrink-0 ${v.isManual ? 'text-amber-500' : 'text-gray-900'}`}>{ti + 1}.</span>
                         {p ? (
-                          <Link href={`/parcels/${p.id}`} className="min-w-0 flex-1 text-gray-900 hover:text-blue-600 truncate">{recordLine(v.parts, v.localNo)}</Link>
+                          <Link href={`/parcels/${p.id}`} className="min-w-0 flex-1 text-gray-900 hover:text-blue-600 truncate">{recordLine(v.parts, v.localNo, v.payment)}</Link>
                         ) : (
-                          <span className="min-w-0 flex-1 text-gray-900 truncate">{recordLine(v.parts, v.localNo)}</span>
+                          <span className="min-w-0 flex-1 text-gray-900 truncate">{recordLine(v.parts, v.localNo, v.payment)}</span>
                         )}
                         <button type="button" onClick={() => handleRemoveFromSheet(t.id, v.isManual)}
                           className="text-xs text-red-500 hover:text-red-700 shrink-0 print:hidden">Прибрати</button>
@@ -1136,7 +1145,7 @@ export default function RoutesPage() {
                           if (slot.kind === 'create') {
                             return <CreateParcelButton href={createParcelHref(t)} plainAnchor />;
                           }
-                          return <Link href={slot.href} className="font-mono text-gray-900 hover:text-blue-600">{slot.text}</Link>;
+                          return <Link href={slot.href} className="font-mono text-gray-900 hover:text-blue-600">{slot.node}</Link>;
                         })()}
                         {v.phone && <ContactIcons phone={v.phone} />}
                       </div>
@@ -1241,7 +1250,7 @@ export default function RoutesPage() {
                           чорний, як і всі решта даних. */}
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-gray-900 font-mono shrink-0">{generalNumberOf.get(p.id)}.</span>
-                        <Link href={`/parcels/${p.id}`} className="min-w-0 flex-1 text-sm text-gray-900 hover:text-blue-600 truncate">{a ? recordLine({ postalCode: a.postalCode, city: a.city, street: a.street, building: a.building }, formatLocalNumber(p.journeyNumber, p.totalPlacesCount)) : addr}</Link>
+                        <Link href={`/parcels/${p.id}`} className="min-w-0 flex-1 text-sm text-gray-900 hover:text-blue-600 truncate">{a ? recordLine({ postalCode: a.postalCode, city: a.city, street: a.street, building: a.building }, formatLocalNumber(p.journeyNumber, p.totalPlacesCount), p) : addr}</Link>
                         <div className="shrink-0">
                           <Checkbox checked={selectedParcelIds.has(p.id)} onCheckedChange={() => toggleParcelSelection(p.id)} />
                         </div>
@@ -1253,7 +1262,7 @@ export default function RoutesPage() {
                       </div>
                       {/* ТЗ docx 11.09.26 (п.1): третій рядок — номер уже створеної посилки · іконки. */}
                       <div className="text-xs mt-0.5 ml-5 flex items-center gap-2 flex-wrap print:hidden">
-                        <Link href={`/parcels/${p.id}`} className="font-mono text-gray-900 hover:text-blue-600">{parcelNumberWithJourney(p.internalNumber, p.journeyNumber)}</Link>
+                        <Link href={`/parcels/${p.id}`} className="font-mono text-gray-900 hover:text-blue-600"><ParcelNumberLine internalNumber={p.internalNumber} journeyNumber={p.journeyNumber} payment={p} /></Link>
                         <ContactIcons phone={d.phone} />
                       </div>
                     </div>
@@ -1269,7 +1278,7 @@ export default function RoutesPage() {
                       {/* ТЗ docx 11.09.26 (п.2–3): наскрізний номер; у ручної адреси —
                           помаранчевий, і це ЄДИНА відмінність від посилки. */}
                       <span className="text-xs text-amber-500 font-mono shrink-0">{generalNumberOf.get(selId)}.</span>
-                      <span className="min-w-0 flex-1 text-sm text-gray-900 truncate">{recordLine(addressView(t).parts, addressView(t).localNo)}</span>
+                      <span className="min-w-0 flex-1 text-sm text-gray-900 truncate">{recordLine(addressView(t).parts, addressView(t).localNo, addressView(t).payment)}</span>
                       <div className="shrink-0">
                         <Checkbox checked={selectedParcelIds.has(selId)} onCheckedChange={() => toggleParcelSelection(selId)} />
                       </div>
@@ -1289,7 +1298,7 @@ export default function RoutesPage() {
                         if (slot.kind === 'create') {
                           return <CreateParcelButton href={createParcelHref(t)} plainAnchor />;
                         }
-                        return <Link href={slot.href} className="font-mono text-gray-900 hover:text-blue-600">{slot.text}</Link>;
+                        return <Link href={slot.href} className="font-mono text-gray-900 hover:text-blue-600">{slot.node}</Link>;
                       })()}
                       {t.manualPhone && <ContactIcons phone={t.manualPhone} />}
                       {/* ТЗ docx 03.09.26: видалення ручної адреси — з підтвердженням. */}

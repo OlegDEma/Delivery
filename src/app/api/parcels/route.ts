@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { syncDraftTitlesCity } from '@/lib/parcels/sync-title-city';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/auth/guards';
 import { ROLES } from '@/lib/constants/roles';
@@ -94,6 +95,8 @@ async function upsertClientAddress(args: {
         ...g,
       },
     });
+    // ТЗ docx 30.12.26 (п.1): виправлене місто — і в назвах інших посилок на цю саму адресу.
+    await syncDraftTitlesCity(prisma, addressId, data.city);
     return addressId;
   }
 

@@ -14,7 +14,7 @@ import { logger } from '@/lib/logger';
 import { writeAuditLog } from '@/lib/audit';
 import { isAllowedTransition, isTerminal } from '@/lib/parcels/status-transitions';
 import { isUuid } from '@/lib/validators/common';
-import { generatePlaceITN, withPlacesCount } from '@/lib/utils/itn';
+import { generatePlaceITN, withCity, withPlacesCount } from '@/lib/utils/itn';
 import { canEditParcelData, canEditParcelParties, editLockReason } from '@/lib/parcels/edit-lock';
 import { snapshotParcelParties } from '@/lib/parcels/party-snapshot';
 import { isPickupPointPricing, isAddressDeliveryPricing } from '@/lib/utils/pricing-flags';
@@ -250,7 +250,7 @@ export async function PATCH(
     const partySnapshot = parcel.status === 'draft'
       ? await snapshotParcelParties(prisma, id)
       : null;
-    // ТЗ docx 27.12.26 (п.2а): нотатка — до 30 знаків (службові записи статусу — без обмеження).
+    // ТЗ docx 27.12.26 (п.2а): нотатка — до 40 знаків, ТЗ 30.12.26 (службові записи статусу — без обмеження).
     if (body.status === parcel.status && cleanNote(body.statusNote).length > NOTE_MAX) {
       return NextResponse.json({ error: NOTE_TOO_LONG_MESSAGE }, { status: 400 });
     }
@@ -407,6 +407,12 @@ export async function PATCH(
   }
   if (body.receiverAddressId !== undefined && body.receiverAddressId) {
     updateData.receiverAddress = { connect: { id: body.receiverAddressId } };
+    // ТЗ docx 30.12.26 (п.1): змінився населений пункт Отримувача — змінюється і в назві посилки.
+    const newAddr = await prisma.clientAddress.findUnique({
+      where: { id: body.receiverAddressId },
+      select: { city: true },
+    });
+    updateData.internalNumber = withCity(parcel.internalNumber, newAddr?.city);
   }
   // ТЗ docx 15.07.26 (п.1): resolve-to-owner — при редагуванні сторони, коли
   // введений номер належить іншому запису Client, посилку перелінковуємо на
@@ -536,7 +542,10 @@ export async function PATCH(
     updateData.totalVolumetricWeight = totalVolWeight;
     // ТЗ docx 04.11.26 (п.8): кількість місць і «1/N» у внутрішньому номері — за фактом.
     updateData.totalPlacesCount = placeUpdates.length;
-    updateData.internalNumber = withPlacesCount(parcel.internalNumber, placeUpdates.length);
+    updateData.internalNumber = withPlacesCount(
+      typeof updateData.internalNumber === 'string' ? updateData.internalNumber : parcel.internalNumber,
+      placeUpdates.length,
+    );
   }
 
   // ВАЖЛИВО: recalc вартості — ВЖИВАЄТЬСЯ ЗАВЖДИ якщо в PATCH є хоча б одне
